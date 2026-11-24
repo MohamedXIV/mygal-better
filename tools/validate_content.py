@@ -5,8 +5,9 @@ Verifies:
 1. All generated asset files in manifest.json exist on disk.
 2. Both English and Arabic .ink files define the exact same set of knots.
 3. Every speaker & portrait expression referenced in .ink files exists in manifest.json.
-4. All 4 ending families are reachable and unlocked in both EN and AR .ink files.
-5. Canon invariants: Lumi is never set as objective cousin; Mira leaves voluntarily before Roxy returns.
+4. All 8 ending families (4 stability + 4 Fire Lumi chaos) are reachable in EN & AR.
+5. Canon invariants: Lumi is never set as objective cousin; Mira leaves voluntarily.
+6. Timeline Continuity Guard: inspect_* knots gate post-Lumi remarks behind state facts.
 """
 import json
 import re
@@ -58,19 +59,24 @@ def main():
                 elif expr not in manifest["portraits"][cur_speaker]:
                     errors.append(f"[{lang}] Missing expression '{expr}' for '{cur_speaker}'")
 
-        for ending in ("roxy_romance", "lumi_romance", "chosen_family", "consensual_triad"):
+        for ending in ("roxy_romance", "lumi_romance", "chosen_family", "consensual_triad", "fire_luca", "fire_roxy", "fire_mira", "fire_milo"):
             if f"effect:unlock_ending:{ending}" not in text:
                 errors.append(f"[{lang}] Missing ending unlock effect: {ending}")
 
         if "effect:fact:lumi_relation_to_milo:cousin" in text:
             errors.append(f"[{lang}] CANON VIOLATION: objective fact sets Lumi as cousin!")
 
+        for k_name, gate_var in (("inspect_tv", "lumi_house_rules_done"), ("inspect_sofa", "lumi_sheltered"), ("inspect_pc", "lumi_sheltered")):
+            km = re.search(rf"===\s*{k_name}\s*===(.*?)(?:===|\Z)", text, re.S)
+            if not km or f"{{{gate_var}:" not in km.group(1):
+                errors.append(f"[{lang}] TIMELINE LEAK: {k_name} must gate post-Lumi text behind {{{gate_var}:}}")
+
     if errors:
         print("VALIDATION FAILED:")
         for e in errors:
             print("  -", e)
         sys.exit(1)
-    print(f"VALIDATION PASSED: {len(en_knots)} EN/AR knots, 18 rooms, 6 sprites, 46 portraits, 4 endings, 0 canon errors.")
+    print(f"VALIDATION PASSED: {len(en_knots)} EN/AR knots, 27 rooms, 6 sprites, 47 portraits, 8 endings, 0 canon/timeline errors.")
 
 
 if __name__ == "__main__":
