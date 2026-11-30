@@ -1,0 +1,88 @@
+{
+  "room_id": "apartment_living",
+  "surfaces_640": [
+    {"id": "stove", "x": 428.4, "y": 127.7, "reach_x": 428.4, "reach_y": 189.5, "depth_y": 184.1},
+    {"id": "coffee_table", "x": 283.7, "y": 202.1, "reach_x": 283.3, "reach_y": 244.0, "depth_y": 241.7},
+    {"id": "dining_table", "x": 442.5, "y": 216.4, "reach_x": 401.4, "reach_y": 254.0, "depth_y": 273.7},
+    {"id": "side_console", "x": 96.7, "y": 243.3, "reach_x": 145.6, "reach_y": 280.6, "depth_y": 307.2},
+    {"id": "counter_side", "x": 501.5, "y": 139.3, "reach_x": 458.3, "reach_y": 183.3, "depth_y": 225.2}
+  ],
+  "shell": "shell_apartment_living",
+  "width": 480,
+  "height": 270,
+  "spawn_640": {"x": 372.4, "y": 225.0},
+  "walk_trapezoid": {"top_y": 164.3, "bot_y": 328.8, "top_x0": 144.1, "top_x1": 495.9, "bot_x0": 77.3, "bot_x1": 562.7},
+  "colliders_640": [
+    {"id": "bookshelf", "x": 144.8, "y": 159.4, "w": 53.2, "h": 13.5},
+    {"id": "floor_lamp", "x": 364.7, "y": 163.7, "w": 13.5, "h": 10},
+    {"id": "potted_plant", "x": 383.7, "y": 164.3, "w": 16.2, "h": 10},
+    {"id": "stove_kettle_mygal", "x": 410.6, "y": 159.4, "w": 37.6, "h": 20.7},
+    {"id": "sofa_mygal", "x": 217.9, "y": 170.5, "w": 134.9, "h": 27.9},
+    {"id": "counter_side", "x": 470.6, "y": 159.4, "w": 55.8, "h": 62.5},
+    {"id": "chair_back", "x": 419.0, "y": 223.1, "w": 25.5, "h": 12.3},
+    {"id": "coffee_table", "x": 245.2, "y": 215.3, "w": 76.7, "h": 23.2},
+    {"id": "fridge", "x": 484.4, "y": 225.9, "w": 58.4, "h": 34.4},
+    {"id": "dining_table", "x": 408.1, "y": 239.4, "w": 60.4, "h": 31.2},
+    {"id": "chair_front", "x": 428.1, "y": 270.3, "w": 29.2, "h": 15.7},
+    {"id": "tv_stand", "x": 235.6, "y": 269.4, "w": 88.2, "h": 23.1},
+    {"id": "side_console", "x": 78.1, "y": 260.1, "w": 55.5, "h": 45.0}
+  ],
+  "interactables_640": {
+    "tv": {"x": 281.5, "y": 268.7},
+    "sofa": {"x": 285.0, "y": 204.4},
+    "kitchen": {"x": 434.1, "y": 191.1},
+    "lamp": {"x": 373.4, "y": 184.8},
+    "bookshelf": {"x": 169.2, "y": 181.8},
+    "window": {"x": 285.2, "y": 202.4},
+    "door_bedroom": {"x": 129.8, "y": 223.2},
+    "door_hall": {"x": 320.0, "y": 326.1}
+  },
+  "ambient_anchors_640": {
+    "kettle_steam": {"x": 427.0, "y": 111.8},
+    "window_center": {"x": 285.5, "y": 85.4},
+    "plant_center": {"x": 393.3, "y": 146.7}
+  },
+  "smart_objects_640": [
+    {"id": "sofa_l", "x": 246.3, "y": 204.4, "icon": "🛋", "advertises": "energy", "duration": 6.5},
+    {"id": "sofa_c", "x": 285.0, "y": 204.4, "icon": "🛋", "advertises": "energy", "duration": 6.5},
+    {"id": "sofa_r", "x": 324.4, "y": 204.4, "icon": "🛋", "advertises": "energy", "duration": 6.5},
+    {"id": "kitchen_tea", "x": 434.9, "y": 194.3, "icon": "☕", "advertises": "hunger", "duration": 5.0},
+    {"id": "tv_watch", "x": 282.7, "y": 252.4, "icon": "📺", "advertises": "curiosity", "duration": 6.0},
+    {"id": "window_gaze", "x": 285.0, "y": 204.4, "icon": "🪟", "advertises": "curiosity", "duration": 5.5},
+    {"id": "bookshelf_browse", "x": 171.1, "y": 183.9, "icon": "📖", "advertises": "curiosity", "duration": 5.0}
+  ],
+  "props": [
+    {"id": "sandstone_rug", "asset": "sandstone_rug", "x": 135, "y": 137, "w": 147, "h": 85, "layer": "floor", "depth_y": 118},
+    {"id": "entry_mat", "asset": "entry_mat", "x": 213, "y": 252, "w": 54, "h": 17, "layer": "floor", "depth_y": 118},
+    {"id": "door_wood", "asset": "door_wood", "x": 52, "y": 70, "w": 41, "h": 126, "layer": "wall", "depth_y": 118},
+    {"id": "window_frame", "asset": "window_frame", "x": 154, "y": 31, "w": 118, "h": 55, "layer": "wall", "depth_y": 118},
+    {"id": "curtain_left", "asset": "curtain_left", "x": 157, "y": 33, "w": 28, "h": 59, "layer": "wall", "depth_y": 118},
+    {"id": "curtain_right", "asset": "curtain_right", "x": 246, "y": 33, "w": 24, "h": 59, "layer": "wall", "depth_y": 118},
+    {"id": "wall_poster", "asset": "wall_poster", "x": 274, "y": 39, "w": 25, "h": 29, "layer": "wall", "depth_y": 118},
+    {"id": "corkboard", "asset": "corkboard", "x": 142, "y": 45, "w": 28, "h": 23, "layer": "wall", "depth_y": 118},
+    {"id": "upper_cabinets", "asset": "upper_cabinets", "x": 308, "y": 31, "w": 115, "h": 77, "layer": "wall", "depth_y": 118},
+    {"id": "bookshelf", "asset": "bookshelf", "x": 91, "y": 37, "w": 63, "h": 96, "layer": "prop", "depth_y": 129},
+    {"id": "floor_lamp", "asset": "floor_lamp", "x": 269, "y": 61, "w": 23, "h": 69, "layer": "prop", "depth_y": 127},
+    {"id": "potted_plant", "asset": "potted_plant", "x": 283, "y": 94, "w": 25, "h": 38, "layer": "prop", "depth_y": 129},
+    {"id": "stove_kettle_mygal", "asset": "stove_kettle_mygal", "x": 304, "y": 83, "w": 40, "h": 56, "layer": "prop", "depth_y": 136},
+    {"id": "sofa_mygal", "asset": "sofa_mygal", "x": 154, "y": 89, "w": 122, "h": 65, "layer": "prop", "depth_y": 149},
+    {"id": "counter_side", "asset": "counter_side", "x": 352, "y": 85, "w": 54, "h": 86, "layer": "prop", "depth_y": 167},
+    {"id": "chair_back", "asset": "chair_back", "x": 310, "y": 133, "w": 28, "h": 47, "layer": "prop", "depth_y": 178},
+    {"id": "coffee_table", "asset": "coffee_table", "x": 177, "y": 135, "w": 72, "h": 48, "layer": "prop", "depth_y": 179},
+    {"id": "fridge", "asset": "fridge", "x": 359, "y": 93, "w": 71, "h": 108, "layer": "prop", "depth_y": 195},
+    {"id": "dining_table", "asset": "dining_table", "x": 299, "y": 150, "w": 60, "h": 58, "layer": "prop", "depth_y": 203},
+    {"id": "chair_front", "asset": "chair_front", "x": 316, "y": 177, "w": 35, "h": 40, "layer": "prop", "depth_y": 215},
+    {"id": "tv_stand", "asset": "tv_stand", "x": 169, "y": 157, "w": 83, "h": 67, "layer": "prop", "depth_y": 219},
+    {"id": "side_console", "asset": "side_console", "x": 47, "y": 166, "w": 56, "h": 68, "layer": "prop", "depth_y": 228},
+    {"id": "red_kettle", "asset": "red_kettle", "x": 313, "y": 82, "w": 13, "h": 16, "layer": "carryable", "depth_y": 136},
+    {"id": "mug_mint", "asset": "mug_mint", "x": 194, "y": 144, "w": 9, "h": 11, "layer": "carryable", "depth_y": 180},
+    {"id": "mug_coral", "asset": "mug_coral", "x": 222, "y": 145, "w": 8, "h": 11, "layer": "carryable", "depth_y": 180},
+    {"id": "fruit_bowl", "asset": "fruit_bowl", "x": 324, "y": 153, "w": 17, "h": 14, "layer": "carryable", "depth_y": 204}
+  ],
+  "lights": [
+    {"id": "window_sun", "x": 214.0, "y": 67.7, "radius": 195, "color_day": "#FFF2D6", "color_dusk": "#FF9E58", "color_night": "#6484C8", "intensity_day": 0.42, "intensity_dusk": 0.56, "intensity_night": 0.24, "flicker": false},
+    {"id": "floor_lamp", "x": 281.6, "y": 72.4, "radius": 205, "color_day": "#FFCF78", "color_dusk": "#FFB454", "color_night": "#FFA842", "intensity_day": 0.78, "intensity_dusk": 0.95, "intensity_night": 1.18, "flicker": false},
+    {"id": "tv_glow", "x": 210.7, "y": 158.9, "radius": 155, "color_day": "#6EB8FF", "color_dusk": "#64B0FF", "color_night": "#54A4FF", "intensity_day": 0.52, "intensity_dusk": 0.72, "intensity_night": 0.92, "flicker": true},
+    {"id": "kitchen_light", "x": 348.4, "y": 80.6, "radius": 185, "color_day": "#FFE8B4", "color_dusk": "#FFD084", "color_night": "#FFC266", "intensity_day": 0.68, "intensity_dusk": 0.86, "intensity_night": 1.05, "flicker": false}
+  ]
+}
