@@ -1,0 +1,334 @@
+{
+  "room_id": "apartment_bedroom",
+  "shell": "shell_apartment_bedroom",
+  "width": 480,
+  "height": 270,
+  "spawn_640": {
+    "x": 331.4,
+    "y": 226.9
+  },
+  "walk_trapezoid": {
+    "top_y": 164.3,
+    "bot_y": 328.8,
+    "top_x0": 144.1,
+    "top_x1": 495.9,
+    "bot_x0": 77.3,
+    "bot_x1": 562.7
+  },
+  "colliders_640": [
+    {
+      "id": "laundry_hamper",
+      "x": 395.3,
+      "y": 162.1,
+      "w": 25.9,
+      "h": 13.8
+    },
+    {
+      "id": "wardrobe",
+      "x": 426.3,
+      "y": 159.4,
+      "w": 64.1,
+      "h": 19.5
+    },
+    {
+      "id": "bed_milo",
+      "x": 114.3,
+      "y": 179.3,
+      "w": 151.3,
+      "h": 54.5
+    },
+    {
+      "id": "desk_chair",
+      "x": 463.9,
+      "y": 260.1,
+      "w": 41.3,
+      "h": 23.1
+    },
+    {
+      "id": "nightstand",
+      "x": 99.1,
+      "y": 241.7,
+      "w": 50.3,
+      "h": 28.9
+    },
+    {
+      "id": "pc_desk",
+      "x": 438.0,
+      "y": 288.1,
+      "w": 132.2,
+      "h": 43.0
+    }
+  ],
+  "interactables_640": {
+    "bed": {
+      "x": 278.5,
+      "y": 210.9
+    },
+    "pc": {
+      "x": 473.2,
+      "y": 252.0
+    },
+    "lamp": {
+      "x": 163.1,
+      "y": 264.4
+    },
+    "wardrobe": {
+      "x": 460.2,
+      "y": 189.5
+    },
+    "door_living": {
+      "x": 508.1,
+      "y": 225.0
+    }
+  },
+  "surfaces_640": [
+    {
+      "id": "pc_desk",
+      "x": 461.1,
+      "y": 253.8,
+      "reach_x": 445.8,
+      "reach_y": 260.2,
+      "depth_y": 332.9
+    },
+    {
+      "id": "nightstand",
+      "x": 125.2,
+      "y": 226.2,
+      "reach_x": 168.0,
+      "reach_y": 258.1,
+      "depth_y": 273.7
+    }
+  ],
+  "ambient_anchors_640": {
+    "window_center": {
+      "x": 312.5,
+      "y": 85.4
+    }
+  },
+  "props": [
+    {
+      "id": "bedroom_rug",
+      "asset": "bedroom_rug",
+      "x": 77,
+      "y": 180,
+      "w": 130,
+      "h": 54,
+      "layer": "floor",
+      "depth_y": 118
+    },
+    {
+      "id": "bed_door_mat",
+      "asset": "bed_door_mat",
+      "x": 366,
+      "y": 152,
+      "w": 38,
+      "h": 34,
+      "layer": "floor",
+      "depth_y": 118
+    },
+    {
+      "id": "bed_wall_art",
+      "asset": "bed_wall_art",
+      "x": 46,
+      "y": 97,
+      "w": 26,
+      "h": 57,
+      "layer": "wall",
+      "depth_y": 118
+    },
+    {
+      "id": "wall_shelf_bed",
+      "asset": "wall_shelf_bed",
+      "x": 65,
+      "y": 61,
+      "w": 39,
+      "h": 60,
+      "layer": "wall",
+      "depth_y": 118
+    },
+    {
+      "id": "bed_corkboard",
+      "asset": "bed_corkboard",
+      "x": 126,
+      "y": 44,
+      "w": 44,
+      "h": 26,
+      "layer": "wall",
+      "depth_y": 118
+    },
+    {
+      "id": "bedroom_window",
+      "asset": "bedroom_window",
+      "x": 175,
+      "y": 32,
+      "w": 118,
+      "h": 54,
+      "layer": "wall",
+      "depth_y": 118
+    },
+    {
+      "id": "bed_curtain_left",
+      "asset": "bed_curtain_left",
+      "x": 177,
+      "y": 32,
+      "w": 29,
+      "h": 61,
+      "layer": "wall",
+      "depth_y": 118
+    },
+    {
+      "id": "bed_curtain_right",
+      "asset": "bed_curtain_right",
+      "x": 263,
+      "y": 32,
+      "w": 28,
+      "h": 61,
+      "layer": "wall",
+      "depth_y": 118
+    },
+    {
+      "id": "bed_poster",
+      "asset": "bed_poster",
+      "x": 294,
+      "y": 41,
+      "w": 26,
+      "h": 30,
+      "layer": "wall",
+      "depth_y": 118
+    },
+    {
+      "id": "door_living",
+      "asset": "door_living",
+      "x": 387,
+      "y": 70,
+      "w": 42,
+      "h": 115,
+      "layer": "wall",
+      "depth_y": 118
+    },
+    {
+      "id": "laundry_hamper",
+      "asset": "laundry_hamper",
+      "x": 293,
+      "y": 100,
+      "w": 27,
+      "h": 35,
+      "layer": "prop",
+      "depth_y": 132
+    },
+    {
+      "id": "wardrobe",
+      "asset": "wardrobe",
+      "x": 315,
+      "y": 36,
+      "w": 69,
+      "h": 102,
+      "layer": "prop",
+      "depth_y": 134
+    },
+    {
+      "id": "bed_milo",
+      "asset": "bed_milo",
+      "x": 73,
+      "y": 91,
+      "w": 136,
+      "h": 91,
+      "layer": "prop",
+      "depth_y": 175
+    },
+    {
+      "id": "desk_chair",
+      "asset": "desk_chair",
+      "x": 346,
+      "y": 156,
+      "w": 37,
+      "h": 59,
+      "layer": "prop",
+      "depth_y": 213
+    },
+    {
+      "id": "nightstand",
+      "asset": "nightstand",
+      "x": 67,
+      "y": 144,
+      "w": 48,
+      "h": 63,
+      "layer": "prop",
+      "depth_y": 203
+    },
+    {
+      "id": "pc_desk",
+      "asset": "pc_desk",
+      "x": 323,
+      "y": 172,
+      "w": 116,
+      "h": 80,
+      "layer": "prop",
+      "depth_y": 247
+    },
+    {
+      "id": "bed_mug",
+      "asset": "bed_mug",
+      "x": 341,
+      "y": 181,
+      "w": 10,
+      "h": 12,
+      "layer": "carryable",
+      "depth_y": 248
+    }
+  ],
+  "lights": [
+    {
+      "id": "window_sun",
+      "x": 234.3,
+      "y": 67.7,
+      "radius": 205,
+      "color_day": "#FFF2D6",
+      "color_dusk": "#FF9E58",
+      "color_night": "#6484C8",
+      "intensity_day": 0.44,
+      "intensity_dusk": 0.56,
+      "intensity_night": 0.24,
+      "flicker": false
+    },
+    {
+      "id": "floor_lamp",
+      "x": 84.8,
+      "y": 151.7,
+      "radius": 185,
+      "color_day": "#FFCF78",
+      "color_dusk": "#FFB454",
+      "color_night": "#FFA842",
+      "intensity_day": 0.78,
+      "intensity_dusk": 0.95,
+      "intensity_night": 1.18,
+      "flicker": false
+    },
+    {
+      "id": "tv_glow",
+      "x": 376.7,
+      "y": 171.5,
+      "radius": 145,
+      "color_day": "#6EB8FF",
+      "color_dusk": "#64B0FF",
+      "color_night": "#54A4FF",
+      "intensity_day": 0.52,
+      "intensity_dusk": 0.72,
+      "intensity_night": 0.92,
+      "flicker": true
+    },
+    {
+      "id": "kitchen_light",
+      "x": 416.2,
+      "y": 179.1,
+      "radius": 155,
+      "color_day": "#FFE09E",
+      "color_dusk": "#FFC86E",
+      "color_night": "#FFB854",
+      "intensity_day": 0.65,
+      "intensity_dusk": 0.85,
+      "intensity_night": 1.05,
+      "flicker": false
+    }
+  ]
+}

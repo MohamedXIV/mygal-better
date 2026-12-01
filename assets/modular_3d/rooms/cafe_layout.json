@@ -1,0 +1,398 @@
+{
+  "room_id": "cafe",
+  "shell": "shell_cafe",
+  "width": 480,
+  "height": 270,
+  "spawn_640": {
+    "x": 185.6,
+    "y": 273.1
+  },
+  "walk_trapezoid": {
+    "top_y": 164.3,
+    "bot_y": 328.8,
+    "top_x0": 144.1,
+    "top_x1": 495.9,
+    "bot_x0": 77.3,
+    "bot_x1": 562.7
+  },
+  "colliders_640": [
+    {
+      "id": "cafe_plant",
+      "x": 346.0,
+      "y": 166.0,
+      "w": 17.4,
+      "h": 10
+    },
+    {
+      "id": "booth_tbl_back",
+      "x": 175.1,
+      "y": 173.4,
+      "w": 67.7,
+      "h": 19.8
+    },
+    {
+      "id": "booth_tbl_front",
+      "x": 163.6,
+      "y": 205.7,
+      "w": 73.9,
+      "h": 23.6
+    },
+    {
+      "id": "booth_bench",
+      "x": 108.5,
+      "y": 168.2,
+      "w": 61.9,
+      "h": 65.6
+    },
+    {
+      "id": "bar_back_counter",
+      "x": 468.2,
+      "y": 161.0,
+      "w": 78.2,
+      "h": 107.9
+    },
+    {
+      "id": "bar_front_counter",
+      "x": 402.2,
+      "y": 190.9,
+      "w": 54.4,
+      "h": 82.4
+    },
+    {
+      "id": "bistro_chair_l",
+      "x": 251.2,
+      "y": 265.1,
+      "w": 24.3,
+      "h": 17.2
+    },
+    {
+      "id": "bistro_chair_r",
+      "x": 346.1,
+      "y": 265.1,
+      "w": 23.5,
+      "h": 17.2
+    },
+    {
+      "id": "bistro_table",
+      "x": 278.2,
+      "y": 252.7,
+      "w": 64.0,
+      "h": 43.6
+    }
+  ],
+  "interactables_640": {
+    "barista": {
+      "x": 386.0,
+      "y": 228.7
+    },
+    "counter": {
+      "x": 386.0,
+      "y": 228.7
+    },
+    "lamp": {
+      "x": 385.8,
+      "y": 214.3
+    },
+    "table": {
+      "x": 311.2,
+      "y": 240.1
+    },
+    "door_out": {
+      "x": 118.4,
+      "y": 268.7
+    },
+    "cafe_counter": {
+      "x": 386.0,
+      "y": 228.7
+    },
+    "door_city": {
+      "x": 118.4,
+      "y": 268.7
+    }
+  },
+  "surfaces_640": [
+    {
+      "id": "bar_counter",
+      "x": 431.8,
+      "y": 216.2,
+      "reach_x": 392.4,
+      "reach_y": 263.1,
+      "depth_y": 276.4
+    },
+    {
+      "id": "bistro_table",
+      "x": 329.2,
+      "y": 237.9,
+      "reach_x": 311.1,
+      "reach_y": 244.0,
+      "depth_y": 300.3
+    }
+  ],
+  "ambient_anchors_640": {
+    "kettle_steam": {
+      "x": 498.8,
+      "y": 110.6
+    },
+    "window_center": {
+      "x": 247.5,
+      "y": 87.8
+    }
+  },
+  "smart_objects_640": [
+    {
+      "id": "cafe_t1",
+      "x": 261.6,
+      "y": 191.1,
+      "icon": "☕",
+      "advertises": "hunger",
+      "duration": 6.5
+    },
+    {
+      "id": "cafe_t2",
+      "x": 257.3,
+      "y": 225.0,
+      "icon": "☕",
+      "advertises": "energy",
+      "duration": 6.5
+    },
+    {
+      "id": "cafe_cnt",
+      "x": 386.0,
+      "y": 228.7,
+      "icon": "🥐",
+      "advertises": "hunger",
+      "duration": 4.5
+    },
+    {
+      "id": "cafe_t3",
+      "x": 311.2,
+      "y": 242.0,
+      "icon": "📖",
+      "advertises": "curiosity",
+      "duration": 6.0
+    }
+  ],
+  "props": [
+    {
+      "id": "cafe_rug",
+      "asset": "cafe_rug",
+      "x": 182,
+      "y": 180,
+      "w": 101,
+      "h": 54,
+      "layer": "floor",
+      "depth_y": 118
+    },
+    {
+      "id": "cafe_mat",
+      "asset": "cafe_mat",
+      "x": 62,
+      "y": 184,
+      "w": 45,
+      "h": 36,
+      "layer": "floor",
+      "depth_y": 118
+    },
+    {
+      "id": "cafe_door",
+      "asset": "cafe_door",
+      "x": 30,
+      "y": 97,
+      "w": 49,
+      "h": 126,
+      "layer": "wall",
+      "depth_y": 118
+    },
+    {
+      "id": "cafe_window",
+      "asset": "cafe_window",
+      "x": 117,
+      "y": 35,
+      "w": 133,
+      "h": 55,
+      "layer": "wall",
+      "depth_y": 118
+    },
+    {
+      "id": "cafe_chalkboard",
+      "asset": "cafe_chalkboard",
+      "x": 286,
+      "y": 36,
+      "w": 69,
+      "h": 33,
+      "layer": "wall",
+      "depth_y": 118
+    },
+    {
+      "id": "cafe_shelves",
+      "asset": "cafe_shelves",
+      "x": 378,
+      "y": 52,
+      "w": 48,
+      "h": 81,
+      "layer": "wall",
+      "depth_y": 118
+    },
+    {
+      "id": "cafe_plant",
+      "asset": "cafe_plant",
+      "x": 254,
+      "y": 71,
+      "w": 27,
+      "h": 63,
+      "layer": "prop",
+      "depth_y": 130
+    },
+    {
+      "id": "booth_tbl_back",
+      "asset": "booth_tbl_back",
+      "x": 124,
+      "y": 99,
+      "w": 64,
+      "h": 50,
+      "layer": "prop",
+      "depth_y": 146
+    },
+    {
+      "id": "booth_tbl_front",
+      "asset": "booth_tbl_front",
+      "x": 115,
+      "y": 124,
+      "w": 69,
+      "h": 53,
+      "layer": "prop",
+      "depth_y": 173
+    },
+    {
+      "id": "booth_bench",
+      "asset": "booth_bench",
+      "x": 69,
+      "y": 88,
+      "w": 62,
+      "h": 94,
+      "layer": "prop",
+      "depth_y": 176
+    },
+    {
+      "id": "bar_back_counter",
+      "asset": "bar_back_counter",
+      "x": 350,
+      "y": 73,
+      "w": 72,
+      "h": 137,
+      "layer": "prop",
+      "depth_y": 202
+    },
+    {
+      "id": "bar_front_counter",
+      "asset": "bar_front_counter",
+      "x": 298,
+      "y": 104,
+      "w": 52,
+      "h": 109,
+      "layer": "prop",
+      "depth_y": 205
+    },
+    {
+      "id": "bistro_chair_l",
+      "asset": "bistro_chair_l",
+      "x": 183,
+      "y": 164,
+      "w": 29,
+      "h": 50,
+      "layer": "prop",
+      "depth_y": 213
+    },
+    {
+      "id": "bistro_chair_r",
+      "asset": "bistro_chair_r",
+      "x": 254,
+      "y": 164,
+      "w": 28,
+      "h": 50,
+      "layer": "prop",
+      "depth_y": 213
+    },
+    {
+      "id": "bistro_table",
+      "asset": "bistro_table",
+      "x": 202,
+      "y": 161,
+      "w": 62,
+      "h": 64,
+      "layer": "prop",
+      "depth_y": 223
+    },
+    {
+      "id": "cafe_latte",
+      "asset": "cafe_latte",
+      "x": 319,
+      "y": 154,
+      "w": 10,
+      "h": 12,
+      "layer": "carryable",
+      "depth_y": 206
+    },
+    {
+      "id": "cafe_croissant",
+      "asset": "cafe_croissant",
+      "x": 239,
+      "y": 172,
+      "w": 16,
+      "h": 13,
+      "layer": "carryable",
+      "depth_y": 224
+    },
+    {
+      "id": "pendant_lights",
+      "asset": "pendant_lights",
+      "x": 303,
+      "y": 48,
+      "w": 55,
+      "h": 63,
+      "layer": "prop",
+      "depth_y": 251
+    }
+  ],
+  "lights": [
+    {
+      "id": "window_sun",
+      "x": 185.2,
+      "y": 67.7,
+      "radius": 235,
+      "color_day": "#FFF2D6",
+      "color_dusk": "#FF9E58",
+      "color_night": "#6484C8",
+      "intensity_day": 0.44,
+      "intensity_dusk": 0.56,
+      "intensity_night": 0.24,
+      "flicker": false
+    },
+    {
+      "id": "floor_lamp",
+      "x": 325.0,
+      "y": 97.9,
+      "radius": 215,
+      "color_day": "#FFCF78",
+      "color_dusk": "#FFB454",
+      "color_night": "#FFA842",
+      "intensity_day": 0.78,
+      "intensity_dusk": 0.96,
+      "intensity_night": 1.18,
+      "flicker": false
+    },
+    {
+      "id": "kitchen_light",
+      "x": 376.8,
+      "y": 91.4,
+      "radius": 185,
+      "color_day": "#FFE6A8",
+      "color_dusk": "#FFD084",
+      "color_night": "#FFC266",
+      "intensity_day": 0.68,
+      "intensity_dusk": 0.86,
+      "intensity_night": 1.05,
+      "flicker": false
+    }
+  ]
+}

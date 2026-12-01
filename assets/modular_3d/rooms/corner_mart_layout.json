@@ -1,0 +1,297 @@
+{
+  "room_id": "corner_mart",
+  "shell": "shell_corner_mart",
+  "width": 480,
+  "height": 270,
+  "spawn_640": {
+    "x": 177.0,
+    "y": 282.0
+  },
+  "walk_trapezoid": {
+    "top_y": 167.4,
+    "bot_y": 328.2,
+    "top_x0": 143.8,
+    "top_x1": 496.2,
+    "bot_x0": 78.9,
+    "bot_x1": 561.1
+  },
+  "colliders_640": [
+    {
+      "id": "mart_coolers",
+      "x": 326.9,
+      "y": 159.5,
+      "w": 178.1,
+      "h": 22.0
+    },
+    {
+      "id": "mart_produce",
+      "x": 146.5,
+      "y": 160.6,
+      "w": 100.4,
+      "h": 23.3
+    },
+    {
+      "id": "mart_baskets",
+      "x": 115.3,
+      "y": 223.9,
+      "w": 24.9,
+      "h": 19.7
+    },
+    {
+      "id": "mart_aisle_1",
+      "x": 229.9,
+      "y": 201.7,
+      "w": 35.7,
+      "h": 64.9
+    },
+    {
+      "id": "mart_aisle_2",
+      "x": 324.3,
+      "y": 201.7,
+      "w": 48.8,
+      "h": 64.9
+    },
+    {
+      "id": "mart_checkout",
+      "x": 426.1,
+      "y": 200.4,
+      "w": 130.0,
+      "h": 83.9
+    }
+  ],
+  "interactables_640": {
+    "mart_counter": {
+      "x": 419.8,
+      "y": 240.1
+    },
+    "counter": {
+      "x": 419.8,
+      "y": 240.1
+    },
+    "lamp": {
+      "x": 420.5,
+      "y": 228.7
+    },
+    "door_city": {
+      "x": 121.4,
+      "y": 277.5
+    }
+  },
+  "surfaces_640": [
+    {
+      "id": "mart_checkout",
+      "x": 483.0,
+      "y": 188.5,
+      "reach_x": 419.8,
+      "reach_y": 240.1,
+      "depth_y": 285
+    }
+  ],
+  "ambient_anchors_640": {
+    "kettle_steam": {
+      "x": 508.3,
+      "y": 188.2
+    },
+    "window_center": {
+      "x": 225.6,
+      "y": 89.1
+    }
+  },
+  "smart_objects_640": [
+    {
+      "id": "mart_s1",
+      "x": 297.1,
+      "y": 226.9,
+      "icon": "🍜",
+      "advertises": "hunger",
+      "duration": 6.0
+    },
+    {
+      "id": "mart_s2",
+      "x": 407.6,
+      "y": 191.1,
+      "icon": "🥤",
+      "advertises": "energy",
+      "duration": 5.5
+    },
+    {
+      "id": "mart_cnt",
+      "x": 419.8,
+      "y": 240.1,
+      "icon": "🛒",
+      "advertises": "hunger",
+      "duration": 4.5
+    },
+    {
+      "id": "mart_prd",
+      "x": 192.0,
+      "y": 193.3,
+      "icon": "🍎",
+      "advertises": "curiosity",
+      "duration": 5.5
+    }
+  ],
+  "props": [
+    {
+      "id": "mart_mat",
+      "asset": "mart_mat",
+      "x": 62,
+      "y": 188,
+      "w": 47,
+      "h": 36,
+      "layer": "floor",
+      "depth_y": 118
+    },
+    {
+      "id": "mart_door",
+      "asset": "mart_door",
+      "x": 27,
+      "y": 102,
+      "w": 50,
+      "h": 126,
+      "layer": "wall",
+      "depth_y": 118
+    },
+    {
+      "id": "mart_window",
+      "asset": "mart_window",
+      "x": 102,
+      "y": 35,
+      "w": 131,
+      "h": 52,
+      "layer": "wall",
+      "depth_y": 118
+    },
+    {
+      "id": "mart_coolers",
+      "asset": "mart_coolers",
+      "x": 237,
+      "y": 44,
+      "w": 157,
+      "h": 95,
+      "layer": "prop",
+      "depth_y": 136
+    },
+    {
+      "id": "mart_produce",
+      "asset": "mart_produce",
+      "x": 99,
+      "y": 92,
+      "w": 93,
+      "h": 48,
+      "layer": "prop",
+      "depth_y": 137
+    },
+    {
+      "id": "mart_baskets",
+      "asset": "mart_baskets",
+      "x": 77,
+      "y": 152,
+      "w": 33,
+      "h": 33,
+      "layer": "prop",
+      "depth_y": 182
+    },
+    {
+      "id": "mart_aisle_1",
+      "asset": "mart_aisle_1",
+      "x": 159,
+      "y": 111,
+      "w": 47,
+      "h": 95,
+      "layer": "prop",
+      "depth_y": 199
+    },
+    {
+      "id": "mart_aisle_2",
+      "asset": "mart_aisle_2",
+      "x": 239,
+      "y": 111,
+      "w": 43,
+      "h": 95,
+      "layer": "prop",
+      "depth_y": 199
+    },
+    {
+      "id": "mart_checkout",
+      "asset": "mart_checkout",
+      "x": 320,
+      "y": 106,
+      "w": 103,
+      "h": 114,
+      "layer": "prop",
+      "depth_y": 213
+    },
+    {
+      "id": "mart_basket",
+      "asset": "mart_basket",
+      "x": 354,
+      "y": 134,
+      "w": 21,
+      "h": 17,
+      "layer": "carryable",
+      "depth_y": 213
+    },
+    {
+      "id": "mart_drink",
+      "asset": "mart_drink",
+      "x": 355,
+      "y": 124,
+      "w": 8,
+      "h": 14,
+      "layer": "carryable",
+      "depth_y": 214
+    },
+    {
+      "id": "mart_pendants",
+      "asset": "mart_pendants",
+      "x": 361,
+      "y": 59,
+      "w": 33,
+      "h": 71,
+      "layer": "prop",
+      "depth_y": 251
+    }
+  ],
+  "lights": [
+    {
+      "id": "window_sun",
+      "x": 169.0,
+      "y": 67.7,
+      "radius": 240,
+      "color_day": "#FFF4DC",
+      "color_dusk": "#FFA056",
+      "color_night": "#6486CA",
+      "intensity_day": 0.44,
+      "intensity_dusk": 0.56,
+      "intensity_night": 0.24,
+      "flicker": false
+    },
+    {
+      "id": "floor_lamp",
+      "x": 373.9,
+      "y": 115.5,
+      "radius": 220,
+      "color_day": "#FFD684",
+      "color_dusk": "#FFB85A",
+      "color_night": "#FFA844",
+      "intensity_day": 0.78,
+      "intensity_dusk": 0.96,
+      "intensity_night": 1.18,
+      "flicker": false
+    },
+    {
+      "id": "kitchen_light",
+      "x": 315.5,
+      "y": 84.4,
+      "radius": 235,
+      "color_day": "#E8F8FF",
+      "color_dusk": "#D8F2FF",
+      "color_night": "#B6E6FF",
+      "intensity_day": 0.58,
+      "intensity_dusk": 0.86,
+      "intensity_night": 1.16,
+      "flicker": false
+    }
+  ]
+}
