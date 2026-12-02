@@ -5,6 +5,9 @@ import { ensureClockMinutes as normalizeClock, formatClockTime as formatTime, ge
 import { getNeedRefusal, decayNeeds } from './simulation/needs.js';
 import { spendMoney, earnMoney, payRent, extendRent } from './simulation/economy.js';
 import { createInkAdapter } from './narrative/ink-adapter.js';
+import { parseNarrativeTag } from './narrative/tag-contract.js';
+import { STORY_SEQUENCE } from './narrative/story-sequence.js';
+import { makeSceneCheckpoint, restoreSceneCheckpoint } from './narrative/scene-checkpoint.js';
 
 // =========================================================================
 // MYGAL v2 (Phase 1) — Core Game Engine
@@ -118,6 +121,8 @@ import { createInkAdapter } from './narrative/ink-adapter.js';
       loadBtn: 'Load',
       savedToast: 'Game saved!',
       loadedToast: 'Save loaded!',
+      loadFailedToast: 'Save could not be restored. The narrative revision may have changed.',
+      saveFailedToast: 'Game could not be saved.',
       settingsTitle: 'Settings',
       musicVol: 'Music Volume',
       sfxVol: 'SFX Volume',
@@ -352,6 +357,8 @@ import { createInkAdapter } from './narrative/ink-adapter.js';
       loadBtn: 'تحميل',
       savedToast: 'تم حفظ اللعبة!',
       loadedToast: 'تم تحميل الحفظ!',
+      loadFailedToast: 'تعذر استعادة الحفظ. قد يكون إصدار القصة قد تغير.',
+      saveFailedToast: 'تعذر حفظ اللعبة.',
       settingsTitle: 'الإعدادات',
       musicVol: 'مستوى الموسيقى',
       sfxVol: 'المؤثرات الصوتية',
@@ -1971,24 +1978,6 @@ import { createInkAdapter } from './narrative/ink-adapter.js';
   // -----------------------------------------------------------------------
   // 6. STORY SCHEDULER
   // -----------------------------------------------------------------------
-  const STORY_SEQUENCE = [
-    { id: 'a1_1_ordinary_day', objKey: 'a1_1', room: 'apartment_living', autoStart: true },
-    { id: 'a1_2_lumi_arrival', objKey: 'a1_2', room: 'apartment_living', triggerObj: 'door_hall' },
-    { id: 'a1_3_house_rules', objKey: 'a1_3', room: 'apartment_living', triggerNpc: 'lumi' },
-    { id: 'a2_1_mira_arrival', objKey: 'a2_1', room: 'apartment_living', triggerNpc: 'mira' },
-    { id: 'a2_2_mira_lumi_friendship', objKey: 'a2_2', room: 'park', triggerNpc: 'mira' },
-    { id: 'a2_3_luca_visit', objKey: 'a2_3', room: 'cafe', triggerNpc: 'luca' },
-    { id: 'a2_4_mira_leaves', objKey: 'a2_4', room: 'apartment_living', triggerNpc: 'mira' },
-    { id: 'mira_interlude_1', objKey: 'mira_1', room: 'cafe', triggerNpc: 'luca' },
-    { id: 'a3_1_roxy_returns', objKey: 'a3_1', room: 'apartment_living', triggerNpc: 'roxy' },
-    { id: 'a3_2_same_couch', objKey: 'a3_2', room: 'apartment_living', triggerNpc: 'roxy' },
-    { id: 'a3_3_fire_in_living_room', objKey: 'a3_3', room: 'apartment_living', triggerNpc: 'lumi' },
-    { id: 'a3_4_conflicting_claims', objKey: 'a3_4', room: 'apartment_living', triggerNpc: 'roxy' },
-    { id: 'mira_interlude_2', objKey: 'mira_2', room: 'park', triggerNpc: 'luca' },
-    { id: 'a3_5_breathing_room', objKey: 'a3_5', room: 'cafe', triggerNpc: 'roxy' },
-    { id: 'a4_1_definitions_of_love', objKey: 'a4_1', room: 'apartment_living', triggerNpc: 'lumi' },
-    { id: 'a4_2_decision_about_truth', objKey: 'a4_2', room: 'apartment_living', triggerNpc: 'roxy' },
-  ];
 
   function getNextStoryBeat() {
     if (state.narrative.completedEvents.includes('a4_3_resolution')) return null;
@@ -3445,22 +3434,36 @@ import { createInkAdapter } from './narrative/ink-adapter.js';
   // -----------------------------------------------------------------------
   const VN = {
     active: false, currentSpeaker: 'narrator', currentExpr: 'neutral', fullText: '', displayedLen: 0,
-    typeTimer: null, autoMode: false, autoTimer: null, pendingChoices: [],
+    typeTimer: null, autoMode: false, autoTimer: null, pendingChoices: [], processing: false,
     start(knotId) {
+      clearInterval(this.typeTimer); clearTimeout(this.autoTimer);
       WorldManager.paused = true; this.active = true; this.currentSpeaker = 'narrator'; this.currentExpr = 'neutral'; this.pendingChoices = [];
+      this.fullText = ''; this.displayedLen = 0;
+      document.getElementById('vn-choices').classList.add('hidden');
       document.getElementById('vn-overlay').classList.remove('hidden');
       document.getElementById('interact-pill').classList.add('hidden');
       InkBridge.startKnot(knotId); this.advance();
     },
+    resume(presenter) {
+      clearInterval(this.typeTimer); clearTimeout(this.autoTimer);
+      this.active = true; this.processing = false; this.autoMode = false;
+      this.currentSpeaker = presenter.speaker; this.currentExpr = presenter.expression;
+      this.pendingChoices = presenter.choices;
+      WorldManager.paused = true;
+      document.getElementById('vn-overlay').classList.remove('hidden');
+      document.getElementById('interact-pill').classList.add('hidden');
+      document.getElementById('vn-auto-btn').classList.remove('active-pill');
+      this.renderLine(presenter.text, { record: false, instant: true });
+      if (this.pendingChoices.length) this.renderChoices(this.pendingChoices);
+    },
     close() {
-      this.active = false; InkBridge.close(); clearInterval(this.typeTimer); clearTimeout(this.autoTimer);
+      this.active = false; this.pendingChoices = []; InkBridge.close(); clearInterval(this.typeTimer); clearTimeout(this.autoTimer);
       document.getElementById('vn-overlay').classList.add('hidden');
       WorldManager.paused = false; if (WorldManager.refreshScene) WorldManager.refreshScene(); UI.updateHUD();
     },
     applyTags(tags) {
-      for (const tg of tags) {
-        const idx = tg.indexOf(':'); if (idx === -1) continue;
-        const k = tg.slice(0, idx).trim(), v = tg.slice(idx + 1).trim();
+      // Validate the whole batch before applying any effects.
+      for (const { key: k, value: v } of tags.map(parseNarrativeTag)) {
         if (k === 'speaker') this.currentSpeaker = v;
         else if (k === 'expr') this.currentExpr = v;
         else if (k === 'sfx') AudioEngine.playSfx(v);
@@ -3469,19 +3472,25 @@ import { createInkAdapter } from './narrative/ink-adapter.js';
       }
     },
     advance() {
-      if (!this.active) return; clearTimeout(this.autoTimer);
+      if (!this.active || this.processing) return; clearTimeout(this.autoTimer);
       if (this.displayedLen < this.fullText.length) {
         clearInterval(this.typeTimer); this.displayedLen = this.fullText.length;
         document.getElementById('vn-text').textContent = this.fullText; return;
       }
       if (this.pendingChoices.length > 0) return;
-      const step = InkBridge.nextStep();
-      if (step.tags && step.tags.length) this.applyTags(step.tags);
-      if (step.done) { this.close(); return; }
-      if (step.choices && step.choices.length > 0) { this.pendingChoices = step.choices; this.renderChoices(step.choices); return; }
-      this.renderLine(step.text || '');
+      // Do not persist a partial tag batch (complete may request autosave).
+      this.processing = true;
+      try {
+        const step = InkBridge.nextStep();
+        if (step.tags && step.tags.length) this.applyTags(step.tags);
+        if (step.done) this.close();
+        else if (step.choices && step.choices.length > 0) {
+          this.pendingChoices = step.choices; this.renderChoices(step.choices);
+        } else this.renderLine(step.text || '');
+      } finally { this.processing = false; }
+      autoSave();
     },
-    renderLine(text) {
+    renderLine(text, { record = true, instant = false } = {}) {
       this.fullText = text;
       const box = document.getElementById('vn-choices'); box.innerHTML = ''; box.classList.add('hidden');
       const nameEl = document.getElementById('vn-speaker'), portraitEl = document.getElementById('vn-portrait'), cardEl = document.getElementById('vn-card');
@@ -3491,11 +3500,11 @@ import { createInkAdapter } from './narrative/ink-adapter.js';
       cardEl.style.borderTopColor = accents[sp] || '#8c6b48';
       const pSet = ASSETS.portraits[sp];
       if (pSet) { portraitEl.src = pSet[this.currentExpr] || Object.values(pSet)[0]; portraitEl.classList.remove('hidden'); } else portraitEl.classList.add('hidden');
-      state.narrative.backlog.push({ speaker: spName || '—', text }); if (state.narrative.backlog.length > 120) state.narrative.backlog.shift();
+      if (record) { state.narrative.backlog.push({ speaker: spName || '—', text }); if (state.narrative.backlog.length > 120) state.narrative.backlog.shift(); }
       clearInterval(this.typeTimer);
       const speedMs = { slow: 38, normal: 20, fast: 9, instant: 0 }[meta.settings.textSpeed] ?? 20;
       const textEl = document.getElementById('vn-text');
-      if (speedMs === 0) { this.displayedLen = text.length; textEl.textContent = text; this.scheduleAuto(); }
+      if (instant || speedMs === 0) { this.displayedLen = text.length; textEl.textContent = text; this.scheduleAuto(); }
       else {
         this.displayedLen = 0; textEl.textContent = ''; let tick = 0;
         this.typeTimer = setInterval(() => {
@@ -3525,14 +3534,27 @@ import { createInkAdapter } from './narrative/ink-adapter.js';
   // -----------------------------------------------------------------------
   // 10. SAVE / LOAD & UI CONTROLLER (with Phase 1 Needs, Sleep, Kitchen, Shops, Rent)
   // -----------------------------------------------------------------------
-  function saveToSlot(slotId) { return saves.saveSlot(slotId, state); }
-  function autoSave() { saveToSlot('auto'); }
+  function saveToSlot(slotId) {
+    if (VN.processing) return false;
+    try {
+      const scene = VN.active ? makeSceneCheckpoint(InkBridge.adapter, VN) : null;
+      return saves.saveSlot(slotId, state, scene);
+    } catch (_) { return false; }
+  }
+  function autoSave() { if (!VN.processing) saveToSlot('auto'); }
   function loadFromSlot(slotId) {
     try {
-      const loaded = saves.readState(slotId);
+      const loaded = saves.readGame(slotId);
       if (!loaded) return false;
-      state = loaded; UI.enterGame(false); UI.toast(t('loadedToast')); return true;
-    } catch (_) { return false; }
+      // Validate and restore Ink before replacing the live world.
+      const presenter = loaded.scene ? restoreSceneCheckpoint(InkBridge.adapter, loaded.scene) : null;
+      state = loaded.state;
+      UI.enterGame(false, presenter); UI.toast(t('loadedToast')); return true;
+    } catch (err) {
+      console.warn('MYGAL save could not be restored', err);
+      UI.toast(t('loadFailedToast'));
+      return false;
+    }
   }
   function hasAnySave() { return saves.hasAnySave(); }
 
@@ -3554,18 +3576,20 @@ import { createInkAdapter } from './narrative/ink-adapter.js';
       this.updateHUD();
     },
     toggleLanguage() { meta.settings.lang = meta.settings.lang === 'en' ? 'ar' : 'en'; saveMeta(); this.applyLanguage(); if (this.activeModal) this.renderModalContent(this.activeModal); },
-    enterGame(isNew = true) {
+    enterGame(isNew = true, presenter = null) {
       AudioEngine.init();
       document.getElementById('title-screen').classList.add('hidden');
       document.getElementById('game-hud').classList.remove('hidden');
       document.getElementById('mobile-controls').classList.remove('hidden');
       this.closeModal();
+      if (!presenter && VN.active) VN.close();
       if (isNew) { state = createInitialState(); autoSave(); }
       WorldManager.paused = false;
       const r = ROOM_DATA[state.world.room]; if (r && r.music) AudioEngine.setMusic(r.music);
       if (WorldManager.refreshScene) WorldManager.refreshScene();
       this.updateHUD();
-      const beat = getNextStoryBeat(); if (beat && beat.autoStart) VN.start(beat.id);
+      if (presenter) VN.resume(presenter);
+      else { const beat = getNextStoryBeat(); if (beat && beat.autoStart) VN.start(beat.id); }
     },
     updateHUD() {
       document.getElementById('hud-clock').textContent = `${t('act')} ${state.clock.act} • ${t('day')} ${state.clock.day} • ${formatClockTime(ensureClockMinutes())} (${t('periods')[state.clock.period] || state.clock.period})`;
@@ -4241,7 +4265,7 @@ import { createInkAdapter } from './narrative/ink-adapter.js';
       } else if (modalId === 'save-modal') {
         const inTitle = !document.getElementById('title-screen').classList.contains('hidden');
         panel.innerHTML = `<div class="modal-hdr"><h3>💾 ${t('saveTitle')}</h3><button class="icon-btn" id="m-close">✕</button></div><div class="grid-list">${SAVE_SLOTS.map((sid) => { let info = t('emptySlot'), exists = false; try { const p = saves.readSlot(sid); if (p) { exists = true; info = `${t('act')} ${p.state.clock.act} • ${t('day')} ${p.state.clock.day} — ${t('rooms')[p.state.world.room]} (${p.savedAt})`; } } catch (_) {} return `<div class="save-row"><div><strong>${sid === 'auto' ? t('autosave') : t('slot') + ' ' + sid}</strong><div class="muted small">${info}</div></div><div class="row-actions">${!inTitle && sid !== 'auto' ? `<button class="sm-btn" data-save="${sid}">${t('saveBtn')}</button>` : ''}${exists ? `<button class="sm-btn primary" data-load="${sid}">${t('loadBtn')}</button>` : ''}</div></div>`; }).join('')}</div>`;
-        panel.querySelectorAll('[data-save]').forEach((b) => b.addEventListener('click', () => { saveToSlot(b.dataset.save); this.toast(t('savedToast')); this.renderModalContent('save-modal'); }));
+        panel.querySelectorAll('[data-save]').forEach((b) => b.addEventListener('click', () => { this.toast(t(saveToSlot(b.dataset.save) ? 'savedToast' : 'saveFailedToast')); this.renderModalContent('save-modal'); }));
         panel.querySelectorAll('[data-load]').forEach((b) => b.addEventListener('click', () => loadFromSlot(b.dataset.load)));
       } else if (modalId === 'endings-modal') {
         const em = t('endingMeta');

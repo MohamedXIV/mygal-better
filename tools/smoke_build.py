@@ -38,6 +38,41 @@ def main():
             expect(page.locator("#game-hud")).to_be_visible()
             expect(page.locator("canvas").first).to_be_visible()
             assert page.evaluate("!!JSON.parse(localStorage.getItem('mygal_save_v1_auto')).state")
+            # Advance synchronously through typewriter lines to the first pending choice.
+            page.evaluate("""() => {
+                for(let i=0;i<40 && !document.querySelector('.vn-choice-btn');i++) window.MYGAL_TEST.advance();
+            }""")
+            expect(page.locator(".vn-choice-btn").first).to_be_visible()
+            saved = page.evaluate("JSON.parse(localStorage.getItem('mygal_save_v1_auto'))")
+            assert len(saved["scene"]["presenter"]["choices"]) == 2
+            page.reload(wait_until="load")
+            expect(page.locator("#btn-continue")).to_be_visible()
+            page.locator("#btn-continue").click()
+            expect(page.locator(".vn-choice-btn").first).to_be_visible()
+            assert page.evaluate("window.MYGAL_TEST.getState().narrative.backlog.length") == len(saved["state"]["narrative"]["backlog"])
+            page.locator(".vn-choice-btn").first.click()
+            # Some Ink steps carry tags separately from text. Stop after both relationship effects.
+            page.evaluate("""() => {
+                for(let i=0;i<20 && window.MYGAL_TEST.getState().relationships.roxy.trust < 64;i++) window.MYGAL_TEST.advance();
+            }""")
+            after = page.evaluate("JSON.parse(localStorage.getItem('mygal_save_v1_auto'))")
+            assert after["state"]["relationships"]["roxy"]["affection"] == 71
+            assert after["state"]["relationships"]["roxy"]["trust"] == 64
+            assert after["scene"]["presenter"]["choices"] == []
+            page.reload(wait_until="load")
+            expect(page.locator("#btn-continue")).to_be_visible()
+            page.locator("#btn-continue").click()
+            expect(page.locator("#vn-overlay")).to_be_visible()
+            assert page.evaluate("window.MYGAL_TEST.getState().relationships.roxy.affection") == 71
+            assert page.evaluate("window.MYGAL_TEST.getState().narrative.backlog.length") == len(after["state"]["narrative"]["backlog"])
+            page.evaluate("""() => {
+                for(let i=0;i<60 && !document.querySelector('#vn-overlay').classList.contains('hidden');i++) window.MYGAL_TEST.advance();
+            }""")
+            expect(page.locator("#vn-overlay")).to_be_hidden()
+            finished = page.evaluate("JSON.parse(localStorage.getItem('mygal_save_v1_auto'))")
+            assert "scene" not in finished
+            assert "a1_1_ordinary_day" in finished["state"]["narrative"]["completedEvents"]
+            assert finished["state"]["relationships"]["roxy"]["affection"] == 71
             assert not errors, errors
             broken = browser.new_page()
             broken.route("https://**/*", lambda route: route.abort())
@@ -47,7 +82,7 @@ def main():
             expect(broken.locator("#btn-new-game")).to_be_disabled()
             broken.close()
             browser.close()
-        print("Browser smoke passed: bundled runtimes, five modular rooms, EN/AR precompiled stories, title, RTL, new game, canvas, autosave")
+        print("Browser smoke passed: bundled runtimes, five modular rooms, EN/AR precompiled stories, title, RTL, new game, canvas, choice/line reload, effect non-replay, completed-scene save")
     finally:
         server.shutdown()
         server.server_close()
