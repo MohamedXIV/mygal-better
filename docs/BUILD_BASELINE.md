@@ -33,5 +33,5 @@ Static validator tests ending tag presence, not narrative reachability. The brow
 - Base procedural generator is inherited from main and only covers six base rooms. Audit missing assets/portraits and gameplay behavior after a real CI build.
 - Modular generator scripts still contain Gemini environment paths and reference an optional Milo source sheet absent from the archive. The already tracked modular PNGs are sufficient for the modular asset inputs; portable regeneration of that art is separate work.
 - Existing state-field and belief-key bugs remain #6, after characterization tests (#5).
-- GitHub integration denied workflow writes; install CI workflow using an authorized developer checkout.
+- GitHub Actions workflow is installed at `.github/workflows/foundation.yml`; CI must pass on the exact PR head before accepting the baseline. It uploads the build and generated lockfile for review; commit a verified lockfile separately.
 - No merge into main; preserve #14 documentation and reconcile its sync note during integration.
