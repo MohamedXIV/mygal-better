@@ -1,0 +1,3 @@
+# NPC policy boundary
+
+Definitions and scale, story-gated room presence, initiative eligibility/response, smart-object utility and NPC need changes are independent of browser globals. RNG can be injected for policy tests; production still uses Math.random. Existing room-based agent creation, reservations, navigation, animation and phone initiative remain in the legacy runtime. Presence is existing story-driven placement, not a new daily schedule or unique global NPC location model. Need decay still rounds per frame as in the old runtime (known potential fractional-loss issue); deliberately not rebalanced here. New persistent minds and off-room simulation are deferred to N1. No story or save schema changes.

@@ -8,6 +8,9 @@ import { createInkAdapter } from './narrative/ink-adapter.js';
 import { parseNarrativeTag } from './narrative/tag-contract.js';
 import { STORY_SEQUENCE } from './narrative/story-sequence.js';
 import { makeSceneCheckpoint, restoreSceneCheckpoint } from './narrative/scene-checkpoint.js';
+import { getCharacterDefinition, getCharacterScale } from './characters/definitions.js';
+import { getRoomNPCs } from './characters/presence.js';
+import { wantsInitiative, selectSmartObject, initiativeResponse, decayNpcNeeds, satisfyNpcNeed } from './characters/npc-policy.js';
 
 // =========================================================================
 // MYGAL v2 (Phase 1) — Core Game Engine
@@ -731,32 +734,9 @@ import { makeSceneCheckpoint, restoreSceneCheckpoint } from './narrative/scene-c
   // Unified Character Framework (Composition: 3D-Calibrated Canon Heights,
   // Separated World Sprites vs Chat Portraits with Smart Fallback, Shared AI)
   // =========================================================================
-  const PX_PER_CM_640 = 0.4872; // Exact 3D Dollhouse camera projection at y=2.3m (188cm -> 91.6px, 155cm -> 75.5px)
-  const CHARACTER_DEFS = {
-    milo:       { id: 'milo',       name: 'Milo Moretti', tier: 'player',    heightCm: 188, widthScale: 1.00, basePx: 64, worldKey: 'spr_milo',            portraitKey: 'milo' },
-    luca:       { id: 'luca',       name: 'Luca Adler',   tier: 'main',      heightCm: 187, widthScale: 1.06, basePx: 64, worldKey: 'spr_luca',            portraitKey: 'luca' },
-    marco:      { id: 'marco',      name: 'Marco',        tier: 'secondary', heightCm: 181, widthScale: 1.02, basePx: 72, worldKey: 'mod_prop_clerk_marco', portraitKey: 'portrait_clerk_marco' },
-    sam:        { id: 'sam',        name: 'Sam',          tier: 'secondary', heightCm: 179, widthScale: 0.96, basePx: 72, worldKey: 'mod_prop_clerk_sam',   portraitKey: 'portrait_clerk_sam' },
-    roxy:       { id: 'roxy',       name: 'Roxy',         tier: 'main',      heightCm: 171, widthScale: 0.98, basePx: 64, worldKey: 'spr_roxy',            portraitKey: 'roxy' },
-    nadia:      { id: 'nadia',      name: 'Nadia',        tier: 'secondary', heightCm: 168, widthScale: 0.98, basePx: 72, worldKey: 'mod_prop_clerk_nadia', portraitKey: 'portrait_clerk_nadia' },
-    lumi_fire:  { id: 'lumi_fire',  name: 'Lumi (Fire)',  tier: 'main',      heightCm: 168, widthScale: 1.04, basePx: 64, worldKey: 'spr_lumi_fire',       portraitKey: 'lumi_fire' },
-    mira:       { id: 'mira',       name: 'Mira Moretti', tier: 'main',      heightCm: 164, widthScale: 0.94, basePx: 64, worldKey: 'spr_mira',            portraitKey: 'mira' },
-    hana:       { id: 'hana',       name: 'Hana',         tier: 'secondary', heightCm: 161, widthScale: 0.95, basePx: 72, worldKey: 'mod_prop_clerk_hana',  portraitKey: 'portrait_clerk_hana' },
-    lumi_light: { id: 'lumi_light', name: 'Lumi',         tier: 'main',      heightCm: 155, widthScale: 1.03, basePx: 64, worldKey: 'spr_lumi_light',      portraitKey: 'lumi_light' },
-  };
-
   const CharacterSystem = {
-    getDef(id) {
-      if (id === 'lumi') return state.lumi.state === 'fire' ? CHARACTER_DEFS.lumi_fire : CHARACTER_DEFS.lumi_light;
-      return CHARACTER_DEFS[id] || CHARACTER_DEFS.milo;
-    },
-    getScale(id) {
-      const def = this.getDef(id);
-      const targetPx = def.heightCm * PX_PER_CM_640;
-      const sy = targetPx / (def.basePx || 64);
-      const sx = sy * (def.widthScale || 1.0);
-      return { sx, sy, heightPx: targetPx };
-    },
+    getDef(id) { return getCharacterDefinition(state, id); },
+    getScale(id) { return getCharacterScale(state, id); },
     resolvePortrait(id, expr = 'neutral') {
       const def = this.getDef(id);
       const p = ASSETS && ASSETS.portraits && ASSETS.portraits[def.portraitKey];
@@ -2082,30 +2062,7 @@ import { makeSceneCheckpoint, restoreSceneCheckpoint } from './narrative/scene-c
     },
   };
 
-  function getActiveNPCsForRoom(roomId) {
-    const npcs = [], beat = getNextStoryBeat(), lumiSprite = state.lumi.state === 'fire' ? 'lumi_fire' : 'lumi_light';
-    if (roomId === 'apartment_living') {
-      if (state.facts.lumi_sheltered) npcs.push({ id: 'lumi', sprite: lumiSprite, x: 284, y: 196, casualKnot: 'talk_lumi_casual' });
-      if ((beat && beat.id === 'a2_1_mira_arrival') || (state.facts.mira_visiting && !state.facts.mira_voluntarily_left)) npcs.push({ id: 'mira', sprite: 'mira', x: 392, y: 238, casualKnot: 'talk_mira_casual' });
-      if ((beat && beat.id === 'a3_1_roxy_returns') || state.facts.roxy_returned) npcs.push({ id: 'roxy', sprite: 'roxy', x: 224, y: 266, casualKnot: 'talk_roxy_casual' });
-    } else if (roomId === 'park') {
-      if (beat && beat.id === 'mira_interlude_2') { npcs.push({ id: 'luca', sprite: 'luca', x: 244, y: 222, casualKnot: 'talk_luca_casual' }); }
-      else if (beat && beat.id === 'a2_2_mira_lumi_friendship') {
-        npcs.push({ id: 'mira', sprite: 'mira', x: 204, y: 220, casualKnot: 'talk_mira_casual' });
-        npcs.push({ id: 'lumi', sprite: lumiSprite, x: 244, y: 222, casualKnot: 'talk_lumi_casual' });
-      }
-    } else if (roomId === 'cafe') {
-      if (beat && beat.id === 'a2_3_luca_visit') npcs.push({ id: 'luca', sprite: 'luca', x: 310, y: 238, casualKnot: 'talk_luca_casual' });
-      else if (beat && beat.id === 'a3_5_breathing_room') {
-        npcs.push({ id: 'roxy', sprite: 'roxy', x: 156, y: 238, casualKnot: 'talk_roxy_casual' });
-        npcs.push({ id: 'luca', sprite: 'luca', x: 310, y: 238, casualKnot: 'talk_luca_casual' });
-        npcs.push({ id: 'mira', sprite: 'mira', x: 344, y: 238, casualKnot: 'talk_mira_casual' });
-      } else npcs.push({ id: 'luca', sprite: 'luca', x: 310, y: 238, casualKnot: 'talk_luca_casual' });
-    } else if (roomId === 'campus_courtyard') {
-      if (!beat || beat.id !== 'a2_3_luca_visit') npcs.push({ id: 'luca', sprite: 'luca', x: 458, y: 292, casualKnot: 'talk_luca_casual' });
-    }
-    return npcs;
-  }
+  function getActiveNPCsForRoom(roomId) { return getRoomNPCs(state, getNextStoryBeat(), roomId); }
 
   // -----------------------------------------------------------------------
   // 8. WORLD RENDERER (Phaser 4.2.1 + Canvas2D Fallback)
@@ -2233,18 +2190,7 @@ import { makeSceneCheckpoint, restoreSceneCheckpoint } from './narrative/scene-c
 
     chooseNextGoal(ag) {
       this.releaseSlot(ag);
-      const needs = state.npcNeeds[ag.id] || { energy: 75, hunger: 75, social: 75, curiosity: 75 };
-      const beat = getNextStoryBeat();
-      const hasStoryHere = beat && beat.room === this.roomId && beat.triggerNpc === ag.id;
-
-      // 1. Check Character-Driven Initiative toward Milo! (respecting cooldowns & story markers)
-      const wantsInit = !hasStoryHere && this.globalInitCooldown <= 0 && ag.initCooldown <= 0 && (
-        needs.social < 62 ||
-        (ag.id === 'lumi' && state.lumi.stability < 60) ||
-        (ag.id === 'roxy' && (state.relationships.roxy.suspicion > 35 || state.needs.mood < 50)) ||
-        (ag.id === 'mira' && Math.random() < 0.45) ||
-        (ag.id === 'luca' && (state.needs.mood < 50 || state.clock.day >= state.economy.rentDueDay))
-      );
+      const wantsInit = wantsInitiative(state, ag, getNextStoryBeat(), this.roomId, this.globalInitCooldown);
 
       if (wantsInit && state.world.activePov === 'milo') {
         const path = NavGrid.findPath(this.roomId, ag.x, ag.y, state.world.miloX, state.world.miloY + 28);
@@ -2260,17 +2206,7 @@ import { makeSceneCheckpoint, restoreSceneCheckpoint } from './narrative/scene-c
       const objs = (SMART_OBJECTS[this.roomId] || []).filter((o) => !this.reservations[o.id]);
       if (!objs.length) { ag.mode = 'idle'; ag.timer = 4; ag.bubble = ''; return; }
 
-      let best = objs[0], bestScore = -1;
-      for (const o of objs) {
-        const deficit = 100 - (needs[o.advertises] ?? 70);
-        let bias = Math.random() * 18;
-        if (ag.id === 'lumi' && (o.id === 'kitchen_tea' || o.id === 'window_gaze' || o.id.startsWith('sofa'))) bias += 14;
-        if (ag.id === 'mira' && (o.id === 'kitchen_tea' || o.id === 'tv_watch')) bias += 15;
-        if (ag.id === 'roxy' && (o.id.startsWith('sofa') || o.id === 'cafe_t1')) bias += 14;
-        if (ag.id === 'luca' && (o.id.startsWith('cafe_') || o.id.startsWith('camp_'))) bias += 14;
-        const score = deficit + bias;
-        if (score > bestScore) { bestScore = score; best = o; }
-      }
+      const best = selectSmartObject(state, ag, objs);
 
       this.reservations[best.id] = ag.id;
       ag.slotId = best.id;
@@ -2288,38 +2224,14 @@ import { makeSceneCheckpoint, restoreSceneCheckpoint } from './narrative/scene-c
       const needs = state.npcNeeds[ag.id];
       if (needs) needs.social = clampStat(needs.social + 30);
 
-      // Character-Driven Initiative Behavior!
-      if (ag.id === 'lumi' && state.lumi.state !== 'fire') {
-        // Light Lumi: shy waiting bubble, waits for player click/E!
-        ag.mode = 'waiting_shy';
-        ag.bubble = '...💭';
-        ag.initKnot = 'init_lumi_shy';
-        ag.timer = 14;
-      } else if (ag.id === 'lumi' && state.lumi.state === 'fire') {
-        // Fire Lumi: bold direct initiation!
+      const response = initiativeResponse(state, ag.id);
+      if (!response) return;
+      if (response.immediate) {
         ag.mode = 'idle'; ag.bubble = ''; ag.timer = 6;
-        VN.start('init_lumi_fire');
-      } else if (ag.id === 'roxy') {
-        // Roxy: confident direct initiation immediately!
-        ag.mode = 'idle'; ag.bubble = ''; ag.timer = 6;
-        VN.start('init_roxy_direct');
-      } else if (ag.id === 'luca') {
-        // Luca: direct if serious/urgent (low mood, rent due, or knows alien); patient bubble if casual
-        const urgent = state.needs.mood < 50 || state.clock.day >= state.economy.rentDueDay || state.beliefs.luca.knows_alien;
-        if (urgent) {
-          ag.mode = 'idle'; ag.bubble = ''; ag.timer = 6;
-          VN.start('init_luca_serious');
-        } else {
-          ag.mode = 'waiting_shy'; ag.bubble = '☕💬'; ag.initKnot = 'init_luca_serious'; ag.timer = 14;
-        }
-      } else if (ag.id === 'mira') {
-        // Mira: spontaneous & changeable (50% bursts right in, 50% playful waiting bubble!)
-        if (Math.random() < 0.5) {
-          ag.mode = 'idle'; ag.bubble = ''; ag.timer = 6;
-          VN.start('init_mira_spark');
-        } else {
-          ag.mode = 'waiting_shy'; ag.bubble = '✨💬'; ag.initKnot = 'init_mira_spark'; ag.timer = 13;
-        }
+        VN.start(response.knot);
+      } else {
+        ag.mode = 'waiting_shy'; ag.bubble = response.bubble;
+        ag.initKnot = response.knot; ag.timer = response.duration;
       }
     },
 
@@ -2362,12 +2274,7 @@ import { makeSceneCheckpoint, restoreSceneCheckpoint } from './narrative/scene-c
       for (const ag of this.agents) {
         // Gentle autonomous need decay
         const n = state.npcNeeds[ag.id];
-        if (n) {
-          n.energy = clampStat(n.energy - dt * 0.45);
-          n.hunger = clampStat(n.hunger - dt * 0.55);
-          n.social = clampStat(n.social - dt * 0.75);
-          n.curiosity = clampStat(n.curiosity - dt * 0.6);
-        }
+        decayNpcNeeds(n, dt);
         ag.initCooldown = Math.max(0, ag.initCooldown - dt);
 
         if (ag.mode === 'walking' || ag.mode === 'approaching') {
@@ -2398,7 +2305,7 @@ import { makeSceneCheckpoint, restoreSceneCheckpoint } from './narrative/scene-c
         } else if (ag.mode === 'using') {
           ag.timer -= dt;
           const obj = (SMART_OBJECTS[this.roomId] || []).find((o) => o.id === ag.slotId);
-          if (obj && n) n[obj.advertises] = clampStat((n[obj.advertises] ?? 70) + dt * 5);
+          satisfyNpcNeed(n, obj, dt);
           if (ag.timer <= 0) this.chooseNextGoal(ag);
         } else if (ag.mode === 'waiting_shy') {
           ag.timer -= dt;
