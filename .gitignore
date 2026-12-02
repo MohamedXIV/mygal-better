@@ -1,48 +1,33 @@
-# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
-
-# dependencies
-/node_modules
+# Dependencies
+/node_modules/
 /.pnp
 .pnp.*
-.yarn/*
-!.yarn/patches
-!.yarn/plugins
-!.yarn/releases
-!.yarn/versions
-
-# testing
-/coverage
-
-# next.js
-/.next/
+# Build output and reports
+/dist/
+/build/
 /out/
-
-# production
-/build
-
-# misc
+/output/
+/coverage/
+*.tsbuildinfo
+# Python tooling
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+# Local/editor/cache
 .DS_Store
+.cache/
+.eslintcache
+.vscode/
+.idea/
+# Secrets and logs
+.env
+.env.*
+!.env.example
 *.pem
-
-# debug
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
-
-# local env files
-.env*.local
-.env
-
-# vercel
-.vercel
-
-# typescript
-*.tsbuildinfo
-next-env.d.ts
-
-# cache
-.cache
-.eslintcache
-.turbo
-.swc
+# Preserve source art and runtime asset inputs under assets/.

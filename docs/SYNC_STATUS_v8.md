@@ -1,3 +1,5 @@
+> **Historical sync report, not verified GitHub parity.** Audit on 2026-12-02 found the supplied archive and main differ materially. Do not execute the blind unzip/commit/push instructions below; follow issue #3 and [FOUNDATION_AUDIT.md](FOUNDATION_AUDIT.md).
+
 # MYGAL v8 Sync Status (OrionOS 6.0 Diegetic Virtual PC, DialogueAI v1, Alderbrook Lore, Part-Time Shifts & 5 Modular 3D Rooms)
 
 ## What's Included in v8
