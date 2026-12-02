@@ -1,4 +1,8 @@
-import { clampStat } from '../simulation/effects.js';
+// NPC needs retain fractional precision; only presentation should round.
+const clampNeed = value => Math.max(0, Math.min(100, value));
+const validDelta = dt => Number.isFinite(dt) && dt >= 0;
+const DECAY_PER_SECOND = Object.freeze({ energy: 0.45, hunger: 0.55, social: 0.75, curiosity: 0.6 });
+const SATISFACTION_PER_SECOND = 5;
 
 // Preserve legacy policy and random draw ordering; inject RNG for tests.
 export function wantsInitiative(state, agent, beat, roomId, globalCooldown, rng = Math.random) {
@@ -52,14 +56,18 @@ export function initiativeResponse(state, id, rng = Math.random) {
 }
 
 export function decayNpcNeeds(n, dt) {
-  if (n) {
-    n.energy = clampStat(n.energy - dt * 0.45);
-    n.hunger = clampStat(n.hunger - dt * 0.55);
-    n.social = clampStat(n.social - dt * 0.75);
-    n.curiosity = clampStat(n.curiosity - dt * 0.6);
+  if (!n || !validDelta(dt)) return;
+  for (const [key, rate] of Object.entries(DECAY_PER_SECOND)) {
+    n[key] = clampNeed(n[key] - dt * rate);
   }
 }
 
 export function satisfyNpcNeed(n, object, dt) {
-  if (object && n) n[object.advertises] = clampStat((n[object.advertises] ?? 70) + dt * 5);
+  if (!n || !object || !validDelta(dt) || !Object.hasOwn(DECAY_PER_SECOND, object.advertises)) return;
+  const key = object.advertises;
+  n[key] = clampNeed((n[key] ?? 70) + dt * SATISFACTION_PER_SECOND);
+}
+
+export function rewardNpcSocial(n) {
+  if (n) n.social = clampNeed(n.social + 30);
 }
