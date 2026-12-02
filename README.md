@@ -4,7 +4,7 @@ An in-development retro 2D life-sim / visual-novel hybrid in Alderbrook, with sy
 
 ## Current status — Foundation first
 
-**v8 source reconciliation and portable-build integration candidate.** PR #15 imported all 252 non-generated v8 files. PR #16 established a clean-checkout build and successful browser smoke; this integration combines the source and engineering documentation. See [baseline audit](docs/FOUNDATION_AUDIT.md) and [active roadmap](docs/ROADMAP.md).
+**F0 foundation in progress.** PR #17 reconciled all 252 non-generated v8 source files and established the portable build. Through merged PR #28 the baseline has 68 passing unit tests, an extended browser smoke test and extracted simulation, narrative, NPC, navigation, dialogue and phone boundaries. See [baseline audit](docs/FOUNDATION_AUDIT.md) and [active roadmap](docs/ROADMAP.md).
 
 - Runtime today: JavaScript, Phaser, Ink/inkjs, DOM/CSS and Web Audio.
 - Asset/build tooling: Python, Aseprite Lua and, in the v8 pack, Blender scripts.
@@ -23,13 +23,15 @@ npm run test:unit
 npm run dev
 ```
 
-Open the printed Vite URL with /mygal.html. The standalone build is dist/mygal.html. Phaser and inkjs are embedded locally; external fonts have fallback fonts. CI checks the real EN/AR Ink compiler and startup with external HTTPS blocked.
+Open the printed Vite URL with /mygal.html. The standalone build is dist/mygal.html. Phaser and inkjs are embedded locally; external fonts have fallback fonts. CI checks EN/AR build-time Ink compilation, startup with external HTTPS blocked, and narrative save/resume.
 
 ## Documentation
 
 - [Active roadmap and engineering gates](docs/ROADMAP.md)
 - [Foundation audit and extraction plan](docs/FOUNDATION_AUDIT.md)
 - [Contextual Narrative Engine design](docs/CONTEXTUAL_NARRATIVE_ENGINE.md)
+- [Approved digital life, naming, communication and Lumi design](docs/DIGITAL_LIFE_DESIGN.md)
+- [Agent entry point](AGENTS.md)
 - [Repository contribution rules](CONTRIBUTING.md)
 - [Historical v2 design](docs/MYGAL_v2_Design_Upgrade_AR.md), [v2 roadmap](docs/ROADMAP_v2.md), [v8 sync note](docs/SYNC_STATUS_v8.md)
 

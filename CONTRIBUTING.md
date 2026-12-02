@@ -1,6 +1,6 @@
 # Contributing to MYGAL
 
-Start with the [active roadmap](docs/ROADMAP.md) and a real GitHub issue. F0 precedes new features.
+Start with [AGENTS.md](AGENTS.md), the [active roadmap](docs/ROADMAP.md) and a real GitHub issue. Read the [approved digital-life design](docs/DIGITAL_LIFE_DESIGN.md) before modifying computers, communications or Lumi. F0 precedes new features.
 
 - Work in a focused branch and PR; never overwrite main or import a zip directly into main.
 - Preserve original source assets, Ink content, EN/AR parity and old saves. Do not commit generated HTML, local caches, secrets or dependency directories.

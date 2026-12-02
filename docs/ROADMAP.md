@@ -8,10 +8,10 @@ Status as of 2026-12-02: v8 source import and build integration; F0 remains in p
 |---|---|---|
 | 1 | #3 Reconcile source pack with main | Completed: #17 merged; 252/252 v8 source files imported |
 | 2 | #4 Reproducible build and CI | Completed: #17 merged with green locked build, audit and browser smoke |
-| 3 | #5 Characterization tests and migration | 59 tests passed on merged #27; dialogue/phone characterization follow-up |
+| 3 | #5 Characterization tests and migration | 68 tests passed on merged #28; Pulse/OS and broader playthrough coverage remain |
 | 4 | #6 State/knowledge schema fixes | Completed: #18 merged with canonical state/migration regression tests |
-| 5 | #7 Incremental modular extraction | State, persistence, effects, clock, needs, economy, narrative, NPC policy and navigation extracted through #27; dialogue/phone follow-up |
-| 6 | #8 Harden Ink adapter | Compiled Ink, tag contract and stable-boundary save/resume merged in #23/#24 |
+| 5 | #7 Incremental modular extraction | State, persistence, effects, clock, needs, economy, narrative, NPC policy, navigation, dialogue and phone extracted through #28; desktop/legacy messenger and other boundaries remain |
+| 6 | #8 Harden Ink adapter | Completed: #23/#24 compiled Ink, tag contract and stable-boundary save/resume |
 
 F0 exit: all above accepted, verified build/CI, save compatibility, EN/AR parity, explicit state ownership and no known blocking regressions. Do not start N1 implementation while F0 remains unaccepted.
 
@@ -21,11 +21,15 @@ F0 exit: all above accepted, verified build/CI, save compatibility, EN/AR parity
 |---|---|---|
 | 1 | #9 | Character mind, directional relationships, scoped event memory |
 | 2 | #10 | Intent resolver, context ranking, constraints and bilingual selection |
-| 3 | #11 | Multi-turn/group sessions; Phone/Pulse/world integration |
+| 3 | #11 | Multi-turn/group sessions; Phone/Knock/world integration and persistent availability/delivery |
 | 4 | #12 | Storylet scheduler and authored Ink adapter |
 | 5 | #13 | Dialogue Lab, validated content pipeline and vertical slice |
 
 Acceptance: Milo/Roxy/Lumi can sustain a coherent group conversation, remember witnessed events, preserve incompatible cover stories, continue across channels, and trigger an eligible authored scene. Explain decisions and repeat the session using a seed. Test both languages and playtest before widening scope.
+
+## Approved digital-life design (2026-12-02)
+
+Read [DIGITAL_LIFE_DESIGN.md](DIGITAL_LIFE_DESIGN.md) before the next OS/communication work. MaxOS, Knock, PostDesk and Horizon are approved player-facing names; retain compatibility with existing IDs. Lumi has no initial phone/account or remote-communication literacy. Study OrionOS and Away Message without wholesale reuse. F0 extracts existing desktop and messaging boundaries; N1 replaces one-shot behavior with availability-driven multi-turn sessions and persistent replies. Branding and Lumi canon reconciliation require deliberate, tested changes; the design-only PR does not implement them.
 
 ## Deferred
 
