@@ -53,9 +53,9 @@
     },
     {
       "id": "bar_front_counter",
-      "x": 402.2,
+      "x": 386.3,
       "y": 190.9,
-      "w": 54.4,
+      "w": 51.5,
       "h": 82.4
     },
     {
@@ -100,14 +100,6 @@
     "door_out": {
       "x": 118.4,
       "y": 268.7
-    },
-    "cafe_counter": {
-      "x": 386.0,
-      "y": 228.7
-    },
-    "door_city": {
-      "x": 118.4,
-      "y": 268.7
     }
   },
   "surfaces_640": [
@@ -143,7 +135,7 @@
       "id": "cafe_t1",
       "x": 261.6,
       "y": 191.1,
-      "icon": "☕",
+      "icon": "\u2615",
       "advertises": "hunger",
       "duration": 6.5
     },
@@ -151,7 +143,7 @@
       "id": "cafe_t2",
       "x": 257.3,
       "y": 225.0,
-      "icon": "☕",
+      "icon": "\u2615",
       "advertises": "energy",
       "duration": 6.5
     },
@@ -159,7 +151,7 @@
       "id": "cafe_cnt",
       "x": 386.0,
       "y": 228.7,
-      "icon": "🥐",
+      "icon": "\ud83e\udd50",
       "advertises": "hunger",
       "duration": 4.5
     },
@@ -167,7 +159,7 @@
       "id": "cafe_t3",
       "x": 311.2,
       "y": 242.0,
-      "icon": "📖",
+      "icon": "\ud83d\udcd6",
       "advertises": "curiosity",
       "duration": 6.0
     }
@@ -286,9 +278,9 @@
     {
       "id": "bar_front_counter",
       "asset": "bar_front_counter",
-      "x": 298,
+      "x": 286,
       "y": 104,
-      "w": 52,
+      "w": 49,
       "h": 109,
       "layer": "prop",
       "depth_y": 205
@@ -326,7 +318,7 @@
     {
       "id": "cafe_latte",
       "asset": "cafe_latte",
-      "x": 319,
+      "x": 306,
       "y": 154,
       "w": 10,
       "h": 12,

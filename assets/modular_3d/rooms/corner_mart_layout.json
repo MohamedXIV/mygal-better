@@ -39,37 +39,37 @@
     },
     {
       "id": "mart_aisle_1",
-      "x": 229.9,
+      "x": 211.4,
       "y": 201.7,
-      "w": 35.7,
+      "w": 30.8,
       "h": 64.9
     },
     {
       "id": "mart_aisle_2",
-      "x": 324.3,
+      "x": 299.4,
       "y": 201.7,
-      "w": 48.8,
+      "w": 42.8,
       "h": 64.9
     },
     {
       "id": "mart_checkout",
-      "x": 426.1,
+      "x": 405.6,
       "y": 200.4,
-      "w": 130.0,
+      "w": 93.1,
       "h": 83.9
     }
   ],
   "interactables_640": {
     "mart_counter": {
-      "x": 419.8,
+      "x": 399.9,
       "y": 240.1
     },
     "counter": {
-      "x": 419.8,
+      "x": 399.9,
       "y": 240.1
     },
     "lamp": {
-      "x": 420.5,
+      "x": 401.5,
       "y": 228.7
     },
     "door_city": {
@@ -80,16 +80,16 @@
   "surfaces_640": [
     {
       "id": "mart_checkout",
-      "x": 483.0,
+      "x": 462.2,
       "y": 188.5,
-      "reach_x": 419.8,
+      "reach_x": 399.9,
       "reach_y": 240.1,
       "depth_y": 285
     }
   ],
   "ambient_anchors_640": {
     "kettle_steam": {
-      "x": 508.3,
+      "x": 478.5,
       "y": 188.2
     },
     "window_center": {
@@ -102,7 +102,7 @@
       "id": "mart_s1",
       "x": 297.1,
       "y": 226.9,
-      "icon": "🍜",
+      "icon": "\ud83c\udf5c",
       "advertises": "hunger",
       "duration": 6.0
     },
@@ -110,7 +110,7 @@
       "id": "mart_s2",
       "x": 407.6,
       "y": 191.1,
-      "icon": "🥤",
+      "icon": "\ud83e\udd64",
       "advertises": "energy",
       "duration": 5.5
     },
@@ -118,7 +118,7 @@
       "id": "mart_cnt",
       "x": 419.8,
       "y": 240.1,
-      "icon": "🛒",
+      "icon": "\ud83d\uded2",
       "advertises": "hunger",
       "duration": 4.5
     },
@@ -126,7 +126,7 @@
       "id": "mart_prd",
       "x": 192.0,
       "y": 193.3,
-      "icon": "🍎",
+      "icon": "\ud83c\udf4e",
       "advertises": "curiosity",
       "duration": 5.5
     }
@@ -195,9 +195,9 @@
     {
       "id": "mart_aisle_1",
       "asset": "mart_aisle_1",
-      "x": 159,
+      "x": 142,
       "y": 111,
-      "w": 47,
+      "w": 48,
       "h": 95,
       "layer": "prop",
       "depth_y": 199
@@ -205,9 +205,9 @@
     {
       "id": "mart_aisle_2",
       "asset": "mart_aisle_2",
-      "x": 239,
+      "x": 219,
       "y": 111,
-      "w": 43,
+      "w": 42,
       "h": 95,
       "layer": "prop",
       "depth_y": 199
@@ -215,9 +215,9 @@
     {
       "id": "mart_checkout",
       "asset": "mart_checkout",
-      "x": 320,
+      "x": 304,
       "y": 106,
-      "w": 103,
+      "w": 78,
       "h": 114,
       "layer": "prop",
       "depth_y": 213
@@ -225,9 +225,9 @@
     {
       "id": "mart_basket",
       "asset": "mart_basket",
-      "x": 354,
+      "x": 339,
       "y": 134,
-      "w": 21,
+      "w": 20,
       "h": 17,
       "layer": "carryable",
       "depth_y": 213
@@ -235,7 +235,7 @@
     {
       "id": "mart_drink",
       "asset": "mart_drink",
-      "x": 355,
+      "x": 340,
       "y": 124,
       "w": 8,
       "h": 14,
@@ -245,9 +245,9 @@
     {
       "id": "mart_pendants",
       "asset": "mart_pendants",
-      "x": 361,
+      "x": 341,
       "y": 59,
-      "w": 33,
+      "w": 30,
       "h": 71,
       "layer": "prop",
       "depth_y": 251

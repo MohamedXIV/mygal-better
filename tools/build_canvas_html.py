@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Builds the self-contained Canvas-playable MYGAL HTML game:
-- Pins Phaser 4.2.1 and inkjs 2.2.4 from jsDelivr CDN (with graceful offline fallback)
+- Embeds pinned Phaser 4.2.1 and inkjs 2.2.4 from local node_modules
 - Inlines all deterministic procedural pixel art (18 rooms, 6 spritesheets, 45 portraits) as base64 data URIs
 - Embeds both authored .ink scripts (English & Arabic)
 """
@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT_HTML = ROOT.parent.parent / "output" / "mygal.html"
+OUT_HTML = ROOT / "dist" / "mygal.html"
 OUT_HTML.parent.mkdir(parents=True, exist_ok=True)
 
 
@@ -31,42 +31,61 @@ def main():
         assets["portraits"][cid] = {ex: to_data_uri(ROOT / rel) for ex, rel in exprs.items()}
 
     # Use hand-crafted Aseprite Milo spritesheet if available
-    ase_milo = ROOT.parent / "aseprite_milo" / "milo_sheet.png"
+    ase_milo = ROOT / "assets" / "modular_3d" / "aseprite_chars" / "milo_sheet.png"
     if ase_milo.exists():
         assets["sprites"]["milo"] = to_data_uri(ase_milo)
 
     # Load Modular Aseprite Room Shell + Standalone Props + Normal Maps + Layout JSON
-    mod_root = ROOT.parent / "aseprite_modular_3d"
+    mod_root = ROOT / "assets" / "modular_3d"
     modular = {"rooms": {}, "props": {}}
-    layout_path = mod_root / "rooms" / "apartment_living_layout.json"
-    if layout_path.exists():
+    from PIL import Image
+    expected_rooms = {"apartment_living", "apartment_bedroom", "cafe", "fast_food_diner", "corner_mart"}
+    seen_assets = set()
+    for layout_path in sorted((mod_root / "rooms").glob("*_layout.json")):
         lay = json.loads(layout_path.read_text(encoding="utf-8"))
+        rid = lay["room_id"]
         shell_png = mod_root / "rooms" / f"{lay['shell']}.png"
         shell_n = mod_root / "rooms" / f"{lay['shell']}_n.png"
-        modular["rooms"]["apartment_living"] = {
+        modular["rooms"][rid] = {
             "layout": lay,
             "shell": to_data_uri(shell_png),
             "shell_n": to_data_uri(shell_n) if shell_n.exists() else None,
         }
-        seen_assets = set(p["asset"] for p in lay["props"])
-        for aid in sorted(seen_assets):
-            p_png = mod_root / "props" / f"{aid}.png"
-            p_n = mod_root / "props" / f"{aid}_n.png"
-            s_png = mod_root / "props" / f"{aid}_sheet.png"
-            s_n = mod_root / "props" / f"{aid}_sheet_n.png"
-            from PIL import Image
-            w, h = Image.open(p_png).size
-            entry = {
-                "w": w, "h": h,
-                "img": to_data_uri(p_png),
-                "n": to_data_uri(p_n) if p_n.exists() else None,
-            }
-            if s_png.exists():
-                sw, sh = Image.open(s_png).size
-                entry["sheet"] = to_data_uri(s_png)
-                entry["sheet_n"] = to_data_uri(s_n) if s_n.exists() else None
-                entry["frames"] = max(1, sw // w)
-            modular["props"][aid] = entry
+        for p in lay["props"]:
+            seen_assets.add(p["asset"])
+    missing_rooms = expected_rooms - modular["rooms"].keys()
+    if missing_rooms:
+        raise FileNotFoundError(f"Missing required modular room layouts: {sorted(missing_rooms)}")
+    for pat in ("clerk_*.png", "portrait_clerk_*.png"):
+        for clerk_png in sorted((mod_root / "props").glob(pat)):
+            if not clerk_png.stem.endswith(("_n", "_sheet", "_sheet_n")):
+                seen_assets.add(clerk_png.stem)
+    for aid in sorted(seen_assets):
+        p_png = mod_root / "props" / f"{aid}.png"
+        if not p_png.exists():
+            raise FileNotFoundError(f"Missing modular prop: {p_png.relative_to(ROOT)}")
+        p_n = mod_root / "props" / f"{aid}_n.png"
+        s_png = mod_root / "props" / f"{aid}_sheet.png"
+        s_n = mod_root / "props" / f"{aid}_sheet_n.png"
+        w, h = Image.open(p_png).size
+        entry = {
+            "w": w, "h": h,
+            "img": to_data_uri(p_png),
+            "n": to_data_uri(p_n) if p_n.exists() else None,
+        }
+        tod = {}
+        for per in ("day", "dusk", "night"):
+            tp = mod_root / "props" / f"{aid}_{per}.png"
+            if tp.exists():
+                tod[per] = to_data_uri(tp)
+        if tod:
+            entry["tod"] = tod
+        if s_png.exists():
+            sw, sh = Image.open(s_png).size
+            entry["sheet"] = to_data_uri(s_png)
+            entry["sheet_n"] = to_data_uri(s_n) if s_n.exists() else None
+            entry["frames"] = max(1, sw // w)
+        modular["props"][aid] = entry
     modular_json = json.dumps(modular, separators=(",", ":")).replace("</", "<\\/")
 
     ink_sources = {
@@ -74,6 +93,14 @@ def main():
         "ar": (ROOT / "story" / "ar" / "mygal.ink").read_text(encoding="utf-8"),
     }
     engine_js = (ROOT / "src" / "engine_bundle.js").read_text(encoding="utf-8")
+    # Bundle the same pinned runtimes previously loaded from CDN; no runtime network required.
+    def vendor_script(rel: str) -> str:
+        path = ROOT / "node_modules" / rel
+        if not path.is_file():
+            raise FileNotFoundError(f"Missing runtime {rel}; run npm install first")
+        return path.read_text(encoding="utf-8").replace("</script", "<\\/script")
+    phaser_js = vendor_script("phaser/dist/phaser.min.js")
+    ink_js = vendor_script("inkjs/dist/ink-full.js")
 
     # Escape </script> safely inside embedded JSON/JS
     assets_json = json.dumps(assets, separators=(",", ":")).replace("</", "<\\/")
@@ -108,71 +135,189 @@ def main():
     }}
     body.rtl-mode {{ font-family: 'Cairo', 'Inter', system-ui, sans-serif; }}
     .hidden {{ display: none !important; }}
+
+    /* Stage */
     #app-root {{ position: relative; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; background: #171412; }}
     #game-container {{ width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }}
     #game-container canvas {{ image-rendering: pixelated; image-rendering: crisp-edges; }}
+
+    /* Title Screen — warm cozy cream/charcoal/amber (NO purple wash) */
     #title-screen {{
       position: absolute; inset: 0; z-index: 50;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       padding: 20px;
-      background: linear-gradient(180deg, rgba(24, 20, 17, 0.72), rgba(24, 20, 17, 0.92)), url("{assets['rooms']['apartment_living']['dusk']}") center/cover no-repeat;
+      background:
+        linear-gradient(180deg, rgba(24, 20, 17, 0.72), rgba(24, 20, 17, 0.92)),
+        url("{assets['rooms']['apartment_living']['dusk']}") center/cover no-repeat;
     }}
-    .title-card {{ width: min(460px, 94vw); background: rgba(31, 26, 22, 0.92); border: 2px solid var(--border-warm); border-radius: 16px; padding: 28px 24px 22px; text-align: center; box-shadow: 0 22px 50px rgba(0, 0, 0, 0.55); }}
-    .title-portraits {{ display: flex; justify-content: center; gap: 10px; margin-bottom: 14px; }}
-    .title-portraits img {{ width: 68px; height: 76px; object-fit: contain; image-rendering: pixelated; background: rgba(246, 239, 228, 0.08); border-radius: 10px; border: 1px solid rgba(217, 119, 6, 0.35); padding: 2px; }}
-    .title-card h1 {{ font-size: 2.3rem; font-weight: 800; letter-spacing: 0.12em; color: #f6e7cf; }}
+    .title-card {{
+      width: min(460px, 94vw);
+      background: rgba(31, 26, 22, 0.92);
+      border: 2px solid var(--border-warm);
+      border-radius: 16px;
+      padding: 28px 24px 22px;
+      text-align: center;
+      box-shadow: 0 22px 50px rgba(0, 0, 0, 0.55);
+    }}
+    .title-portraits {{
+      display: flex; justify-content: center; gap: 10px; margin-bottom: 14px;
+    }}
+    .title-portraits img {{
+      width: 68px; height: 76px; object-fit: contain; image-rendering: pixelated;
+      background: rgba(246, 239, 228, 0.08); border-radius: 10px;
+      border: 1px solid rgba(217, 119, 6, 0.35); padding: 2px;
+    }}
+    .title-card h1 {{
+      font-size: 2.3rem; font-weight: 800; letter-spacing: 0.12em; color: #f6e7cf;
+    }}
     #title-subtitle {{ color: var(--amber-soft); font-weight: 700; margin-top: 2px; font-size: 1rem; }}
     #title-tagline {{ color: var(--muted); font-size: 0.86rem; margin: 6px 0 18px; }}
     .title-actions {{ display: flex; flex-direction: column; gap: 9px; }}
-    .menu-btn {{ padding: 11px 16px; border-radius: 10px; border: 1px solid var(--border-warm); background: #332b24; color: var(--cream); font-weight: 700; font-size: 0.95rem; cursor: pointer; transition: transform 0.12s, background 0.15s; }}
+    .menu-btn {{
+      padding: 11px 16px; border-radius: 10px; border: 1px solid var(--border-warm);
+      background: #332b24; color: var(--cream); font-weight: 700; font-size: 0.95rem;
+      cursor: pointer; transition: transform 0.12s, background 0.15s;
+    }}
     .menu-btn:hover {{ background: #44382e; transform: translateY(-1px); }}
     .menu-btn.primary {{ background: var(--amber); border-color: #f59e0b; color: #1b140d; }}
     .menu-btn.primary:hover {{ background: var(--amber-soft); }}
     .title-row {{ display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }}
     #engine-badge {{ margin-top: 14px; font-size: 0.72rem; color: #9c8f7e; }}
-    #game-hud {{ position: absolute; top: 10px; left: 10px; right: 10px; z-index: 20; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px; pointer-events: none; }}
+
+    /* Minimal In-World HUD */
+    #game-hud {{
+      position: absolute; top: 10px; left: 10px; right: 10px; z-index: 20;
+      display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px;
+      pointer-events: none;
+    }}
     .hud-left, .hud-right {{ display: flex; flex-wrap: wrap; align-items: center; gap: 6px; pointer-events: auto; }}
-    .hud-chip {{ background: var(--panel-bg); border: 1px solid var(--border-warm); border-radius: 10px; padding: 6px 11px; font-size: 0.8rem; font-weight: 600; color: var(--cream); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35); }}
+    .hud-chip {{
+      background: var(--panel-bg); border: 1px solid var(--border-warm);
+      border-radius: 10px; padding: 6px 11px; font-size: 0.8rem; font-weight: 600;
+      color: var(--cream); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+    }}
     .hud-chip.room-chip {{ color: #fde68a; }}
     #hud-lumi-state[data-state="light"] {{ border-color: #d4a853; color: #fef3c7; }}
     #hud-lumi-state[data-state="flicker"] {{ border-color: #f59e0b; color: #fde047; }}
     #hud-lumi-state[data-state="fire"] {{ border-color: #c084fc; color: #f3e8ff; }}
-    .hud-btn {{ position: relative; background: var(--panel-bg); border: 1px solid var(--border-warm); border-radius: 10px; padding: 6px 10px; font-size: 0.78rem; font-weight: 700; color: var(--cream); cursor: pointer; transition: background 0.15s; }}
+    .hud-btn {{
+      position: relative; background: var(--panel-bg); border: 1px solid var(--border-warm);
+      border-radius: 10px; padding: 6px 10px; font-size: 0.78rem; font-weight: 700;
+      color: var(--cream); cursor: pointer; transition: background 0.15s;
+    }}
     .hud-btn:hover {{ background: #3f342b; }}
-    .badge-dot {{ position: absolute; top: -5px; right: -5px; background: #dc2626; color: #fff; font-size: 0.68rem; font-weight: 800; padding: 1px 5px; border-radius: 99px; }}
-    #hud-needs {{ display: flex; flex-wrap: wrap; gap: 5px; width: 100%; }}
+    .badge-dot {{
+      position: absolute; top: -5px; right: -5px; background: #dc2626; color: #fff;
+      font-size: 0.68rem; font-weight: 800; padding: 1px 5px; border-radius: 99px;
+    }}
+        #hud-needs {{ display: flex; flex-wrap: wrap; gap: 5px; width: 100%; }}
     .need-pill {{ background: rgba(29,25,22,0.88); border: 1px solid var(--border-warm); border-radius: 8px; padding: 3px 8px; font-size: 0.74rem; color: var(--cream); }}
     .need-pill.need-low {{ border-color: #ef4444; background: rgba(127,29,29,0.85); color: #fee2e2; }}
     .need-pill.money-pill {{ border-color: #4d7c59; color: #bbf7d0; }}
-    #hud-objective {{ width: 100%; max-width: 520px; margin-top: 2px; background: rgba(29, 25, 22, 0.82); border-inline-start: 3px solid var(--amber); padding: 5px 10px; border-radius: 6px; font-size: 0.78rem; color: #efe4d2; }}
-    #interact-pill {{ position: absolute; bottom: 22px; left: 50%; transform: translateX(-50%); z-index: 22; background: rgba(28, 23, 19, 0.95); border: 2px solid var(--amber-soft); color: #fffbeb; font-weight: 700; font-size: 0.88rem; padding: 8px 18px; border-radius: 999px; cursor: pointer; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45); }}
-    #mobile-controls {{ position: absolute; bottom: 16px; left: 14px; right: 14px; z-index: 18; display: none; justify-content: space-between; align-items: flex-end; pointer-events: none; }}
-    @media (hover: none) and (pointer: coarse), (max-width: 760px) {{ #mobile-controls {{ display: flex; }} }}
+    #hud-objective {{
+      width: 100%; max-width: 520px; margin-top: 2px;
+      background: rgba(29, 25, 22, 0.82); border-inline-start: 3px solid var(--amber);
+      padding: 5px 10px; border-radius: 6px; font-size: 0.78rem; color: #efe4d2;
+    }}
+
+    /* Contextual Interact Prompt */
+    #interact-pill {{
+      position: absolute; bottom: 22px; left: 50%; transform: translateX(-50%); z-index: 22;
+      background: rgba(28, 23, 19, 0.95); border: 2px solid var(--amber-soft);
+      color: #fffbeb; font-weight: 700; font-size: 0.88rem;
+      padding: 8px 18px; border-radius: 999px; cursor: pointer;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+    }}
+
+    /* Mobile Touch Controls */
+    #mobile-controls {{
+      position: absolute; bottom: 16px; left: 14px; right: 14px; z-index: 18;
+      display: none; justify-content: space-between; align-items: flex-end; pointer-events: none;
+    }}
+    @media (hover: none) and (pointer: coarse), (max-width: 760px) {{
+      #mobile-controls {{ display: flex; }}
+    }}
     .dpad {{ display: grid; grid-template-columns: repeat(3, 40px); grid-template-rows: repeat(3, 40px); gap: 4px; pointer-events: auto; }}
-    .pad-btn {{ background: rgba(31, 27, 24, 0.82); border: 1px solid var(--border-warm); border-radius: 8px; color: var(--cream); font-weight: 800; font-size: 0.95rem; touch-action: none; }}
-    .pad-act {{ pointer-events: auto; width: 58px; height: 58px; border-radius: 50%; background: var(--amber); border: 2px solid #fde68a; color: #1b140d; font-weight: 800; font-size: 0.88rem; }}
-    #vn-overlay {{ position: absolute; inset: 0; z-index: 35; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding: 12px 14px 16px; background: linear-gradient(180deg, rgba(16, 13, 11, 0.08) 0%, rgba(16, 13, 11, 0.52) 100%); }}
-    .vn-stage {{ width: min(860px, 98%); display: flex; flex-direction: column; gap: 8px; }}
-    .vn-portrait-row {{ display: flex; align-items: flex-end; justify-content: flex-start; padding-inline: 16px; min-height: 150px; pointer-events: none; }}
-    #vn-portrait {{ width: 168px; height: 188px; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.55)); margin-bottom: -10px; }}
-    #vn-choices {{ display: flex; flex-direction: column; gap: 7px; margin-bottom: 4px; }}
-    .vn-choice-btn {{ text-align: start; padding: 11px 16px; border-radius: 10px; background: rgba(36, 30, 25, 0.96); border: 1.5px solid var(--amber); color: #fffbeb; font-size: 0.92rem; font-weight: 600; cursor: pointer; transition: background 0.14s, transform 0.12s; }}
+    .pad-btn {{
+      background: rgba(31, 27, 24, 0.82); border: 1px solid var(--border-warm); border-radius: 8px;
+      color: var(--cream); font-weight: 800; font-size: 0.95rem; touch-action: none;
+    }}
+    .pad-act {{
+      pointer-events: auto; width: 58px; height: 58px; border-radius: 50%;
+      background: var(--amber); border: 2px solid #fde68a; color: #1b140d;
+      font-weight: 800; font-size: 0.88rem;
+    }}
+
+    /* VN Dialogue Overlay */
+    #vn-overlay {{
+      position: absolute; inset: 0; z-index: 35;
+      display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
+      padding: 12px 14px 16px;
+      background: linear-gradient(180deg, rgba(16, 13, 11, 0.08) 0%, rgba(16, 13, 11, 0.52) 100%);
+    }}
+    .vn-stage {{
+      width: min(860px, 98%);
+      display: flex; flex-direction: column; gap: 8px;
+    }}
+    .vn-portrait-row {{
+      display: flex; align-items: flex-end; justify-content: flex-start; padding-inline: 16px;
+      min-height: 150px; pointer-events: none;
+    }}
+    #vn-portrait {{
+      width: 168px; height: 188px; object-fit: contain; image-rendering: pixelated;
+      filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.55));
+      margin-bottom: -10px;
+    }}
+    #vn-choices {{
+      display: flex; flex-direction: column; gap: 7px; margin-bottom: 4px;
+    }}
+    .vn-choice-btn {{
+      text-align: start; padding: 11px 16px; border-radius: 10px;
+      background: rgba(36, 30, 25, 0.96); border: 1.5px solid var(--amber);
+      color: #fffbeb; font-size: 0.92rem; font-weight: 600; cursor: pointer;
+      transition: background 0.14s, transform 0.12s;
+    }}
     .vn-choice-btn:hover {{ background: #4a3a2c; transform: translateX(3px); }}
     body.rtl-mode .vn-choice-btn:hover {{ transform: translateX(-3px); }}
-    #vn-card {{ background: rgba(25, 21, 18, 0.95); border: 1.5px solid var(--border-warm); border-top: 4px solid var(--amber); border-radius: 14px; padding: 14px 18px 14px; min-height: 118px; cursor: pointer; box-shadow: 0 14px 36px rgba(0, 0, 0, 0.6); }}
+    #vn-card {{
+      background: rgba(25, 21, 18, 0.95);
+      border: 1.5px solid var(--border-warm); border-top: 4px solid var(--amber);
+      border-radius: 14px; padding: 14px 18px 14px; min-height: 118px;
+      cursor: pointer; box-shadow: 0 14px 36px rgba(0, 0, 0, 0.6);
+    }}
     .vn-top-row {{ display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }}
-    #vn-speaker {{ display: inline-block; background: #3b3026; color: #fde68a; padding: 3px 11px; border-radius: 999px; font-weight: 800; font-size: 0.84rem; }}
+    #vn-speaker {{
+      display: inline-block; background: #3b3026; color: #fde68a;
+      padding: 3px 11px; border-radius: 999px; font-weight: 800; font-size: 0.84rem;
+    }}
     .vn-tools {{ display: flex; gap: 6px; }}
-    .vn-tool-btn {{ background: #2f2721; border: 1px solid var(--border-warm); color: var(--muted); border-radius: 6px; padding: 3px 8px; font-size: 0.72rem; font-weight: 700; cursor: pointer; }}
+    .vn-tool-btn {{
+      background: #2f2721; border: 1px solid var(--border-warm); color: var(--muted);
+      border-radius: 6px; padding: 3px 8px; font-size: 0.72rem; font-weight: 700; cursor: pointer;
+    }}
     .vn-tool-btn.active-pill {{ background: var(--amber); color: #1b140d; border-color: #fde68a; }}
     #vn-text {{ font-size: 1.02rem; line-height: 1.62; color: #faf4ea; min-height: 48px; }}
-    #modal-backdrop {{ position: absolute; inset: 0; z-index: 60; background: rgba(14, 11, 9, 0.72); backdrop-filter: blur(2px); display: flex; align-items: center; justify-content: center; padding: 14px; }}
-    #modal-panel {{ width: min(500px, 96vw); max-height: 84vh; overflow-y: auto; background: #241e1a; border: 2px solid var(--border-warm); border-radius: 14px; padding: 18px; box-shadow: 0 20px 44px rgba(0, 0, 0, 0.65); }}
+
+    /* Modals */
+    #modal-backdrop {{
+      position: absolute; inset: 0; z-index: 60;
+      background: rgba(14, 11, 9, 0.72); backdrop-filter: blur(2px);
+      display: flex; align-items: center; justify-content: center; padding: 14px;
+    }}
+    #modal-panel {{
+      width: min(500px, 96vw); max-height: 84vh; overflow-y: auto;
+      background: #241e1a; border: 2px solid var(--border-warm); border-radius: 14px;
+      padding: 18px; box-shadow: 0 20px 44px rgba(0, 0, 0, 0.65);
+    }}
     .modal-hdr {{ display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; border-bottom: 1px solid #3f342a; padding-bottom: 10px; }}
     .modal-hdr h3 {{ font-size: 1.08rem; color: #fde68a; }}
     .icon-btn {{ background: #362d26; border: 1px solid var(--border-warm); color: var(--cream); width: 30px; height: 30px; border-radius: 8px; cursor: pointer; font-weight: 700; }}
     .grid-list {{ display: flex; flex-direction: column; gap: 8px; }}
-    .list-card {{ display: flex; justify-content: space-between; align-items: center; padding: 11px 14px; border-radius: 10px; background: #2f2721; border: 1px solid #4c3e32; color: var(--cream); font-weight: 700; cursor: pointer; text-align: start; }}
+    .list-card {{
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 11px 14px; border-radius: 10px; background: #2f2721; border: 1px solid #4c3e32;
+      color: var(--cream); font-weight: 700; cursor: pointer; text-align: start;
+    }}
     .list-card:hover {{ background: #3e332a; }}
     .active-card {{ border-color: var(--amber); }}
     .tag-pill {{ font-size: 0.74rem; padding: 3px 8px; border-radius: 99px; background: #3f352d; color: var(--muted); }}
@@ -181,9 +326,327 @@ def main():
     .msg-sender {{ font-size: 0.78rem; font-weight: 800; color: #fde68a; margin-bottom: 4px; }}
     .msg-bubble {{ background: #302822; border: 1px solid #46392d; border-radius: 10px; padding: 8px 11px; margin-bottom: 6px; font-size: 0.88rem; line-height: 1.5; }}
     .phone-section h4, .journal-block h4 {{ font-size: 0.84rem; color: var(--amber-soft); margin: 10px 0 6px; text-transform: uppercase; letter-spacing: 0.04em; }}
+
+    #modal-panel.map-wide {{ width: min(680px, 96vw); }}
+    .town-map-wrap {{
+      position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden;
+      border: 2px solid #4c3e32; background: #2d3b2d; margin-bottom: 12px;
+      box-shadow: inset 0 0 24px rgba(0,0,0,0.35);
+    }}
+    .town-map-svg {{ position: absolute; inset: 0; width: 100%; height: 100%; display: block; }}
+    .town-pin {{
+      position: absolute; transform: translate(-50%, -50%);
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+      padding: 5px 8px; border-radius: 10px; background: rgba(34, 28, 24, 0.92);
+      border: 1.5px solid #6b5847; color: #f6efe2; cursor: pointer; font-size: 0.72rem; font-weight: 800;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.45); transition: transform 0.12s, border-color 0.12s, background 0.12s;
+      z-index: 4; white-space: nowrap;
+    }}
+    .town-pin:hover {{ transform: translate(-50%, -56%) scale(1.04); border-color: #f6b756; z-index: 8; }}
+    .town-pin.selected {{ border-color: #fde68a; background: rgba(58, 46, 36, 0.98); box-shadow: 0 0 0 2px rgba(253,230,138,0.45), 0 6px 14px rgba(0,0,0,0.55); z-index: 9; }}
+    .town-pin.current {{ border-color: #7ee081; }}
+    .town-pin.closed {{ opacity: 0.72; border-color: #7f4444; }}
+    .town-pin-top {{ display: flex; align-items: center; gap: 4px; }}
+    .town-dot {{ width: 7px; height: 7px; border-radius: 50%; display: inline-block; }}
+    .town-dot.open {{ background: #4ade80; box-shadow: 0 0 6px #4ade80; }}
+    .town-dot.closed {{ background: #f87171; }}
+    .town-pin-meta {{ display: flex; gap: 3px; font-size: 0.64rem; color: #fcd34d; }}
+    .town-info-bar {{
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+      padding: 11px 14px; border-radius: 10px; background: #2f2721; border: 1px solid #4c3e32;
+    }}
+    .town-info-title {{ font-size: 0.96rem; font-weight: 800; color: #fde68a; }}
+    .town-info-sub {{ font-size: 0.78rem; color: #d6c8b6; margin-top: 3px; line-height: 1.45; }}
+    .town-go-btn {{
+      padding: 9px 16px; border-radius: 9px; border: 1.5px solid #f6b756;
+      background: linear-gradient(180deg, #f6b756, #d98a2b); color: #1b140d;
+      font-weight: 900; cursor: pointer; font-size: 0.84rem;
+    }}
+    .town-go-btn:disabled {{
+      opacity: 0.48; cursor: not-allowed; background: #3f352d; border-color: #5c4e43; color: #a89988;
+    }}
+    .town-home-rooms {{ display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }}
+    .town-sub-btn {{
+      padding: 5px 10px; border-radius: 8px; border: 1px solid #5c4d40;
+      background: #3a3028; color: #f6efe2; font-size: 0.76rem; font-weight: 700; cursor: pointer;
+    }}
+    .town-sub-btn.active {{ border-color: #7ee081; color: #a7f3d0; }}
+    .list-card.disabled-card {{ opacity: 0.48; cursor: not-allowed; border-color: #5a3c3c; }}
+
+
+    .clerk-banner {{
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      padding: 10px 12px; border-radius: 10px; margin-bottom: 12px;
+      background: linear-gradient(135deg, #332a22, #29221c); border: 1px solid #59493b;
+    }}
+    .clerk-meta {{ font-size: 0.78rem; color: #d6c8b6; margin-top: 2px; }}
+    .clerk-bar-track {{ width: 130px; height: 6px; border-radius: 99px; background: #1c1713; overflow: hidden; margin-top: 5px; border: 1px solid #4c3e32; }}
+    .clerk-bar-fill {{ height: 100%; background: linear-gradient(90deg, #f6b756, #7ee081); }}
+    .clerk-chat-bubble {{
+      background: #302822; border: 1.5px solid #5a4939; border-radius: 12px;
+      padding: 12px 14px; margin-bottom: 12px; font-size: 0.92rem; line-height: 1.65; color: #f6efe2;
+      min-height: 78px;
+    }}
+    .clerk-topics {{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }}
+    .clerk-topic-btn {{
+      padding: 9px 10px; border-radius: 9px; background: #2f2721; border: 1px solid #4c3e32;
+      color: #f6efe2; font-weight: 700; font-size: 0.80rem; cursor: pointer; text-align: start;
+    }}
+    .clerk-topic-btn:hover {{ background: #3e332a; border-color: #f6b756; }}
+
+
+    .town-actions {{ display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }}
+    .town-shift-btn {{
+      padding: 9px 14px; border-radius: 9px; border: 1.5px solid #7ee081;
+      background: linear-gradient(180deg, #4ade80, #22a055); color: #0c1f12;
+      font-weight: 900; cursor: pointer; font-size: 0.82rem;
+    }}
+    .town-shift-btn:disabled {{
+      opacity: 0.45; cursor: not-allowed; background: #2c352d; border-color: #495a4b; color: #96a899;
+    }}
+    .shift-order-card {{
+      background: #302822; border: 1.5px solid #6b5847; border-radius: 12px;
+      padding: 14px; margin-bottom: 12px; text-align: center;
+    }}
+    .shift-order-emoji {{ font-size: 1.9rem; margin-bottom: 4px; }}
+    .shift-order-text {{ font-size: 0.96rem; font-weight: 800; color: #fde68a; }}
+    .shift-choices {{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }}
+    .shift-choice-btn {{
+      padding: 11px 10px; border-radius: 10px; background: #2f2721; border: 1.5px solid #59493b;
+      color: #f6efe2; font-weight: 800; font-size: 0.84rem; cursor: pointer; transition: transform 0.1s, border-color 0.1s;
+    }}
+    .shift-choice-btn:hover {{ background: #3e332a; border-color: #f6b756; transform: translateY(-1px); }}
+    .shift-paycheck {{
+      background: linear-gradient(135deg, #2b3328, #241e1a); border: 1.5px solid #7ee081;
+      border-radius: 12px; padding: 14px; margin-bottom: 12px; line-height: 1.7;
+    }}
+
+
+    .orion-shell {{
+      border: 2px solid #594b3e; border-radius: 12px; overflow: hidden; background: #1c1917;
+      box-shadow: inset 0 0 18px rgba(0,0,0,0.45);
+    }}
+    .orion-topbar {{
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+      padding: 7px 12px; background: linear-gradient(90deg, #2b241e, #362c24); border-bottom: 1px solid #524438;
+      font-size: 0.78rem; color: #fde68a; font-weight: 800;
+    }}
+    .orion-tabs {{
+      display: flex; gap: 6px; padding: 8px 10px; background: #231d18; border-bottom: 1px solid #3f342a; flex-wrap: wrap;
+    }}
+    .orion-tab {{
+      padding: 6px 11px; border-radius: 8px; border: 1px solid #4c3e32; background: #2f2721;
+      color: #e6dac8; font-size: 0.78rem; font-weight: 800; cursor: pointer;
+    }}
+    .orion-tab.active {{ background: #f6b756; color: #1b140d; border-color: #fde68a; }}
+    .orion-body {{ padding: 12px; min-height: 290px; }}
+    .away-layout {{ display: grid; grid-template-columns: 165px 1fr; gap: 10px; }}
+    @media (max-width: 560px) {{ .away-layout {{ grid-template-columns: 1fr; }} }}
+    .away-buddies {{ display: flex; flex-direction: column; gap: 6px; }}
+    .away-buddy {{
+      display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+      padding: 7px 9px; border-radius: 8px; border: 1px solid #46392d; background: #29221c;
+      color: #f6efe2; cursor: pointer; text-align: start; font-size: 0.78rem; font-weight: 800;
+    }}
+    .away-buddy.active {{ border-color: #f6b756; background: #382e25; }}
+    .away-status {{ font-size: 0.68rem; color: #c7b8a6; font-weight: 500; }}
+    .away-unread {{ background: #ef4444; color: #fff; font-size: 0.65rem; padding: 1px 6px; border-radius: 99px; margin-inline-start: auto; }}
+    .away-thread {{
+      background: #221c17; border: 1px solid #46392d; border-radius: 10px; padding: 10px;
+      display: flex; flex-direction: column; gap: 7px; max-height: 190px; overflow-y: auto; margin-bottom: 8px;
+    }}
+    .away-msg {{ padding: 7px 10px; border-radius: 9px; font-size: 0.82rem; line-height: 1.45; max-width: 88%; }}
+    .away-msg.them {{ background: #322922; border: 1px solid #4c3e32; align-self: flex-start; }}
+    .away-msg.me {{ background: #334534; border: 1px solid #537555; align-self: flex-end; }}
+    .away-replies {{ display: flex; flex-direction: column; gap: 6px; }}
+    .news-paper {{
+      background: #f5ecd8; color: #241d16; border-radius: 9px; padding: 14px;
+      border: 2px solid #b59d78; font-family: Georgia, serif;
+    }}
+    .news-masthead {{
+      text-align: center; border-bottom: 2px solid #241d16; padding-bottom: 6px; margin-bottom: 10px;
+      font-size: 1.05rem; font-weight: 900; letter-spacing: 0.04em;
+    }}
+
+
+    /* === OrionOS 6.0 Full-Screen Diegetic Virtual Computer (Authentic Circa-2006 Chrome) === */
+    #orion-overlay {{
+      position: fixed; inset: 0; z-index: 90; background: radial-gradient(circle at 50% 45%, #16181c 0%, #07080a 100%);
+      display: flex; align-items: center; justify-content: center; padding: 10px;
+      font-family: 'Tahoma', 'MS Sans Serif', 'Verdana', sans-serif; direction: ltr;
+    }}
+    #orion-overlay.hidden {{ display: none !important; }}
+    #orion-monitor {{
+      position: relative; width: min(1060px, 98vw); height: min(668px, 95vh);
+      border-radius: 10px 10px 14px 14px; border: 12px solid #c9c3b3; border-bottom-width: 28px;
+      background: #0b0d10;
+      box-shadow: 0 28px 70px rgba(0,0,0,0.88), inset 0 0 0 3px #423f38, 0 0 0 2px #7c776b;
+      overflow: visible; display: flex; flex-direction: column;
+    }}
+    #orion-monitor::after {{
+      content: "ORION  TRINITRON-17"; position: absolute; bottom: -22px; left: 50%; transform: translateX(-50%);
+      font-size: 10px; font-weight: 900; letter-spacing: 0.24em; color: #5c574d;
+      text-shadow: 0 1px 0 rgba(255,255,255,0.45); pointer-events: none;
+    }}
+    .orion-led {{
+      position: absolute; bottom: -20px; right: 16px; width: 10px; height: 6px; border-radius: 2px;
+      background: #4ade80; box-shadow: 0 0 8px #4ade80, inset 0 1px 1px #d9ffe6; border: 1px solid #2b4a36;
+      z-index: 50; pointer-events: none;
+    }}
+    .orion-screen-wrap {{
+      position: relative; flex: 1; overflow: hidden; display: flex; flex-direction: column;
+      border: 2px inset #222; background: #0a0c0e;
+    }}
+    .orion-screen-wrap::after {{
+      content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 45;
+      background: repeating-linear-gradient(0deg, rgba(0,0,0,0.06) 0px, rgba(0,0,0,0.06) 1px, transparent 1px, transparent 3px);
+    }}
+    #orion-boot {{
+      position: absolute; inset: 0; z-index: 40; background: #05080a; color: #b8d8be;
+      font-family: 'Courier New', monospace; font-size: 13px; padding: 24px 28px;
+      display: flex; flex-direction: column; gap: 5px; line-height: 1.5;
+      text-shadow: 0 0 6px rgba(126, 224, 129, 0.35);
+    }}
+    #orion-boot.hidden {{ display: none; }}
+    #orion-desktop {{
+      position: relative; flex: 1; overflow: hidden; user-select: none;
+      background:
+        radial-gradient(ellipse at 72% 82%, rgba(232, 184, 114, 0.20) 0%, transparent 52%),
+        linear-gradient(172deg, #163b4d 0%, #1d546b 46%, #2a6c78 72%, #1a3d46 72.5%, #122930 100%);
+    }}
+    #orion-desktop.wp-olive {{
+      background:
+        radial-gradient(ellipse at 70% 78%, rgba(236, 206, 134, 0.22) 0%, transparent 50%),
+        linear-gradient(172deg, #2d4234 0%, #44624c 52%, #293e2e 52.5%, #1c2b20 100%);
+    }}
+    #orion-desktop.wp-slate {{
+      background:
+        repeating-linear-gradient(45deg, rgba(255,255,255,0.02) 0px, rgba(255,255,255,0.02) 2px, transparent 2px, transparent 6px),
+        linear-gradient(180deg, #323c48 0%, #242c36 100%);
+    }}
+    .orion-icons {{
+      position: absolute; top: 14px; left: 12px; display: flex; flex-direction: column;
+      flex-wrap: wrap; max-height: calc(100% - 24px); gap: 8px; z-index: 2;
+    }}
+    .orion-dicon {{
+      width: 78px; padding: 5px 3px; border: 1px dotted transparent;
+      background: transparent; color: #f6f4ec; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      text-shadow: 1px 1px 1px rgba(0,0,0,0.95); font-size: 11px; font-weight: 400; text-align: center;
+    }}
+    .orion-dicon:hover {{ background: rgba(255,255,255,0.10); }}
+    .orion-dicon.sel {{ background: rgba(27, 77, 99, 0.72); border-color: #e6dfd0; }}
+    .orion-dicon svg {{ width: 32px; height: 32px; image-rendering: pixelated; filter: drop-shadow(1px 2px 1px rgba(0,0,0,0.55)); }}
+    .orion-win {{
+      position: absolute; min-width: 320px; min-height: 220px;
+      background: #dbd6c8; color: #16181a;
+      border-top: 2px solid #f7f4ec; border-left: 2px solid #f7f4ec;
+      border-right: 2px solid #4a473e; border-bottom: 2px solid #4a473e;
+      box-shadow: 3px 5px 14px rgba(0,0,0,0.58);
+      display: flex; flex-direction: column; overflow: hidden;
+    }}
+    .orion-win.inactive {{ box-shadow: 2px 3px 8px rgba(0,0,0,0.35); }}
+    .orion-win-bar {{
+      height: 24px; padding: 0 4px 0 6px; cursor: move; flex-shrink: 0;
+      background: linear-gradient(90deg, #184a63 0%, #2b6f8a 65%, #4a8aa0 100%); color: #ffffff;
+      display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 700;
+      border-bottom: 1px solid #103242;
+    }}
+    .orion-win.inactive .orion-win-bar {{ background: linear-gradient(90deg, #7c7a72 0%, #9b988e 100%); color: #e4e1d8; }}
+    .orion-win-title {{ display: flex; align-items: center; gap: 5px; }}
+    .orion-win-title svg {{ width: 14px; height: 14px; }}
+    .orion-win-btns {{ display: flex; gap: 3px; }}
+    .orion-wbtn {{
+      width: 18px; height: 17px; border-top: 1px solid #fff; border-left: 1px solid #fff;
+      border-right: 1px solid #4a473e; border-bottom: 1px solid #4a473e;
+      background: #dbd6c8; color: #16181a; font-weight: 900; font-size: 10px; cursor: pointer; line-height: 1; padding: 0;
+    }}
+    .orion-wbtn:active {{ border-top-color: #4a473e; border-left-color: #4a473e; border-right-color: #fff; border-bottom-color: #fff; }}
+    .orion-wbtn.cls {{ background: #c9584a; color: #fff; border-top-color: #f09b90; border-left-color: #f09b90; border-right-color: #632119; border-bottom-color: #632119; }}
+    .orion-menubar {{
+      display: flex; gap: 10px; padding: 2px 8px; background: #dbd6c8; border-bottom: 1px solid #a8a293;
+      font-size: 11px; color: #222; flex-shrink: 0;
+    }}
+    .orion-win-body {{ flex: 1; overflow: auto; padding: 8px; font-size: 11.5px; background: #e6e2d6; }}
+    .orion-statusbar {{
+      height: 20px; padding: 0 8px; background: #d4cfc0; border-top: 1px solid #a8a293;
+      display: flex; align-items: center; justify-content: space-between; font-size: 10px; color: #3d3a33; flex-shrink: 0;
+    }}
+    #orion-taskbar {{
+      height: 30px; background: linear-gradient(180deg, #e4e0d3 0%, #c8c2b2 100%);
+      border-top: 2px solid #f7f4ec; display: flex; align-items: center; gap: 5px;
+      padding: 0 5px; flex-shrink: 0; z-index: 30; color: #16181a;
+    }}
+    #orion-start-btn {{
+      height: 23px; padding: 0 10px; border-top: 2px solid #6ab0c9; border-left: 2px solid #6ab0c9;
+      border-right: 2px solid #103242; border-bottom: 2px solid #103242;
+      background: linear-gradient(180deg, #2b6f8a, #194c63); color: #fff;
+      font-weight: 800; font-size: 11px; cursor: pointer; letter-spacing: 0.02em;
+    }}
+    #orion-task-list {{ display: flex; gap: 3px; flex: 1; overflow-x: auto; }}
+    .orion-tbtn {{
+      height: 22px; padding: 0 8px; border-top: 1px solid #fff; border-left: 1px solid #fff;
+      border-right: 1px solid #59554a; border-bottom: 1px solid #59554a;
+      background: #dbd6c8; color: #16181a; font-size: 11px; font-weight: 700; cursor: pointer;
+      display: flex; align-items: center; gap: 4px; white-space: nowrap;
+    }}
+    .orion-tbtn svg {{ width: 13px; height: 13px; }}
+    .orion-tbtn.active {{
+      background: #edeae0; border-top: 1px solid #59554a; border-left: 1px solid #59554a;
+      border-right: 1px solid #fff; border-bottom: 1px solid #fff;
+    }}
+    #orion-tray {{
+      display: flex; align-items: center; gap: 8px; padding: 2px 8px; height: 22px;
+      background: #cfc9b9; border-top: 1px solid #7d776a; border-left: 1px solid #7d776a;
+      border-right: 1px solid #f7f4ec; border-bottom: 1px solid #f7f4ec; font-size: 10.5px; font-weight: 700;
+    }}
+    #orion-start-menu {{
+      position: absolute; bottom: 30px; left: 4px; width: 225px; z-index: 35;
+      background: #dbd6c8; border-top: 2px solid #f7f4ec; border-left: 2px solid #f7f4ec;
+      border-right: 2px solid #4a473e; border-bottom: 2px solid #4a473e;
+      box-shadow: 4px 6px 18px rgba(0,0,0,0.6); overflow: hidden;
+    }}
+    #orion-start-menu.hidden {{ display: none; }}
+    .orion-sm-hdr {{ background: linear-gradient(90deg, #184a63, #2b6f8a); color: #fff; padding: 7px 10px; font-weight: 800; font-size: 11.5px; }}
+    .orion-sm-item {{
+      width: 100%; text-align: left; padding: 6px 10px; border: none; background: transparent;
+      color: #16181a; font-size: 11.5px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 7px;
+    }}
+    .orion-sm-item svg {{ width: 16px; height: 16px; }}
+    .orion-sm-item:hover {{ background: #1e5975; color: #fff; }}
+    .orion-sm-sep {{ height: 1px; background: #a8a293; border-bottom: 1px solid #f7f4ec; margin: 2px 6px; }}
+    .os-btn {{
+      padding: 3px 9px; border-top: 1px solid #fff; border-left: 1px solid #fff;
+      border-right: 1px solid #59554a; border-bottom: 1px solid #59554a;
+      background: #dbd6c8; color: #16181a; font-size: 11px; font-weight: 700; cursor: pointer;
+    }}
+    .os-btn:hover {{ background: #eae6da; }}
+    .os-btn:active {{ border-top-color: #59554a; border-left-color: #59554a; border-right-color: #fff; border-bottom-color: #fff; }}
+    .os-btn:disabled {{ opacity: 0.45; cursor: not-allowed; }}
+    .os-sunken {{
+      background: #ffffff; border-top: 2px solid #6e6a5e; border-left: 2px solid #6e6a5e;
+      border-right: 2px solid #f7f4ec; border-bottom: 2px solid #f7f4ec;
+    }}
+    .os-table {{ width: 100%; border-collapse: collapse; font-size: 11px; background: #fff; }}
+    .os-table th, .os-table td {{ padding: 4px 6px; border-bottom: 1px solid #dfd9c9; text-align: left; }}
+    .os-table th {{ background: #d4cfc0; font-weight: 800; border-bottom: 1px solid #8c8678; }}
+    .os-bar {{ height: 11px; background: #111b14; border: 1px inset #6e6a5e; overflow: hidden; }}
+    .os-bar-fill {{ height: 100%; background: repeating-linear-gradient(90deg, #32c962 0px, #32c962 5px, #142619 5px, #142619 7px); }}
+    .os-bar-fill.warn {{ background: repeating-linear-gradient(90deg, #e05242 0px, #e05242 5px, #2b1210 5px, #2b1210 7px); }}
+    .os-urlbar {{ display: flex; gap: 4px; margin-bottom: 6px; align-items: center; }}
+    .os-urlbar input {{ flex: 1; padding: 3px 6px; border: 2px inset #7d776a; background: #fff; font-size: 11px; font-family: 'Courier New', monospace; }}
+    .os-webpage {{ background: #fff; border: 2px inset #7d776a; padding: 10px; min-height: 220px; line-height: 1.45; font-family: 'Verdana', sans-serif; font-size: 11px; }}
+    .os-pulse-grid {{ display: grid; grid-template-columns: 148px 1fr; gap: 7px; height: 100%; }}
+    .os-pulse-msg {{ padding: 5px 7px; margin-bottom: 4px; font-size: 11px; line-height: 1.4; border-bottom: 1px dotted #d6d0c0; }}
+    .os-pulse-msg.them strong {{ color: #184a63; }}
+    .os-pulse-msg.me strong {{ color: #7a3e1a; }}
+
     .highlight-box {{ background: #332a22; border-inline-start: 3px solid var(--amber); padding: 9px 12px; border-radius: 8px; font-size: 0.9rem; }}
     .clean-list {{ padding-inline-start: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 0.88rem; line-height: 1.5; }}
-    .save-row, .ending-card {{ display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: #2f2721; border: 1px solid #483b2f; }}
+    .save-row, .ending-card {{
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      padding: 10px 12px; border-radius: 10px; background: #2f2721; border: 1px solid #483b2f;
+    }}
     .ending-card {{ flex-direction: column; align-items: flex-start; }}
     .ending-card.unlocked {{ border-color: var(--amber); background: #352b20; }}
     .row-actions {{ display: flex; gap: 6px; }}
@@ -195,10 +658,30 @@ def main():
     .backlog-list {{ display: flex; flex-direction: column; gap: 6px; max-height: 55vh; overflow-y: auto; }}
     .muted {{ color: var(--muted); }}
     .small {{ font-size: 0.78rem; }}
-    #room-controls-bar {{ position: absolute; left: 10px; bottom: 10px; z-index: 22; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; background: rgba(24, 21, 18, 0.84); border: 1px solid var(--border-warm); border-radius: 10px; padding: 3px 5px; backdrop-filter: blur(4px); }}
-    .rc-btn {{ background: #2f2822; color: var(--cream); border: 1px solid #6b5845; border-radius: 7px; padding: 3px 6px; font-size: 10px; font-weight: 700; cursor: pointer; transition: all 0.15s ease; }}
+
+    /* Compact Room Controls Bar (Lights & Carryables) */
+    #room-controls-bar {{
+      position: absolute; left: 10px; bottom: 10px; z-index: 22;
+      display: flex; gap: 6px; flex-wrap: wrap; align-items: center;
+      background: rgba(24, 21, 18, 0.84); border: 1px solid var(--border-warm);
+      border-radius: 10px; padding: 3px 5px; backdrop-filter: blur(4px);
+    }}
+    .rc-btn {{
+      background: #2f2822; color: var(--cream); border: 1px solid #6b5845;
+      border-radius: 7px; padding: 3px 6px; font-size: 10px; font-weight: 700;
+      cursor: pointer; transition: all 0.15s ease;
+    }}
     .rc-btn:hover {{ background: #3f352d; }}
-    #fx-tweaker-panel {{ position: absolute; left: 10px; bottom: 52px; z-index: 26; width: 256px; background: rgba(20, 17, 15, 0.94); border: 1px solid var(--border-warm); border-radius: 11px; padding: 10px 12px; backdrop-filter: blur(6px); font-size: 11px; color: var(--cream); box-shadow: 0 8px 24px rgba(0,0,0,0.5); }}
+    .rc-btn.on {{ background: rgba(217, 119, 6, 0.34); border-color: var(--amber-soft); color: #fffbeb; }}
+    .rc-btn.holding {{ background: rgba(15, 118, 110, 0.45); border-color: #5eead4; color: #f0fdfa; }}
+
+    /* Live Lighting & Phaser 4 Post-FX Tweaker Panel */
+    #fx-tweaker-panel {{
+      position: absolute; left: 10px; bottom: 52px; z-index: 26; width: 256px;
+      background: rgba(20, 17, 15, 0.94); border: 1px solid var(--border-warm);
+      border-radius: 11px; padding: 10px 12px; backdrop-filter: blur(6px);
+      font-size: 11px; color: var(--cream); box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+    }}
     #fx-tweaker-panel h4 {{ font-size: 12px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; color: var(--amber-soft); }}
     .fx-row {{ display: flex; flex-direction: column; gap: 2px; margin-bottom: 7px; }}
     .fx-row label {{ display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; }}
@@ -206,12 +689,19 @@ def main():
     .fx-actions {{ display: flex; gap: 6px; margin-top: 8px; }}
     .fx-actions button {{ flex: 1; padding: 5px; font-size: 11px; font-weight: 700; border-radius: 6px; border: 1px solid #6b5845; background: #2f2822; color: var(--cream); cursor: pointer; }}
     .fx-actions button:hover {{ background: #3f352d; }}
-    #toast {{ position: absolute; top: 62px; left: 50%; transform: translateX(-50%); z-index: 80; background: var(--sage); color: #fff; font-weight: 700; font-size: 0.85rem; padding: 7px 16px; border-radius: 999px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4); }}
+
+    #toast {{
+      position: absolute; top: 62px; left: 50%; transform: translateX(-50%); z-index: 80;
+      background: var(--sage); color: #fff; font-weight: 700; font-size: 0.85rem;
+      padding: 7px 16px; border-radius: 999px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+    }}
   </style>
 </head>
 <body>
   <div id="app-root">
     <div id="game-container"></div>
+
+    <!-- Title Screen -->
     <div id="title-screen">
       <div class="title-card">
         <div class="title-portraits">
@@ -239,6 +729,8 @@ def main():
         <div id="engine-badge">Engine: Phaser 4 • Narrative: inkjs</div>
       </div>
     </div>
+
+    <!-- In-World HUD -->
     <div id="game-hud" class="hidden">
       <div class="hud-left">
         <div id="hud-clock" class="hud-chip">Act 1 • Day 1 • Morning</div>
@@ -257,7 +749,10 @@ def main():
         <button id="hud-menu-btn" class="hud-btn">⚙ <span id="hud-menu-lbl">Menu</span></button>
       </div>
     </div>
+
     <button id="interact-pill" class="hidden"></button>
+
+    <!-- Mobile Touch Controls -->
     <div id="mobile-controls" class="hidden">
       <div class="dpad">
         <div></div><button id="pad-up" class="pad-btn">▲</button><div></div>
@@ -266,9 +761,13 @@ def main():
       </div>
       <button id="pad-act" class="pad-act">E</button>
     </div>
+
+    <!-- VN Dialogue Overlay -->
     <div id="vn-overlay" class="hidden">
       <div class="vn-stage">
-        <div class="vn-portrait-row"><img id="vn-portrait" class="hidden" alt="Character portrait" /></div>
+        <div class="vn-portrait-row">
+          <img id="vn-portrait" class="hidden" alt="Character portrait" />
+        </div>
         <div id="vn-choices" class="hidden"></div>
         <div id="vn-card">
           <div class="vn-top-row">
@@ -282,8 +781,42 @@ def main():
         </div>
       </div>
     </div>
-    <div id="modal-backdrop" class="hidden"><div id="modal-panel"></div></div>
-    <div id="room-controls-bar" class="hidden"><button id="rc-fx" class="rc-btn" title="Lighting & Post-FX Settings">🎛️ FX</button></div>
+
+    <!-- Modal Backdrop -->
+    
+    <div id="orion-overlay" class="hidden">
+      <div id="orion-monitor">
+        <div class="orion-led" title="Power ON"></div>
+        <div class="orion-screen-wrap">
+        <div id="orion-boot" class="hidden"></div>
+        <div id="orion-desktop">
+          <div class="orion-icons" id="orion-icons"></div>
+          <div id="orion-windows"></div>
+          <div id="orion-start-menu" class="hidden"></div>
+        </div>
+        <div id="orion-taskbar">
+          <button id="orion-start-btn">✦ Start</button>
+          <div id="orion-task-list"></div>
+          <div id="orion-tray">
+            <span title="Alderbrook DSL 512 Kbps">DSL 512k</span>
+            <span id="orion-tray-ram">RAM</span>
+            <span id="orion-tray-clock">08:30 AM</span>
+          </div>
+        </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="modal-backdrop" class="hidden">
+      <div id="modal-panel"></div>
+    </div>
+
+        <!-- Discreet FX Settings Trigger (World Lights & Carryables are controlled in-world with F!) -->
+    <div id="room-controls-bar" class="hidden">
+      <button id="rc-fx" class="rc-btn" title="Lighting & Post-FX Settings">🎛️ FX</button>
+    </div>
+
+    <!-- Live Lighting & Post-FX Tweaker -->
     <div id="fx-tweaker-panel" class="hidden">
       <h4><span>🎛️ Lighting & Post-FX</span><button id="fx-close" style="background:none;border:none;color:#c2b5a3;cursor:pointer;font-size:13px;">✕</button></h4>
       <div class="fx-row"><label><span>Ambient Brightness</span><span id="fxv-amb">0.54</span></label><input id="fx-amb" type="range" min="0.10" max="1.00" step="0.02" value="0.54"></div>
@@ -293,12 +826,20 @@ def main():
       <div class="fx-row"><label><span>Sunbeams Softness</span><span id="fxv-beam">0.00</span></label><input id="fx-beam" type="range" min="0.00" max="0.30" step="0.01" value="0.00"></div>
       <div class="fx-row"><label><span>Phaser 4 Bloom</span><span id="fxv-bloom">0.35</span></label><input id="fx-bloom" type="range" min="0.00" max="1.80" step="0.05" value="0.35"></div>
       <div class="fx-row"><label><span>Contrast / Grade</span><span id="fxv-con">1.08</span></label><input id="fx-con" type="range" min="0.80" max="1.35" step="0.02" value="1.08"></div>
-      <div class="fx-actions"><button id="fx-reset">Reset</button><button id="fx-copy">Copy Preset</button></div>
+      <div class="fx-actions">
+        <button id="fx-reset">Reset</button>
+        <button id="fx-copy">Copy Preset</button>
+      </div>
     </div>
+
     <div id="toast" class="hidden"></div>
   </div>
-  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/inkjs@2.2.4/dist/ink-full.js"></script>
+
+  <!-- Pinned local Phaser and inkjs runtimes -->
+  <script>{phaser_js}</script>
+  <script>{ink_js}</script>
+
+  <!-- Baked Procedural Pixel Art & Authored Bilingual Ink Sources -->
   <script>
     window.MYGAL_ASSETS = {assets_json};
     window.MYGAL_MODULAR = {modular_json};

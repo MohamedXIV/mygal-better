@@ -1,23 +1,44 @@
 # MYGAL — Different Worlds, Same Couch
 
-A complete, original **light romantic comedy** retro 2D JRPG + visual-novel hybrid built with **Phaser 4.2.1**, **Ink / inkjs 2.2.4**, deterministic **procedural oblique 3/4 pixel art**, **Aseprite Lua sprite pipeline**, **Web Audio API**, and full **English + Arabic (RTL)** support.
+An in-development retro 2D life-sim / visual-novel hybrid in Alderbrook, with systemic relationships, secrets, autonomous characters and authored narrative. English and Arabic (RTL).
 
-## Quick Start
+## Current status — Foundation first
 
-```bash
-npm install
-npm run assets:generate
-npm run validate:content
-npm run build:single
+**v8 source reconciliation and portable-build integration candidate.** PR #15 imported all 252 non-generated v8 files. PR #16 established a clean-checkout build and successful browser smoke; this integration combines the source and engineering documentation. See [baseline audit](docs/FOUNDATION_AUDIT.md) and [active roadmap](docs/ROADMAP.md).
+
+- Runtime today: JavaScript, Phaser, Ink/inkjs, DOM/CSS and Web Audio.
+- Asset/build tooling: Python, Aseprite Lua and, in the v8 pack, Blender scripts.
+- Vite serves the built HTML locally; TypeScript modular migration is planned, not yet implemented.
+- Target: local-first, offline-capable, no runtime LLM or backend requirement.
+
+## Development
+
+Use Node 22 and Python 3.12; see [build baseline](docs/BUILD_BASELINE.md).
+
+```sh
+python -m pip install -r requirements-build.txt
+npm ci
+npm run build
+npm run test:unit
+npm run dev
 ```
 
-Then open the generated `mygal.html` directly in any modern browser (zero backend required), or run `npm run dev` with Vite.
+Open the printed Vite URL with /mygal.html. The standalone build is dist/mygal.html. Phaser and inkjs are embedded locally; external fonts have fallback fonts. CI checks the real EN/AR Ink compiler and startup with external HTTPS blocked.
 
-## Project Structure
+## Documentation
 
-- `story/en/mygal.ink` & `story/ar/mygal.ink` — Complete 4-act authored Ink scripts (English & Arabic) with 4 hopeful ending families (`Honest Hearts`, `Choosing Gravity`, `Different Worlds, Found Family`, `Different Worlds, Same Couch`).
-- `src/engine_bundle.js` — Phaser 4 world scene, inkjs narrative bridge, authoritative GameState & isolated belief ledger, Web Audio synthesizer, save/load, phone, journal, travel, and EN/AR RTL UI.
-- `tools/generate_assets.py` — Deterministic procedural pixel-art pipeline generating 18 oblique 3/4 room backgrounds (6 rooms × day/dusk/night), 6 non-chibi adult character spritesheets, and 46 multi-expression portraits.
-- `tools/aseprite/build_milo_aseprite.lua` — Native Aseprite Lua script generating the layered 16-frame 32×64 Milo Moretti pixel-art sprite sample.
-- `tools/validate_content.py` — Cross-checks EN/AR knot parity, portrait expression coverage, ending reachability, and canon invariants.
-- `tools/build_canvas_html.py` — Bundles the complete self-contained playable HTML build.
+- [Active roadmap and engineering gates](docs/ROADMAP.md)
+- [Foundation audit and extraction plan](docs/FOUNDATION_AUDIT.md)
+- [Contextual Narrative Engine design](docs/CONTEXTUAL_NARRATIVE_ENGINE.md)
+- [Repository contribution rules](CONTRIBUTING.md)
+- [Historical v2 design](docs/MYGAL_v2_Design_Upgrade_AR.md), [v2 roadmap](docs/ROADMAP_v2.md), [v8 sync note](docs/SYNC_STATUS_v8.md)
+
+GitHub Issues are the authoritative backlog. Old issue numbers in historical documents were planning identifiers, not actual GitHub issue links.
+
+## Layout
+
+- `src/engine_bundle.js`: current legacy monolith; do not extend it with new systems before F0.
+- `story/{en,ar}/mygal.ink`: authored story and choices.
+- `tools/`: content validation, build and asset generation.
+- `assets/`: source/runtime asset inputs; preserve authored and modular assets.
+- `dist/`: generated output, not source of truth.

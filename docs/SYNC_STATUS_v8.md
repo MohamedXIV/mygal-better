@@ -1,8 +1,13 @@
-# MYGAL v8 Sync Status (OrionOS 6.0 Diegetic Virtual PC, DialogueAI v1, Alderbrook Lore, Part-Time Shifts & 5 Modular 3D Rooms)
+> **Historical Gemini source report.** PR #15 imported all 252 non-generated archive files; the old blind unzip/push instructions below are retained for historical provenance only. Use the active [build baseline](BUILD_BASELINE.md) and [roadmap](ROADMAP.md) instead. Do not overwrite main.
+
+# MYGAL Full Snapshot & Repo Sync Pack (v8)
+
+Generated: 2026-12-01 13:25
+Target GitHub Repository: https://github.com/MohamedXIV/mygal-better (branch: main)
 
 ## What's Included in v8
 1. **5 Complete 3D-to-Pixel Modular Dollhouse Rooms**:
-   - `apartment_living` (v5), `apartment_bedroom` (v2), `cafe`, `fast_food_diner`, `corner_mart` — exact 3D tangent-space `_n.png` normals, Phaser 4 `Light2D` dynamic lighting, Day/Dusk/Night skyline windows, widened behind-counter clerk walkways, and carryables (`[F]`).
+   - `apartment_living` (v5), `apartment_bedroom` (v2), `cafe`, `fast_food_diner`, `corner_mart` — all with exact 3D tangent-space `_n.png` normals, Phaser 4 `Light2D` dynamic lighting, Day/Dusk/Night skyline windows, widened behind-counter clerk walkways, and carryables (`[F]`).
 2. **Real Digital Clock, Venue Hours & Interactive Town Map**:
    - Minute-level clock (`08:30 AM`), opening/closing hours (`cafe` 7AM–8PM, `fast_food_diner` 11AM–11PM, `gift_shop` 10AM–8PM, `corner_mart` **24/7 Day/Night shifts**), Smart Wait closing guardrails, and interactive **Alderbrook** SVG town map with live NPC presence, story markers, job badges, and walking times (`5–20m`).
 3. **Unified Character Framework (`CharacterSystem`) + Canonical 3D Heights + Aseprite Clerks**:
@@ -15,17 +20,15 @@
 6. **Alderbrook World Lore + DialogueAI v1 + Hybrid Story Director**:
    - Town name **Alderbrook**, daily weather cycle, **The Alderbrook Chronicle** newspaper (Notes + Voyager 2006 portal), 3 TV channels, main-cast free chat (`Lumi Light/Fire`, `Roxy`, `Mira`, `Luca`), and Hybrid Story Director overview.
 
-## Open Architecture Roadmap (For External Agent Review)
+## Open Architecture Roadmap (For External Review)
 - `DialogueAI v2`: Multi-turn back-and-forth conversations with player reply tones, tag-based `Context Scorer` & event memory callbacks, unified with `Pulse Messenger` & Phone, plus active `Hybrid Story Director` dynamic scene triggers.
 - Layered Character Creator (body, skin, chin, eyes, hair, outfits) for Milo's work uniforms and roaming town customers.
 - Remaining 3D-to-pixel modular rooms (`gift_shop`, `apartment_hall`, `campus_courtyard`, `park`).
 
-## Full Backup & Large Source/Binary Pack (`mygal_repo_sync_pack_v8.zip`)
-Saved in Google Drive (`MYGAL Game Art`) with all 253 files (`src/engine_bundle.js`, `.ink` scripts, `tools/build_canvas_html.py`, all 5 3D-to-pixel room generators, Aseprite `.aseprite`/`.lua` character sources, PNG/normal maps, and `dist/mygal.html`).
-
 ## One-Command Local Sync to GitHub
 ```bash
-unzip -o mygal_repo_sync_pack_v8.zip -d .
+unzip -o mygal_repo_sync_pack_v8.zip -d /path/to/mygal-better
+cd /path/to/mygal-better
 git add .
 git commit -m "feat: sync MYGAL v8 (OrionOS 6.0 virtual PC, DialogueAI v1, Alderbrook lore, part-time shifts, 5 3D rooms)"
 git push origin main

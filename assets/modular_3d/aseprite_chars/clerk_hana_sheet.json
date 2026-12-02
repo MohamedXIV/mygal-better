@@ -1,0 +1,66 @@
+{ "frames": {
+   "clerk_hana 0.aseprite": {
+    "frame": { "x": 0, "y": 0, "w": 36, "h": 72 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 36, "h": 72 },
+    "sourceSize": { "w": 36, "h": 72 },
+    "duration": 450
+   },
+   "clerk_hana 1.aseprite": {
+    "frame": { "x": 36, "y": 0, "w": 36, "h": 72 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 36, "h": 72 },
+    "sourceSize": { "w": 36, "h": 72 },
+    "duration": 450
+   },
+   "clerk_hana 2.aseprite": {
+    "frame": { "x": 72, "y": 0, "w": 36, "h": 72 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 36, "h": 72 },
+    "sourceSize": { "w": 36, "h": 72 },
+    "duration": 160
+   },
+   "clerk_hana 3.aseprite": {
+    "frame": { "x": 108, "y": 0, "w": 36, "h": 72 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 36, "h": 72 },
+    "sourceSize": { "w": 36, "h": 72 },
+    "duration": 160
+   },
+   "clerk_hana 4.aseprite": {
+    "frame": { "x": 144, "y": 0, "w": 36, "h": 72 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 36, "h": 72 },
+    "sourceSize": { "w": 36, "h": 72 },
+    "duration": 160
+   },
+   "clerk_hana 5.aseprite": {
+    "frame": { "x": 180, "y": 0, "w": 36, "h": 72 },
+    "rotated": false,
+    "trimmed": false,
+    "spriteSourceSize": { "x": 0, "y": 0, "w": 36, "h": 72 },
+    "sourceSize": { "w": 36, "h": 72 },
+    "duration": 160
+   }
+ },
+ "meta": {
+  "app": "http://www.aseprite.org/",
+  "version": "1.x-dev",
+  "image": "clerk_hana_sheet.png",
+  "format": "RGBA8888",
+  "size": { "w": 216, "h": 72 },
+  "scale": "1",
+  "frameTags": [
+  ],
+  "layers": [
+   { "name": "clerk_hana", "opacity": 255, "blendMode": "normal" }
+  ],
+  "slices": [
+  ]
+ }
+}
