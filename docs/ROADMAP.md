@@ -7,7 +7,7 @@ Status as of 2026-12-02: v8 source import and build integration; F0 remains in p
 | Order | Issue | Gate |
 |---|---|---|
 | 1 | #3 Reconcile source pack with main | 252/252 v8 source files imported in #15; acceptance pending integration |
-| 2 | #4 Reproducible build and CI | Clean checkout and browser smoke passed in #16; lockfile/security validation pending |
+| 2 | #4 Reproducible build and CI | Clean checkout and browser smoke passed in #16; audited lockfile committed; integration checks pending |
 | 3 | #5 Characterization tests and migration | Initial 7 state tests pass locally; 3 known bug TODOs; broader tests pending |
 | 4 | #6 State/knowledge schema fixes | Regression tests prove fixes |
 | 5 | #7 Incremental modular extraction | Small reviewable PRs; no behavior drift |

@@ -17,7 +17,7 @@ Use Node 22 and Python 3.12; see [build baseline](docs/BUILD_BASELINE.md).
 
 ```sh
 python -m pip install -r requirements-build.txt
-npm install
+npm ci
 npm run build
 npm run test:unit
 npm run dev

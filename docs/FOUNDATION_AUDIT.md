@@ -50,5 +50,5 @@ Archive is held separately and contains binary source inputs. Use a local authen
 
 - PR #15 source import at 12dc6d9: 252/252 non-generated archive files, including binary assets; 241 additions, 10 modified, 1 unchanged, no removals. The original findings above describe the old main, not the integrated source.
 - PR #16 CI run [46862898451](https://github.com/MohamedXIV/mygal-better/actions/runs/46862898451) passed on f41c4f3: 42 EN/AR knots, 47 generated portraits, 5 modular rooms, standalone HTML, real Ink compilation, RTL, new game, canvas, autosave, external HTTPS blocked. Missing Luca portrait, Ink gathers and environment-specific builder paths were fixed.
-- npm audit subsequently reported Vite/esbuild dev dependency advisories; Vite 6.4.6 is the proposed same-major fix. Recheck audit and commit a generated lockfile before acceptance.
+- npm audit subsequently reported Vite/esbuild dev dependency advisories; Vite 6.4.6 and esbuild 0.25.12 resolved the reported advisories (CI run 46864272240: zero npm vulnerabilities; browser smoke passed). The genuine generated lockfile was committed to integration/v8-foundation.
 - Initial characterization harness in tests/legacy-state.test.mjs: 7 local passes, 3 TODOs for known schema/knowledge issues. No production test hooks or new gameplay added. #5–#8 remain open.
