@@ -30,12 +30,16 @@ export const SHOPKEEPERS = {
 };
 
 export function ensureClerkState(state, cid) {
-  if (!state.npcSocial) state.npcSocial = {};
-  if (!state.npcSocial[cid]) {
+  if (!state.npcSocial || typeof state.npcSocial !== 'object' || Array.isArray(state.npcSocial)) state.npcSocial = {};
+  if (!Object.hasOwn(state.npcSocial,cid) || !state.npcSocial[cid] || typeof state.npcSocial[cid] !== 'object' || Array.isArray(state.npcSocial[cid])) {
     const def = SHOPKEEPERS[cid] || {};
     state.npcSocial[cid] = { affinity: 10, mood: def.defaultMood || 'relaxed', chatsToday: 0, lastChatDay: 0, lastLineIdx: {}, treatedDay: 0 };
   }
   const cs = state.npcSocial[cid];
+  for (const [key,value] of Object.entries({ affinity:10, chatsToday:0, lastChatDay:0, treatedDay:0 })) {
+    if (!Number.isFinite(cs[key])) cs[key] = value;
+  }
+  if (typeof cs.mood !== 'string') cs.mood = SHOPKEEPERS[cid]?.defaultMood || 'relaxed';
   if (!cs.lastLineIdx || typeof cs.lastLineIdx !== 'object' || Array.isArray(cs.lastLineIdx)) cs.lastLineIdx = {};
   if (cs.lastChatDay !== state.clock.day) { cs.chatsToday = 0; cs.lastChatDay = state.clock.day; }
   return cs;

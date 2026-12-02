@@ -1,0 +1,49 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createInitialState, migrateState } from '../src/simulation/state.js';
+import { syncStoryPhoneMessages, sendPhoneInitiative, replyToPhoneMessage } from '../src/communication/phone.js';
+
+test('story phone messages are gated, deduplicated and do not rewrite historical variant',()=>{
+  const s=createInitialState();
+  assert.equal(syncStoryPhoneMessages(s),0);
+  s.narrative.completedEvents.push('a1_2_lumi_arrival','a2_4_mira_leaves');
+  assert.equal(syncStoryPhoneMessages(s),3);
+  const initial=structuredClone(s.phone);
+  s.beliefs.mira.knows_alien=true;
+  assert.equal(syncStoryPhoneMessages(s),0);
+  assert.deepEqual(s.phone,initial);
+  const known=createInitialState();
+  known.beliefs.mira.knows_alien=true;known.narrative.completedEvents.push('a2_4_mira_leaves');
+  syncStoryPhoneMessages(known);
+  assert.ok(known.phone.threads.mira.some(m=>m.id==='m2_alien'));
+  assert.ok(!known.phone.threads.mira.some(m=>m.id==='m2_norm'));
+});
+test('phone initiative respects presence, departure flags, and one message per tick',()=>{
+  const s=createInitialState();
+  assert.equal(sendPhoneInitiative(s,new Set(['roxy'])),false);
+  s.facts.mira_voluntarily_left=true;
+  assert.equal(sendPhoneInitiative(s,new Set()),true);
+  assert.equal(s.phone.threads.roxy.at(-1).id,'r_init1');
+  assert.equal(sendPhoneInitiative(s,new Set()),true);
+  assert.equal(s.phone.threads.mira.at(-1).id,'m_init1');
+  assert.equal(sendPhoneInitiative(s,new Set()),false);
+  assert.equal(s.phone.unread,4);
+});
+test('phone reply effects and bilingual transcript are applied exactly once even after save/load',()=>{
+  const s=createInitialState();sendPhoneInitiative(s,new Set());
+  assert.equal(replyToPhoneMessage(s,'roxy','r_init1','ri1_a'),true);
+  assert.equal(s.relationships.roxy.affection,71);assert.equal(s.needs.mood,81);
+  assert.equal(s.phone.threads.roxy.at(-2).from,'milo');
+  assert.equal(s.phone.threads.roxy.at(-1).from,'roxy');
+  assert.ok(s.phone.threads.roxy.at(-1).ar);
+  const loaded=migrateState(JSON.parse(JSON.stringify(s)));
+  const before=structuredClone(loaded);
+  assert.equal(replyToPhoneMessage(loaded,'roxy','r_init1','ri1_a'),false);
+  assert.equal(replyToPhoneMessage(loaded,'roxy','r_init1','ri1_b'),false);
+  assert.deepEqual(loaded,before);
+});
+test('invalid phone reply does not mutate world or transcript',()=>{
+  const s=createInitialState(),before=structuredClone(s);
+  for(const args of [['missing','x','y'],['constructor','x','y'],['luca','l1','missing'],['roxy','l1','l1_a']]) assert.equal(replyToPhoneMessage(s,...args),false);
+  assert.deepEqual(s,before);
+});

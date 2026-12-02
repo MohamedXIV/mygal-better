@@ -58,7 +58,8 @@ export function sendPhoneInitiative(state, present) {
 }
 
 export function replyToPhoneMessage(state, c, mid, rid) {
-  const orig = (state.phone.threads[c] || []).find((x) => x.id === mid);
+  if (!Object.hasOwn(state.phone.threads,c) || !Array.isArray(state.phone.threads[c])) return false;
+  const orig = state.phone.threads[c].find((x) => x.id === mid);
   const rp = orig && orig.replies ? orig.replies.find((x) => x.id === rid) : null;
   if (!rp || Object.hasOwn(state.phone.replied, mid)) return false;
   state.phone.replied[mid] = rid;
