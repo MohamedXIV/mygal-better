@@ -1,3 +1,5 @@
+> **Historical planning document.** For the current roadmap see [ROADMAP.md](ROADMAP.md). Numbered issues below are historical planning IDs, not the live GitHub issues. Implementation claims are not baseline verification.
+
 # MYGAL v2 — Development Roadmap
 
 > Structured engineering, narrative, and art roadmap for upgrading **MYGAL** into a deep **Life-Sim + Living-World Social Romantic Comedy** built on **Phaser 4 + inkjs + Aseprite** (English & Arabic).

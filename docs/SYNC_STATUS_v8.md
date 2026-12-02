@@ -1,3 +1,5 @@
+> **Historical Gemini source report.** PR #15 imported all 252 non-generated archive files; the old blind unzip/push instructions below are retained for historical provenance only. Use the active [build baseline](BUILD_BASELINE.md) and [roadmap](ROADMAP.md) instead. Do not overwrite main.
+
 # MYGAL Full Snapshot & Repo Sync Pack (v8)
 
 Generated: 2026-12-01 13:25

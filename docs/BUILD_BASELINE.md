@@ -28,10 +28,10 @@ Static validator tests ending tag presence, not narrative reachability. The brow
 
 ## Known gaps
 
-- Package versions are pinned but a generated npm lockfile still needs verification and committing. This session could not reach the npm registry.
-- Local Chromium navigation was blocked by the execution environment; no local browser pass claimed.
+- Vite was updated to 6.4.6 after npm audit identified Vite/esbuild advisories; the generated lockfile and final audit remain pending.
+- The initial local browser was blocked, but GitHub Actions run 46862898451 passed on f41c4f3, including five modular rooms, real EN/AR compilation, RTL, new game, canvas and autosave with external HTTPS blocked.
 - Base procedural generator is inherited from main and only covers six base rooms. Audit missing assets/portraits and gameplay behavior after a real CI build.
 - Modular generator scripts still contain Gemini environment paths and reference an optional Milo source sheet absent from the archive. The already tracked modular PNGs are sufficient for the modular asset inputs; portable regeneration of that art is separate work.
 - Existing state-field and belief-key bugs remain #6, after characterization tests (#5).
-- GitHub Actions workflow is installed at `.github/workflows/foundation.yml`; CI must pass on the exact PR head before accepting the baseline. It uploads the build and generated lockfile for review; commit a verified lockfile separately.
-- No merge into main; preserve #14 documentation and reconcile its sync note during integration.
+- GitHub Actions workflow is installed at `.github/workflows/foundation.yml`; CI must pass on the exact integration PR head before accepting the baseline. Initial legacy state tests are available via npm run test:unit (seven locally passing, three TODOs).
+- The integration branch combines #14 documentation with #15 source and #16 build changes, preserving source provenance. Main has not been changed.

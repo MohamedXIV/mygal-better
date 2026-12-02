@@ -1,3 +1,5 @@
+> **Historical planning document.** Do not run the old issue creation script. Live issues #1–#13 now track the foundation and narrative plan; see [ROADMAP.md](ROADMAP.md). The numbers below are historical planning IDs and do not refer to the current GitHub issues.
+
 # MYGAL v2 — Issue Backlog (Issues #1–#16)
 
 > Maps directly to `docs/ROADMAP_v2.md`. Run `bash scripts/create_github_issues.sh` to create all 16 issues via GitHub CLI (`gh`).
