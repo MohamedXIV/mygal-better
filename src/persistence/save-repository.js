@@ -29,9 +29,16 @@ export function createSaveRepository(getStorage, timestamp = () => new Date().to
         return parsed && parsed.state ? migrateState(parsed.state) : null;
       } catch (_) { return null; }
     },
-    saveSlot(slotId, state) {
+    readGame(slotId) {
       try {
-        getStorage().setItem(STORAGE_KEY_PREFIX + slotId, JSON.stringify({ savedAt: timestamp(), state }));
+        const parsed = readSlot(slotId);
+        if (!parsed?.state) return null;
+        return { state: migrateState(parsed.state), scene: parsed.scene ?? null };
+      } catch (_) { return null; }
+    },
+    saveSlot(slotId, state, scene = null) {
+      try {
+        getStorage().setItem(STORAGE_KEY_PREFIX + slotId, JSON.stringify({ savedAt: timestamp(), state, ...(scene === null ? {} : { scene }) }));
         return true;
       } catch (_) { return false; }
     },

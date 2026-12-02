@@ -55,12 +55,13 @@ export function createInkAdapter({ Story, payload }) {
       return { version: 1, lang: active.lang, knotId: active.knotId,
         revision: payload.stories[active.lang].revision, inkState: active.story.state.ToJson() };
     },
-    restore(saved) {
+    restore(saved, expectedChoices) {
       if (!saved || saved.version !== 1 || !INK_LANGUAGES.includes(saved.lang) ||
           saved.revision !== payload.stories[saved.lang].revision ||
           typeof saved.knotId !== 'string' || typeof saved.inkState !== 'string') throw new Error('Incompatible Ink session snapshot');
       const story = new Story(JSON.stringify(payload.stories[saved.lang].story));
       story.state.LoadJson(saved.inkState);
+      if (expectedChoices && JSON.stringify(story.currentChoices.map((c,i) => ({index:i,text:c.text}))) !== JSON.stringify(expectedChoices)) throw new Error('Incompatible Ink checkpoint choices');
       stories[saved.lang] = story;
       active = { lang: saved.lang, knotId: saved.knotId, story };
     },
