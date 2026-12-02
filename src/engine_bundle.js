@@ -1,4 +1,5 @@
 import { createInitialState, migrateState, periodFromMinutes } from './simulation/state.js';
+import { createSaveRepository, SAVE_SLOTS } from './persistence/save-repository.js';
 
 // =========================================================================
 // MYGAL v2 (Phase 1) — Core Game Engine
@@ -488,21 +489,9 @@ import { createInitialState, migrateState, periodFromMinutes } from './simulatio
   // -----------------------------------------------------------------------
   // 2. AUTHORITATIVE GAME STATE (v2 with automatic v1 migration)
   // -----------------------------------------------------------------------
-  const STORAGE_KEY_PREFIX = 'mygal_save_v1_';
-  const META_KEY = 'mygal_meta_v1';
-
-  function loadMeta() {
-    try {
-      const raw = localStorage.getItem(META_KEY);
-      if (raw) return JSON.parse(raw);
-    } catch (_) {}
-    return {
-      unlockedEndings: [],
-      settings: { lang: 'en', textSpeed: 'normal', musicVol: 0.45, sfxVol: 0.7, voiceBlips: true },
-    };
-  }
-  function saveMeta() { try { localStorage.setItem(META_KEY, JSON.stringify(meta)); } catch (_) {} }
-  let meta = loadMeta();
+  const saves = createSaveRepository(() => localStorage);
+  function saveMeta() { saves.saveMeta(meta); }
+  let meta = saves.loadMeta();
 
   let state = createInitialState();
   function t(key) { return I18N[meta.settings.lang][key]; }
@@ -3741,16 +3730,16 @@ import { createInitialState, migrateState, periodFromMinutes } from './simulatio
   // -----------------------------------------------------------------------
   // 10. SAVE / LOAD & UI CONTROLLER (with Phase 1 Needs, Sleep, Kitchen, Shops, Rent)
   // -----------------------------------------------------------------------
-  function saveToSlot(slotId) { try { localStorage.setItem(STORAGE_KEY_PREFIX + slotId, JSON.stringify({ savedAt: new Date().toLocaleString(), state })); return true; } catch (_) { return false; } }
+  function saveToSlot(slotId) { return saves.saveSlot(slotId, state); }
   function autoSave() { saveToSlot('auto'); }
   function loadFromSlot(slotId) {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY_PREFIX + slotId); if (!raw) return false;
-      const parsed = JSON.parse(raw); if (!parsed || !parsed.state) return false;
-      state = migrateState(parsed.state); UI.enterGame(false); UI.toast(t('loadedToast')); return true;
+      const loaded = saves.readState(slotId);
+      if (!loaded) return false;
+      state = loaded; UI.enterGame(false); UI.toast(t('loadedToast')); return true;
     } catch (_) { return false; }
   }
-  function hasAnySave() { try { return ['auto', '1', '2', '3'].some((k) => Boolean(localStorage.getItem(STORAGE_KEY_PREFIX + k))); } catch (_) { return false; } }
+  function hasAnySave() { return saves.hasAnySave(); }
 
   const UI = {
     activeModal: null,
@@ -4457,7 +4446,7 @@ import { createInitialState, migrateState, periodFromMinutes } from './simulatio
         </div>`;
       } else if (modalId === 'save-modal') {
         const inTitle = !document.getElementById('title-screen').classList.contains('hidden');
-        panel.innerHTML = `<div class="modal-hdr"><h3>💾 ${t('saveTitle')}</h3><button class="icon-btn" id="m-close">✕</button></div><div class="grid-list">${['auto', '1', '2', '3'].map((sid) => { let info = t('emptySlot'), exists = false; try { const raw = localStorage.getItem(STORAGE_KEY_PREFIX + sid); if (raw) { const p = JSON.parse(raw); exists = true; info = `${t('act')} ${p.state.clock.act} • ${t('day')} ${p.state.clock.day} — ${t('rooms')[p.state.world.room]} (${p.savedAt})`; } } catch (_) {} return `<div class="save-row"><div><strong>${sid === 'auto' ? t('autosave') : t('slot') + ' ' + sid}</strong><div class="muted small">${info}</div></div><div class="row-actions">${!inTitle && sid !== 'auto' ? `<button class="sm-btn" data-save="${sid}">${t('saveBtn')}</button>` : ''}${exists ? `<button class="sm-btn primary" data-load="${sid}">${t('loadBtn')}</button>` : ''}</div></div>`; }).join('')}</div>`;
+        panel.innerHTML = `<div class="modal-hdr"><h3>💾 ${t('saveTitle')}</h3><button class="icon-btn" id="m-close">✕</button></div><div class="grid-list">${SAVE_SLOTS.map((sid) => { let info = t('emptySlot'), exists = false; try { const p = saves.readSlot(sid); if (p) { exists = true; info = `${t('act')} ${p.state.clock.act} • ${t('day')} ${p.state.clock.day} — ${t('rooms')[p.state.world.room]} (${p.savedAt})`; } } catch (_) {} return `<div class="save-row"><div><strong>${sid === 'auto' ? t('autosave') : t('slot') + ' ' + sid}</strong><div class="muted small">${info}</div></div><div class="row-actions">${!inTitle && sid !== 'auto' ? `<button class="sm-btn" data-save="${sid}">${t('saveBtn')}</button>` : ''}${exists ? `<button class="sm-btn primary" data-load="${sid}">${t('loadBtn')}</button>` : ''}</div></div>`; }).join('')}</div>`;
         panel.querySelectorAll('[data-save]').forEach((b) => b.addEventListener('click', () => { saveToSlot(b.dataset.save); this.toast(t('savedToast')); this.renderModalContent('save-modal'); }));
         panel.querySelectorAll('[data-load]').forEach((b) => b.addEventListener('click', () => loadFromSlot(b.dataset.load)));
       } else if (modalId === 'endings-modal') {

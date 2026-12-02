@@ -3,13 +3,17 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { createInitialState, migrateState, periodFromMinutes } from '../src/simulation/state.js';
+import { createSaveRepository, SAVE_SLOTS } from '../src/persistence/save-repository.js';
 
 // Temporary test seam for the legacy IIFE; never shipped in the browser build.
 // Delete this harness as the pure domain modules are extracted (#7).
 const source = readFileSync(new URL('../src/engine_bundle.js', import.meta.url), 'utf8');
 const stateImport = "import { createInitialState, migrateState, periodFromMinutes } from './simulation/state.js';";
 assert.ok(source.startsWith(stateImport + '\n'), 'legacy state import changed');
-const legacySource = source.slice(stateImport.length);
+const persistenceImport = "import { createSaveRepository, SAVE_SLOTS } from './persistence/save-repository.js';";
+const imports = stateImport + '\n' + persistenceImport;
+assert.ok(source.startsWith(imports + '\n'), 'legacy persistence import changed');
+const legacySource = source.slice(imports.length);
 const seam = '  window.MYGAL_TEST =';
 assert.equal(source.split(seam).length, 2, 'legacy test seam moved');
 const instrumented = legacySource.replace(seam, `  window.__baseline = {
@@ -27,7 +31,7 @@ function setup() {
   const localStorage = { getItem: (key) => storage.get(key) ?? null, setItem: (key, val) => storage.set(key, val) };
   const math = Object.create(Math);
   math.random = () => 0;
-  runInNewContext(instrumented, { window, localStorage, console, Math: math, createInitialState, migrateState, periodFromMinutes }, { filename: 'engine_bundle.js' });
+  runInNewContext(instrumented, { window, localStorage, console, Math: math, createInitialState, migrateState, periodFromMinutes, createSaveRepository, SAVE_SLOTS }, { filename: 'engine_bundle.js' });
   return { ...window.__baseline, storage };
 }
 
