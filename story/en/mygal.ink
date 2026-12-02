@@ -417,7 +417,7 @@ Before Milo meets Roxy at the café, we check in with Mira for one pivotal after
   # speaker:narrator # effect:complete:mira_interlude_2 # effect:set_pov:milo # effect:advance_time
   Something is seriously off with Luca—and Fire Lumi's influence is written all over it!
   -> END
-- else:
+}
   # speaker:luca # expr:crush
   Luca stops walking beside the bench, taking a quiet breath. "Hey, Mira... I talked to Milo first because I respect him, but I wanted to tell you directly."
   # speaker:mira # expr:surprised
@@ -432,11 +432,10 @@ Before Milo meets Roxy at the café, we check in with Mira for one pivotal after
     # speaker:mira # expr:sincere # effect:fact:mira_luca_dating:false
     # speaker:luca # expr:calm
     Luca nods with quiet grace. "Always coffee buddies, Mira. Thanks for being honest with me."
-  -
+-
   # speaker:narrator # effect:complete:mira_interlude_2 # effect:set_pov:milo # effect:advance_time
   Mira's choice is made—freely, on her own terms. Back to Milo for the café date with Roxy!
   -> END
-}
 
 === a3_5_breathing_room ===
 # speaker:narrator # music:cafe
@@ -778,6 +777,7 @@ Um... Milo? Lumi didn't want to interrupt you, so Lumi waited right here...
   # speaker:milo # expr:neutral # effect:lumi_stability:+3
   # speaker:lumi_light # expr:shy
   Okay! Lumi will go sit on the sofa for a bit.
+-
 -> END
 
 === init_lumi_fire ===
@@ -791,6 +791,7 @@ You didn't think I was going to stand quietly in the corner all day, did you, Mi
   # speaker:milo # expr:tired # effect:lumi_stability:-6
   # speaker:lumi_fire # expr:incisive
   Suit yourself. Just remember who else in this city loves good conversation.
+-
 -> END
 
 === init_roxy_direct ===
@@ -811,6 +812,7 @@ Hey! Don't just walk past me like I'm part of the furniture, Milo.
   # speaker:milo # expr:embarrassed # effect:rel:roxy:suspicion:+4
   # speaker:roxy # expr:annoyed
   Five minutes, Moretti. I'm timing you.
+-
 -> END
 
 === init_luca_serious ===
@@ -831,6 +833,7 @@ Hey, Milo—hold up a second. You've got that "I'm juggling three fires at once"
   # speaker:milo # expr:amused # effect:rel:luca:loyalty:+3
   # speaker:luca # expr:amused
   Keep telling yourself that, Moretti.
+-
 -> END
 
 === init_mira_spark ===
@@ -844,4 +847,5 @@ MILO! Stop everything—I just had a genius idea! Wait—first, are we out of sn
   # speaker:milo # expr:amused # effect:rel:mira:closeness:+3
   # speaker:mira # expr:mischievous
   Fine, fine! I'll go raid the fridge while I wait!
+-
 -> END

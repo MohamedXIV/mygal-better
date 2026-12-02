@@ -414,7 +414,7 @@ VAR mem_freelance_great = false
   # speaker:narrator # effect:complete:mira_interlude_2 # effect:set_pov:milo # effect:advance_time
   هناك خطب ما يحدث مع لوكا—وبصمة فاير لومي واضحة عليه!
   -> END
-- else:
+}
   # speaker:luca # expr:crush
   يتوقف لوكا بجانب المقعد ويأخذ نفسًا هادئًا: «اسمعي يا ميرا... تحدثتُ مع ميلو أولًا لأنني أحترمه، لكنني أردت أن أقول لكِ مباشرة.»
   # speaker:mira # expr:surprised
@@ -429,11 +429,10 @@ VAR mem_freelance_great = false
     # speaker:mira # expr:sincere # effect:fact:mira_luca_dating:false
     # speaker:luca # expr:calm
     يومئ لوكا بهدوء ورقّي: «دائمًا رفاق قهوة يا ميرا. شكرًا لصدقكِ.»
-  -
+-
   # speaker:narrator # effect:complete:mira_interlude_2 # effect:set_pov:milo # effect:advance_time
   حسمت ميرا قرارها بحريتها الكاملة. والآن نعود إلى ميلو لموعد المقهى مع روكسي!
   -> END
-}
 
 === a3_5_breathing_room ===
 # speaker:narrator # music:cafe
@@ -774,6 +773,7 @@ VAR mem_freelance_great = false
   # speaker:milo # expr:neutral # effect:lumi_stability:+3
   # speaker:lumi_light # expr:shy
   حسنًا! ستذهب لومي للجلوس على الأريكة قليلًا.
+-
 -> END
 
 === init_lumi_fire ===
@@ -787,6 +787,7 @@ VAR mem_freelance_great = false
   # speaker:milo # expr:tired # effect:lumi_stability:-6
   # speaker:lumi_fire # expr:incisive
   كما تشاء. فقط تذكر كم شخصًا آخر في هذه المدينة يحب الصحبة الشيقة.
+-
 -> END
 
 === init_roxy_direct ===
@@ -807,6 +808,7 @@ VAR mem_freelance_great = false
   # speaker:milo # expr:embarrassed # effect:rel:roxy:suspicion:+4
   # speaker:roxy # expr:annoyed
   خمس دقائق يا موريتي. أنا أحسب لك الوقت.
+-
 -> END
 
 === init_luca_serious ===
@@ -827,6 +829,7 @@ VAR mem_freelance_great = false
   # speaker:milo # expr:amused # effect:rel:luca:loyalty:+3
   # speaker:luca # expr:amused
   واصل إقناع نفسك بهذا يا موريتي.
+-
 -> END
 
 === init_mira_spark ===
@@ -840,4 +843,5 @@ VAR mem_freelance_great = false
   # speaker:milo # expr:amused # effect:rel:mira:closeness:+3
   # speaker:mira # expr:mischievous
   حسنًا، حسنًا! سأذهب لتفقد الثلاجة بينما أنتظر!
+-
 -> END
