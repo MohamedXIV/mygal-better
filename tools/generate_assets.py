@@ -504,7 +504,7 @@ PORTRAIT_EXPRESSIONS = {
     "lumi_light": ["neutral", "shy", "curious", "delighted", "nervous", "apologetic", "flicker", "reflective"],
     "lumi_fire": ["composed", "playful", "incisive", "annoyed", "thoughtful", "confident", "gentle"],
     "mira": ["cheerful", "excited", "mischievous", "confused", "pouty", "sincere", "surprised"],
-    "luca": ["calm", "amused", "serious", "concerned", "embarrassed", "crush", "supportive", "surprised"],
+    "luca": ["calm", "amused", "serious", "concerned", "embarrassed", "crush", "supportive", "surprised", "tired"],
 }
 
 
