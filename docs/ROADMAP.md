@@ -8,9 +8,9 @@ Status as of 2026-12-02: v8 source import and build integration; F0 remains in p
 |---|---|---|
 | 1 | #3 Reconcile source pack with main | Completed: #17 merged; 252/252 v8 source files imported |
 | 2 | #4 Reproducible build and CI | Completed: #17 merged with green locked build, audit and browser smoke |
-| 3 | #5 Characterization tests and migration | 68 tests passed on merged #28; Pulse/OS and broader playthrough coverage remain |
+| 3 | #5 Characterization tests and migration | 68 tests passed on merged #28; computer and legacy messenger characterization follow-up |
 | 4 | #6 State/knowledge schema fixes | Completed: #18 merged with canonical state/migration regression tests |
-| 5 | #7 Incremental modular extraction | State, persistence, effects, clock, needs, economy, narrative, NPC policy, navigation, dialogue and phone extracted through #28; desktop/legacy messenger and other boundaries remain |
+| 5 | #7 Incremental modular extraction | State, persistence, effects, clock, needs, economy, narrative, NPC policy, navigation, dialogue and phone extracted through #28; computer and legacy messenger extraction follow-up; desktop shell and other boundaries remain |
 | 6 | #8 Harden Ink adapter | Completed: #23/#24 compiled Ink, tag contract and stable-boundary save/resume |
 
 F0 exit: all above accepted, verified build/CI, save compatibility, EN/AR parity, explicit state ownership and no known blocking regressions. Do not start N1 implementation while F0 remains unaccepted.
