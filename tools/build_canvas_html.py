@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Builds the self-contained Canvas-playable MYGAL HTML game:
-- Pins Phaser 4.2.1 and inkjs 2.2.4 from jsDelivr CDN (with graceful offline fallback)
+- Embeds pinned Phaser 4.2.1 and inkjs 2.2.4 from local node_modules
 - Inlines all deterministic procedural pixel art (18 rooms, 6 spritesheets, 45 portraits) as base64 data URIs
 - Embeds both authored .ink scripts (English & Arabic)
 """
@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT_HTML = ROOT.parent.parent / "output" / "mygal.html"
+OUT_HTML = ROOT / "dist" / "mygal.html"
 OUT_HTML.parent.mkdir(parents=True, exist_ok=True)
 
 
@@ -31,14 +31,15 @@ def main():
         assets["portraits"][cid] = {ex: to_data_uri(ROOT / rel) for ex, rel in exprs.items()}
 
     # Use hand-crafted Aseprite Milo spritesheet if available
-    ase_milo = ROOT.parent / "aseprite_milo" / "milo_sheet.png"
+    ase_milo = ROOT / "assets" / "modular_3d" / "aseprite_chars" / "milo_sheet.png"
     if ase_milo.exists():
         assets["sprites"]["milo"] = to_data_uri(ase_milo)
 
     # Load Modular Aseprite Room Shell + Standalone Props + Normal Maps + Layout JSON
-    mod_root = ROOT.parent / "aseprite_modular_3d"
+    mod_root = ROOT / "assets" / "modular_3d"
     modular = {"rooms": {}, "props": {}}
     from PIL import Image
+    expected_rooms = {"apartment_living", "apartment_bedroom", "cafe", "fast_food_diner", "corner_mart"}
     seen_assets = set()
     for layout_path in sorted((mod_root / "rooms").glob("*_layout.json")):
         lay = json.loads(layout_path.read_text(encoding="utf-8"))
@@ -52,6 +53,9 @@ def main():
         }
         for p in lay["props"]:
             seen_assets.add(p["asset"])
+    missing_rooms = expected_rooms - modular["rooms"].keys()
+    if missing_rooms:
+        raise FileNotFoundError(f"Missing required modular room layouts: {sorted(missing_rooms)}")
     for pat in ("clerk_*.png", "portrait_clerk_*.png"):
         for clerk_png in sorted((mod_root / "props").glob(pat)):
             if not clerk_png.stem.endswith(("_n", "_sheet", "_sheet_n")):
@@ -59,7 +63,7 @@ def main():
     for aid in sorted(seen_assets):
         p_png = mod_root / "props" / f"{aid}.png"
         if not p_png.exists():
-            continue
+            raise FileNotFoundError(f"Missing modular prop: {p_png.relative_to(ROOT)}")
         p_n = mod_root / "props" / f"{aid}_n.png"
         s_png = mod_root / "props" / f"{aid}_sheet.png"
         s_n = mod_root / "props" / f"{aid}_sheet_n.png"
@@ -82,13 +86,21 @@ def main():
             entry["sheet_n"] = to_data_uri(s_n) if s_n.exists() else None
             entry["frames"] = max(1, sw // w)
         modular["props"][aid] = entry
-    modular_json = json.dumps(modular, separators=(",", ":")).replace("</", "<\/")
+    modular_json = json.dumps(modular, separators=(",", ":")).replace("</", "<\\/")
 
     ink_sources = {
         "en": (ROOT / "story" / "en" / "mygal.ink").read_text(encoding="utf-8"),
         "ar": (ROOT / "story" / "ar" / "mygal.ink").read_text(encoding="utf-8"),
     }
     engine_js = (ROOT / "src" / "engine_bundle.js").read_text(encoding="utf-8")
+    # Bundle the same pinned runtimes previously loaded from CDN; no runtime network required.
+    def vendor_script(rel: str) -> str:
+        path = ROOT / "node_modules" / rel
+        if not path.is_file():
+            raise FileNotFoundError(f"Missing runtime {rel}; run npm install first")
+        return path.read_text(encoding="utf-8").replace("</script", "<\\/script")
+    phaser_js = vendor_script("phaser/dist/phaser.min.js")
+    ink_js = vendor_script("inkjs/dist/ink-full.js")
 
     # Escape </script> safely inside embedded JSON/JS
     assets_json = json.dumps(assets, separators=(",", ":")).replace("</", "<\\/")
@@ -823,9 +835,9 @@ def main():
     <div id="toast" class="hidden"></div>
   </div>
 
-  <!-- Pinned Phaser 4.2.1 & inkjs 2.2.4 CDN Libraries -->
-  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/inkjs@2.2.4/dist/ink-full.js"></script>
+  <!-- Pinned local Phaser and inkjs runtimes -->
+  <script>{phaser_js}</script>
+  <script>{ink_js}</script>
 
   <!-- Baked Procedural Pixel Art & Authored Bilingual Ink Sources -->
   <script>

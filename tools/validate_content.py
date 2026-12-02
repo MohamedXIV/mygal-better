@@ -5,7 +5,7 @@ Verifies:
 1. All generated asset files in manifest.json exist on disk.
 2. Both English and Arabic .ink files define the exact same set of knots.
 3. Every speaker & portrait expression referenced in .ink files exists in manifest.json.
-4. All 4 ending families are reachable and unlocked in both EN and AR .ink files.
+4. All 8 ending unlock tags are present in both EN and AR (not a reachability proof).
 5. Canon invariants: Lumi is never set as objective cousin; Mira leaves voluntarily before Roxy returns.
 """
 import json
@@ -82,7 +82,9 @@ def main():
         for e in errors:
             print("  -", e)
         sys.exit(1)
-    print(f"VALIDATION PASSED: {len(en_knots)} EN/AR knots, 18 rooms, 6 sprites, 45 portraits, 4 endings, 0 canon errors.")
+    print(f"STATIC VALIDATION PASSED: {len(en_knots)} EN/AR knots, "
+          f"{sum(map(len, manifest['rooms'].values()))} room images, {len(manifest['sprites'])} sprites, "
+          f"{sum(map(len, manifest['portraits'].values()))} portraits, 8 ending unlock tags; reachability not tested.")
 
 
 if __name__ == "__main__":

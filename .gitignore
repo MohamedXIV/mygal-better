@@ -46,3 +46,11 @@ next-env.d.ts
 .eslintcache
 .turbo
 .swc
+
+# MYGAL generated outputs
+/dist/
+/output/
+/assets/generated/
+__pycache__/
+*.py[cod]
+.venv/
