@@ -17,14 +17,10 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r requirements-test.txt
-      - name: Install dependencies (lockfile required after baseline)
-        run: |
-          if [ -f package-lock.json ]; then npm ci; else npm install; fi
-      - name: Inspect dependency audit and capture generated lockfile
-        run: |
-          npm audit --json || true
-          node -e 'const fs=require("node:fs"); const b=fs.readFileSync("package-lock.json").toString("base64"); for(let i=0;i<b.length;i+=2048) console.log("MYGAL_LOCK_CHUNK:"+b.slice(i,i+2048));'
+      - run: npm ci
+      - run: npm audit --audit-level=moderate
       - run: npm run check:syntax
+      - run: npm run test:unit
       - run: npm run build
       - uses: actions/upload-artifact@v4
         with:
