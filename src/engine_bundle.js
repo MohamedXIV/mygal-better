@@ -1,4 +1,6 @@
 import { createInitialState, migrateState, periodFromMinutes } from './simulation/state.js';
+import { createSaveRepository, SAVE_SLOTS } from './persistence/save-repository.js';
+import { clampStat, addNeed as mutateNeed, addMemory as remember, applyStoryEffect } from './simulation/effects.js';
 
 // =========================================================================
 // MYGAL v2 (Phase 1) — Core Game Engine
@@ -488,27 +490,14 @@ import { createInitialState, migrateState, periodFromMinutes } from './simulatio
   // -----------------------------------------------------------------------
   // 2. AUTHORITATIVE GAME STATE (v2 with automatic v1 migration)
   // -----------------------------------------------------------------------
-  const STORAGE_KEY_PREFIX = 'mygal_save_v1_';
-  const META_KEY = 'mygal_meta_v1';
-
-  function loadMeta() {
-    try {
-      const raw = localStorage.getItem(META_KEY);
-      if (raw) return JSON.parse(raw);
-    } catch (_) {}
-    return {
-      unlockedEndings: [],
-      settings: { lang: 'en', textSpeed: 'normal', musicVol: 0.45, sfxVol: 0.7, voiceBlips: true },
-    };
-  }
-  function saveMeta() { try { localStorage.setItem(META_KEY, JSON.stringify(meta)); } catch (_) {} }
-  let meta = loadMeta();
+  const saves = createSaveRepository(() => localStorage);
+  function saveMeta() { saves.saveMeta(meta); }
+  let meta = saves.loadMeta();
 
   let state = createInitialState();
   function t(key) { return I18N[meta.settings.lang][key]; }
-  function clampStat(v) { return Math.max(0, Math.min(100, Math.round(v))); }
-  function addNeed(key, delta) { state.needs[key] = clampStat((state.needs[key] || 0) + delta); }
-  function addMemory(tag) { if (!state.memories.includes(tag)) state.memories.push(tag); }
+  function addNeed(key, delta) { mutateNeed(state, key, delta); }
+  function addMemory(tag) { remember(state, tag); }
 
   // Issue #1: Action Refusal Guards (never blocks need-fulfilling actions!)
   function checkNeedGuard(category, destRoom = null) {
@@ -2115,47 +2104,16 @@ import { createInitialState, migrateState, periodFromMinutes } from './simulatio
   };
 
   function applyEffect(raw) {
-    const parts = raw.split(':'), cmd = parts[0];
-    if (cmd === 'rel') {
-      const [, who, axis, deltaStr] = parts, delta = parseInt(deltaStr, 10) || 0;
-      if (state.relationships[who] && typeof state.relationships[who][axis] === 'number') {
-        state.relationships[who][axis] = clampStat(state.relationships[who][axis] + delta);
-      }
-      if (delta > 0) addNeed('mood', 3);
-    } else if (cmd === 'fact') {
-      const [, key, val] = parts;
-      if (key === 'lumi_species' || key === 'lumi_relation_to_milo') return;
-      state.facts[key] = val === 'true' ? true : val === 'false' ? false : val;
-    } else if (cmd === 'set_belief') {
-      const [, holder, key, val] = parts;
-      if (state.beliefs[holder]) state.beliefs[holder][key] = val === 'true' ? true : val === 'false' ? false : val;
-    } else if (cmd === 'lumi_stability') {
-      state.lumi.stability = clampStat((state.lumi.stability || 70) + (parseInt(parts[1], 10) || 0));
-    } else if (cmd === 'set_pov') {
-      state.world.activePov = parts[1] === 'mira' ? 'mira' : 'milo';
-      if (state.world.activePov === 'mira') {
-        const b = getNextStoryBeat();
-        if (b && b.room) { state.world.room = b.room; state.world.miloX = 320; state.world.miloY = 290; }
-      }
-    } else if (cmd === 'lumi_state') {
-      if (['light', 'flicker', 'fire'].includes(parts[1])) state.lumi.state = parts[1];
-    } else if (cmd === 'set_act') {
-      state.clock.act = Math.max(state.clock.act, parseInt(parts[1], 10) || 1);
-    } else if (cmd === 'complete') {
-      const evId = parts[1];
-      if (!state.narrative.completedEvents.includes(evId)) state.narrative.completedEvents.push(evId);
-      if (evId === 'a2_1_mira_arrival') state.facts.mira_visiting = true;
-      if (evId === 'a3_5_breathing_room') { const p = state.promises.find((x) => x.id === 'roxy_cafe_date'); if (p) p.status = 'kept'; }
+    const followup = applyStoryEffect(state, meta, raw);
+    if (followup === 'resolve_pov') {
+      const b = getNextStoryBeat();
+      if (b && b.room) { state.world.room = b.room; state.world.miloX = 320; state.world.miloY = 290; }
+    } else if (followup === 'sync_and_save') {
       syncDynamicMessages(); autoSave();
-    } else if (cmd === 'promise') {
-      const pid = parts[1];
-      if (pid === 'roxy_cafe_date' && !state.promises.find((x) => x.id === pid)) {
-        state.promises.push({ id: pid, withChar: 'roxy', en: 'Coffee date with Roxy at the Neighborhood Café', ar: 'موعد قهوة مع روكسي في مقهى الحي', status: 'active' });
-      }
-    } else if (cmd === 'advance_time') {
+    } else if (followup === 'advance_time') {
       advanceTime();
-    } else if (cmd === 'unlock_ending') {
-      if (!meta.unlockedEndings.includes(parts[1])) { meta.unlockedEndings.push(parts[1]); saveMeta(); }
+    } else if (followup === 'save_meta') {
+      saveMeta();
     }
   }
 
@@ -3741,16 +3699,16 @@ import { createInitialState, migrateState, periodFromMinutes } from './simulatio
   // -----------------------------------------------------------------------
   // 10. SAVE / LOAD & UI CONTROLLER (with Phase 1 Needs, Sleep, Kitchen, Shops, Rent)
   // -----------------------------------------------------------------------
-  function saveToSlot(slotId) { try { localStorage.setItem(STORAGE_KEY_PREFIX + slotId, JSON.stringify({ savedAt: new Date().toLocaleString(), state })); return true; } catch (_) { return false; } }
+  function saveToSlot(slotId) { return saves.saveSlot(slotId, state); }
   function autoSave() { saveToSlot('auto'); }
   function loadFromSlot(slotId) {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY_PREFIX + slotId); if (!raw) return false;
-      const parsed = JSON.parse(raw); if (!parsed || !parsed.state) return false;
-      state = migrateState(parsed.state); UI.enterGame(false); UI.toast(t('loadedToast')); return true;
+      const loaded = saves.readState(slotId);
+      if (!loaded) return false;
+      state = loaded; UI.enterGame(false); UI.toast(t('loadedToast')); return true;
     } catch (_) { return false; }
   }
-  function hasAnySave() { try { return ['auto', '1', '2', '3'].some((k) => Boolean(localStorage.getItem(STORAGE_KEY_PREFIX + k))); } catch (_) { return false; } }
+  function hasAnySave() { return saves.hasAnySave(); }
 
   const UI = {
     activeModal: null,
@@ -4457,7 +4415,7 @@ import { createInitialState, migrateState, periodFromMinutes } from './simulatio
         </div>`;
       } else if (modalId === 'save-modal') {
         const inTitle = !document.getElementById('title-screen').classList.contains('hidden');
-        panel.innerHTML = `<div class="modal-hdr"><h3>💾 ${t('saveTitle')}</h3><button class="icon-btn" id="m-close">✕</button></div><div class="grid-list">${['auto', '1', '2', '3'].map((sid) => { let info = t('emptySlot'), exists = false; try { const raw = localStorage.getItem(STORAGE_KEY_PREFIX + sid); if (raw) { const p = JSON.parse(raw); exists = true; info = `${t('act')} ${p.state.clock.act} • ${t('day')} ${p.state.clock.day} — ${t('rooms')[p.state.world.room]} (${p.savedAt})`; } } catch (_) {} return `<div class="save-row"><div><strong>${sid === 'auto' ? t('autosave') : t('slot') + ' ' + sid}</strong><div class="muted small">${info}</div></div><div class="row-actions">${!inTitle && sid !== 'auto' ? `<button class="sm-btn" data-save="${sid}">${t('saveBtn')}</button>` : ''}${exists ? `<button class="sm-btn primary" data-load="${sid}">${t('loadBtn')}</button>` : ''}</div></div>`; }).join('')}</div>`;
+        panel.innerHTML = `<div class="modal-hdr"><h3>💾 ${t('saveTitle')}</h3><button class="icon-btn" id="m-close">✕</button></div><div class="grid-list">${SAVE_SLOTS.map((sid) => { let info = t('emptySlot'), exists = false; try { const p = saves.readSlot(sid); if (p) { exists = true; info = `${t('act')} ${p.state.clock.act} • ${t('day')} ${p.state.clock.day} — ${t('rooms')[p.state.world.room]} (${p.savedAt})`; } } catch (_) {} return `<div class="save-row"><div><strong>${sid === 'auto' ? t('autosave') : t('slot') + ' ' + sid}</strong><div class="muted small">${info}</div></div><div class="row-actions">${!inTitle && sid !== 'auto' ? `<button class="sm-btn" data-save="${sid}">${t('saveBtn')}</button>` : ''}${exists ? `<button class="sm-btn primary" data-load="${sid}">${t('loadBtn')}</button>` : ''}</div></div>`; }).join('')}</div>`;
         panel.querySelectorAll('[data-save]').forEach((b) => b.addEventListener('click', () => { saveToSlot(b.dataset.save); this.toast(t('savedToast')); this.renderModalContent('save-modal'); }));
         panel.querySelectorAll('[data-load]').forEach((b) => b.addEventListener('click', () => loadFromSlot(b.dataset.load)));
       } else if (modalId === 'endings-modal') {
