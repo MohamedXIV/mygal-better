@@ -16,6 +16,10 @@ import { SHOPKEEPERS, ensureClerkState as clerkState, getClerkTier as clerkTier 
 import { getTodayWeather as townWeather, getTodayNewspaper as townNews, getFeaturedTvChannel as townTv } from './world/town-context.js';
 import { createDialogueEngine } from './narrative/dialogue-engine.js';
 import { syncStoryPhoneMessages, sendPhoneInitiative, replyToPhoneMessage } from './communication/phone.js';
+import { ensureComputerState, ensureVirtualMachine, readVirtualFile, writeVirtualFile, openMail, setWallpaper } from './computer/state.js';
+import { COMPUTER_APPS as ORION_APPS, getUsedRamMB, getCpuPct } from './computer/apps.js';
+import { GIG_CONTRACTS, completeGig, purchaseUpgrade } from './computer/commerce.js';
+import { LEGACY_MESSENGER_REPLIES as AWAY_REPLIES, handleMessengerRollover, sendLegacyMessengerReply, acknowledgeMessengerThread, cycleMessengerStatus } from './communication/legacy-messenger.js';
 
 // =========================================================================
 // MYGAL v2 (Phase 1) — Core Game Engine
@@ -902,138 +906,15 @@ import { syncStoryPhoneMessages, sendPhoneInitiative, replyToPhoneMessage } from
   // =========================================================================
   // OrionOS Virtual Desktop + AwayMsg Live Chat (Reply Timing) + GigBoard
   // =========================================================================
-  function ensureOrionState() {
-    if (!state.orion) {
-      state.orion = {
-        status: 'online', // online | away | busy
-        rep: 0,
-        gigsDone: 0,
-        lastGigDay: 0,
-        chats: {
-          roxy: {
-            unread: 1, lastSentDay: 1,
-            awayEn: '✈️ Airport lounge coffee is awful — text me!',
-            awayAr: '✈️ قهوة المطار سيئة جدًا — ابعتلي لما تفضى!',
-            msgs: [{ from: 'them', time: '08:15', en: 'Hey Milo! Landed safely. Tell me you didn’t sleep through your alarm again 😘', ar: 'أهلاً يا Milo! وصلت بالسلامة. قولي إنك ما راحتش عليك نومة تاني النهارده 😘' }],
-          },
-          luca: {
-            unread: 1, lastSentDay: 1,
-            awayEn: '📚 Campus library grind — ping anytime',
-            awayAr: '📚 في مكتبة الجامعة — ابعتلي في أي وقت',
-            msgs: [{ from: 'them', time: '08:20', en: 'Yo Milo, if rent gets tight check GigBoard on OrionOS or pick up a shift on Main St.', ar: 'يا Milo، لو الإيجار ضاغط عليك شوف بوابة GigBoard على OrionOS أو خد وردية في الشارع الرئيسي.' }],
-          },
-          mira: {
-            unread: 0, lastSentDay: 1,
-            awayEn: '📷 Editing Alderbrook street photos!',
-            awayAr: '📷 بظبّط صور شوارع Alderbrook!',
-            msgs: [{ from: 'them', time: '08:05', en: 'Reminder: best older brother brings home Diner fries!! 🍟', ar: 'تذكير: أحسن أخ كبير بيجيب معاه بطاطس من المطعم!! 🍟' }],
-          },
-        },
-      };
-    }
-    return state.orion;
-  }
+  function ensureOrionState() { return ensureComputerState(state); }
 
-  function handleDayRolloverMessages() {
-    const or = ensureOrionState();
-    const rx = or.chats && or.chats.roxy;
-    if (rx && rx.unread > 0 && state.clock.day > (rx.lastSentDay || 1)) {
-      // Leaving Roxy unread overnight gently raises suspicion & sends a sharp-playful follow-up!
-      state.relationships.roxy.suspicion = clampStat((state.relationships.roxy.suspicion || 0) + 5);
-      rx.unread += 1;
-      rx.lastSentDay = state.clock.day;
-      rx.msgs.push({
-        from: 'them', time: formatClockTime(ensureClockMinutes(), 'en'),
-        en: 'Left me on read all day, Milo? Cute. Seriously though, is everything okay over there?',
-        ar: 'سيبت رسالتي من غير رد اليوم كله يا Milo؟ ماشي... بس بجد كل حاجة تمام عندك؟',
-      });
-    }
-  }
-
-  const GIG_CONTRACTS = [
-    { id: 'gig_flyer', reqRep: 0,  mins: 60,  pay: 24, repGain: 8,  icon: '🎨', titleEn: 'Café Seasonal Menu Flyer', titleAr: 'تصميم منيو موسمي لمقهى الحي', clientEn: 'Alderbrook Local Press', clientAr: 'مطبعة Alderbrook' },
-    { id: 'gig_css',   reqRep: 15, mins: 90,  pay: 36, repGain: 12, icon: '💻', titleEn: 'Campus Club Website Bugfix', titleAr: 'إصلاح واجهة موقع نادي الجامعة', clientEn: 'University Tech Society', clientAr: 'نادي تقنية الجامعة' },
-    { id: 'gig_video', reqRep: 35, mins: 120, pay: 52, repGain: 16, icon: '🎬', titleEn: 'Indie Short Film Cut & Grade', titleAr: 'مونتاج وتلوين فيلم طلابي قصير', clientEn: 'Alderbrook Film Lab', clientAr: 'معمل أفلام Alderbrook' },
-  ];
-
-  const AWAY_REPLIES = {
-    roxy: [
-      { tone: 'warm',    en: 'Missed you too! Sending a warm virtual hug — call me tonight.', ar: 'وحشتيني بجد! كل حاجة تمام — هكلمك بالليل نحكي براحتنا.',
-        fx: () => { state.relationships.roxy.affection = clampStat(state.relationships.roxy.affection + 5); state.relationships.roxy.trust = clampStat(state.relationships.roxy.trust + 4); state.relationships.roxy.suspicion = clampStat(state.relationships.roxy.suspicion - 4); },
-        backEn: 'Okay fine, that actually made me smile. Don’t stay up too late without me ❤️', backAr: 'خلاص ماشي، ضحكتني فعلاً. ما تسهرش متأخر من غيري ❤️' },
-      { tone: 'playful', en: 'Awake before 9 AM! Put it in the Alderbrook Chronicle.', ar: 'صاحي بدري قبل 9! دي لازم تنزل في جريدة Alderbrook.',
-        fx: () => { state.relationships.roxy.affection = clampStat(state.relationships.roxy.affection + 3); addNeed('mood', 4); },
-        backEn: 'Haha I’ll believe it when I see it, Moretti. Text me later!', backAr: 'ههه هصدّق لما أشوف بعيني يا Moretti. ابعتلي تاني بعدين!' },
-      { tone: 'avoid',   en: 'Super busy rn, catch you later.', ar: 'مشغول شوية دلوقتي، هكلمك بعدين.',
-        fx: () => { state.relationships.roxy.suspicion = clampStat(state.relationships.roxy.suspicion + 5); },
-        backEn: '"Busy"? Right. Sure, Milo. Talk whenever you have time.', backAr: '«مشغول»؟ تمام يا Milo. ابقى كلمني لما تفضى.' },
-    ],
-    luca: [
-      { tone: 'warm',    en: 'Appreciate the tip man — let’s grab coffee or diner food soon.', ar: 'تسلم يا صاحبي — خلينا نتقابل في المقهى أو المطعم قريب.',
-        fx: () => { state.relationships.luca.loyalty = clampStat(state.relationships.luca.loyalty + 4); state.relationships.luca.trust = clampStat(state.relationships.luca.trust + 4); },
-        backEn: 'Count me in! Marco’s grill burgers never miss.', backAr: 'أكيد! برجر Marco على الجريل ما يتفوّتش.' },
-      { tone: 'playful', en: 'Look at you giving financial advice like a responsible adult.', ar: 'إيه النصايح المالية دي يا أستاذ Luca!',
-        fx: () => { state.relationships.luca.loyalty = clampStat(state.relationships.luca.loyalty + 3); addNeed('mood', 4); },
-        backEn: 'Someone in this friendship has to keep a budget, Milo 😂', backAr: 'لازم واحد فينا يمسك الميزانية يا Milo 😂' },
-    ],
-    mira: [
-      { tone: 'warm',    en: 'Deal! Extra crispy fries next time I stop by the Diner.', ar: 'اتفقنا! بطاطس زيادة المرة الجاية اللي أعدّي فيها على المطعم.',
-        fx: () => { state.relationships.mira.closeness = clampStat(state.relationships.mira.closeness + 5); addNeed('mood', 4); },
-        backEn: 'YES!! Best brother status officially renewed 🍟✨', backAr: 'أيوة كده!! لقب أحسن أخ كبير اتجدد رسميًا 🍟✨' },
-      { tone: 'playful', en: 'Only if you show me those Alderbrook photos first!', ar: 'بشرط توريني صور Alderbrook اللي صورتيها الأول!',
-        fx: () => { state.relationships.mira.closeness = clampStat(state.relationships.mira.closeness + 3); state.relationships.mira.trust = clampStat(state.relationships.mira.trust + 3); },
-        backEn: 'Fair trade! Wait till you see the sunset park shot!', backAr: 'صفقة عادلة! استنى تشوف لقطة الحديقة وقت الغروب!' },
-    ],
-  };
+  function handleDayRolloverMessages() { handleMessengerRollover(state); }
 
   // =========================================================================
   // OrionOS 6.0 — True Full-Screen Diegetic Virtual Computer
   // BIOS POST -> Virtual Kernel (CPU/RAM/Disk/Processes/FS) -> Draggable WM -> 7 Apps
   // =========================================================================
-  const ORION_SVGS = {
-    files:   `<svg viewBox="0 0 16 16"><rect x="2" y="2" width="12" height="9" fill="#d9d3c3" stroke="#222" stroke-width="1"/><rect x="3" y="3" width="10" height="7" fill="#1d5d73"/><rect x="5" y="11" width="6" height="2" fill="#9c9688" stroke="#222" stroke-width="1"/><rect x="3" y="13" width="10" height="2" fill="#c7c1b0" stroke="#222" stroke-width="1"/></svg>`,
-    voyager: `<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="#2b7da3" stroke="#162833" stroke-width="1"/><ellipse cx="8" cy="8" rx="3" ry="6" fill="none" stroke="#9fd8f0" stroke-width="1"/><line x1="2" y1="8" x2="14" y2="8" stroke="#9fd8f0" stroke-width="1"/><polygon points="8,3 10,8 8,13 6,8" fill="#f5c25b" stroke="#222" stroke-width="0.6"/></svg>`,
-    pulse:   `<svg viewBox="0 0 16 16"><rect x="2" y="2" width="12" height="9" rx="1" fill="#f6c756" stroke="#222" stroke-width="1"/><polygon points="4,11 4,14 8,11" fill="#f6c756" stroke="#222" stroke-width="1"/><polyline points="4,7 6,7 7,4 9,9 10,7 12,7" fill="none" stroke="#184a63" stroke-width="1.3"/></svg>`,
-    mail:    `<svg viewBox="0 0 16 16"><rect x="1" y="3" width="14" height="10" fill="#f7f2e3" stroke="#222" stroke-width="1"/><polyline points="1,3 8,9 15,3" fill="none" stroke="#2b5c78" stroke-width="1.2"/><rect x="7" y="7" width="2" height="2" fill="#c94a38"/></svg>`,
-    taskmgr: `<svg viewBox="0 0 16 16"><rect x="1" y="2" width="14" height="12" fill="#0d1f14" stroke="#222" stroke-width="1"/><line x1="1" y1="6" x2="15" y2="6" stroke="#194228" stroke-width="0.7"/><line x1="1" y1="10" x2="15" y2="10" stroke="#194228" stroke-width="0.7"/><polyline points="2,11 5,9 7,10 9,5 11,8 14,4" fill="none" stroke="#4ade80" stroke-width="1.4"/></svg>`,
-    notepad: `<svg viewBox="0 0 16 16"><rect x="3" y="2" width="10" height="12" fill="#fcf5d4" stroke="#222" stroke-width="1"/><rect x="3" y="2" width="10" height="2.5" fill="#2b6f8a"/><line x1="5" y1="7" x2="11" y2="7" stroke="#8a7e68" stroke-width="1"/><line x1="5" y1="9.5" x2="11" y2="9.5" stroke="#8a7e68" stroke-width="1"/><line x1="5" y1="12" x2="9" y2="12" stroke="#8a7e68" stroke-width="1"/></svg>`,
-    control: `<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5" fill="#b8b09e" stroke="#222" stroke-width="1.2"/><circle cx="8" cy="8" r="2.2" fill="#2b5c78" stroke="#222" stroke-width="0.8"/><rect x="7" y="1" width="2" height="2" fill="#7c7566"/><rect x="7" y="13" width="2" height="2" fill="#7c7566"/><rect x="1" y="7" width="2" height="2" fill="#7c7566"/><rect x="13" y="7" width="2" height="2" fill="#7c7566"/></svg>`,
-  };
-  const ORION_APPS = {
-    files:   { id: 'files',   proc: 'files.exe',   title: 'My Computer',     icon: ORION_SVGS.files,   ram: 28, cpu: 4,  w: 460, h: 320, menu: 'File  Edit  View  Go  Help' },
-    voyager: { id: 'voyager', proc: 'voyager.exe', title: 'Voyager 6.0',     icon: ORION_SVGS.voyager, ram: 96, cpu: 14, w: 560, h: 400, menu: 'File  Edit  View  Bookmarks  Tools' },
-    pulse:   { id: 'pulse',   proc: 'pulse.exe',   title: 'Pulse Messenger', icon: ORION_SVGS.pulse,   ram: 48, cpu: 6,  w: 500, h: 360, menu: 'Pulse  Buddies  Status  Help' },
-    mail:    { id: 'mail',    proc: 'mail.exe',    title: 'Orion Mail',      icon: ORION_SVGS.mail,    ram: 42, cpu: 5,  w: 490, h: 345, menu: 'File  Message  Folders  Tools' },
-    taskmgr: { id: 'taskmgr', proc: 'taskmgr.exe', title: 'Task Manager',    icon: ORION_SVGS.taskmgr, ram: 24, cpu: 8,  w: 450, h: 350, menu: 'File  Options  View  Processes' },
-    notepad: { id: 'notepad', proc: 'notepad.exe', title: 'Notepad',         icon: ORION_SVGS.notepad, ram: 18, cpu: 2,  w: 420, h: 315, menu: 'File  Edit  Format  Help' },
-    control: { id: 'control', proc: 'control.exe', title: 'Control Panel',   icon: ORION_SVGS.control, ram: 22, cpu: 3,  w: 430, h: 310, menu: 'File  System  Display  Help' },
-  };
-
-  function ensureOrionVM() {
-    const or = ensureOrionState();
-    if (!or.vm) {
-      or.vm = {
-        booted: false,
-        wallpaper: 'petrol',
-        hw: { cpu: 'Orion Core-M 1.8GHz', ramMB: 512, diskGB: 40, net: '512 Kbps DSL', os: 'Orion OS 6.0 (Build 6042)' },
-        fs: {
-          'C:/Users/Milo/Desktop/rent_note.txt': 'Alderbrook Apt #2B — Monthly Rent Reminder\nDue every 7 days ($120).\nNote: Check GigBoard on Voyager or pick up shifts on Main St.',
-          'C:/Users/Milo/Documents/freelance_brief.txt': 'CLIENT BRIEF — ALDERBROOK LOCAL PRESS\nNeed clean seasonal menu flyer for Neighborhood Cafe.\nDeliver via http://gigboard.local',
-          'C:/Users/Milo/Documents/mira_list.txt': 'Stuff Mira asked to do while visiting:\n1. Fries & shakes at Fast-Food Diner\n2. Sunset photos at University Park\n3. Late-night steamed buns at Corner Mini-Mart',
-          'C:/System/kernel.cfg': 'ORION_KERNEL=6.0.42\nMEM_PAGING=ENABLED\nWINDOW_MANAGER=ORION_WM_2006\nLOCALE=EN_AR_UTF8',
-        },
-        mail: [
-          { id: 'm1', from: 'Alderbrook Property Mgmt <billing@alderbrook-apts.local>', subj: 'Rent Statement — Apt 2B', date: 'Day 1, 07:45', read: false,
-            body: 'Hello Milo Moretti,\n\nThis is a courtesy notice that rent ($120) is due at the end of the week. Payments are processed automatically from your account balance.\n\n— Alderbrook Property Management' },
-          { id: 'm2', from: 'Alderbrook Local Press <jobs@gigboard.local>', subj: 'New Freelance Brief Available', date: 'Day 1, 08:10', read: false,
-            body: 'Hi Milo,\n\nWe posted a new Café Seasonal Menu Flyer contract on http://gigboard.local. Open Voyager Browser to review specs and submit your work.' },
-          { id: 'm3', from: 'Mira Moretti <mira@moretti.local>', subj: 'Do NOT forget!!', date: 'Day 1, 08:02', read: true,
-            body: 'Hey big bro!! Just checking if Orion Mail still works on your ancient 512MB PC haha. Upgrade your RAM sometime!! 📷' },
-        ],
-      };
-    }
-    return or.vm;
-  }
+  function ensureOrionVM() { return ensureVirtualMachine(state); }
 
   const OrionOS = {
     isOpen: false,
@@ -1044,14 +925,8 @@ import { syncStoryPhoneMessages, sendPhoneInitiative, replyToPhoneMessage } from
     windows: [], // { pid, appId, title, icon, x, y, w, h, z, minimized, state }
     drag: null,
 
-    getUsedRamMB() {
-      const base = 102; // orion.kernel (64) + explorer.shell (38)
-      return base + this.windows.reduce((s, w) => s + (ORION_APPS[w.appId]?.ram || 24), 0);
-    },
-    getCpuPct() {
-      const base = 6;
-      return Math.min(99, base + this.windows.reduce((s, w) => s + (ORION_APPS[w.appId]?.cpu || 3), 0));
-    },
+    getUsedRamMB() { return getUsedRamMB(this.windows); },
+    getCpuPct() { return getCpuPct(this.windows); },
 
     open() {
       const ov = document.getElementById('orion-overlay');
@@ -1302,14 +1177,14 @@ import { syncStoryPhoneMessages, sendPhoneInitiative, replyToPhoneMessage } from
         body.querySelectorAll('[data-openf]').forEach((b) => b.addEventListener('click', () => this.launchApp('notepad', { filePath: b.dataset.openf })));
       } else if (w.appId === 'notepad') {
         const fp = w.state.filePath || 'C:/Users/Milo/Desktop/rent_note.txt';
-        const txt = vm.fs[fp] || '';
+        const txt = readVirtualFile(vm, fp);
         body.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
             <span style="font-family:monospace;font-size:11px;">${fp}</span>
             <button class="os-btn" id="np-save">💾 Save</button>
           </div>
           <textarea id="np-ta" style="width:100%;height:205px;font-family:monospace;font-size:12px;padding:6px;border:1px inset #9a9486;resize:none;">${txt}</textarea>`;
         body.querySelector('#np-save').addEventListener('click', () => {
-          vm.fs[fp] = body.querySelector('#np-ta').value;
+          if (!writeVirtualFile(vm, fp, body.querySelector('#np-ta').value)) return;
           autoSave();
           AudioEngine.playSfx('ui');
           UI.toast(`Saved ${fp}`);
@@ -1362,11 +1237,11 @@ import { syncStoryPhoneMessages, sendPhoneInitiative, replyToPhoneMessage } from
             <button class="os-btn" data-wp="slate">Classic Slate</button>
           </div>`;
         body.querySelectorAll('[data-wp]').forEach((b) => b.addEventListener('click', () => {
-          vm.wallpaper = b.dataset.wp; this.applyWallpaper(vm.wallpaper); autoSave();
+          if (setWallpaper(vm, b.dataset.wp)) { this.applyWallpaper(vm.wallpaper); autoSave(); }
         }));
       } else if (w.appId === 'mail') {
-        const curM = vm.mail.find((m) => m.id === w.state.mailId) || vm.mail[0];
-        if (curM) curM.read = true;
+        const curM = openMail(vm, w.state.mailId);
+        if (!curM) { body.textContent = ar ? 'لا توجد رسائل' : 'No mail'; return; }
         body.innerHTML = `<div style="display:grid;grid-template-columns:165px 1fr;gap:8px;height:100%;">
           <div style="border-right:1px solid #ccc;padding-right:6px;display:flex;flex-direction:column;gap:4px;">
             ${vm.mail.map((m) => `<button class="os-btn" data-mid="${m.id}" style="text-align:left;${m.id === curM.id ? 'border-color:#2b5c78;background:#fff;' : ''}">${m.read ? '' : '● '}<strong>${m.subj}</strong><div style="font-size:10px;color:#555;">${m.date}</div></button>`).join('')}
@@ -1379,7 +1254,7 @@ import { syncStoryPhoneMessages, sendPhoneInitiative, replyToPhoneMessage } from
       } else if (w.appId === 'pulse') {
         const bid = w.state.buddy || 'roxy';
         const b = or.chats[bid] || or.chats.roxy;
-        if (b.unread > 0) b.unread = 0;
+        if (b.unread > 0) acknowledgeMessengerThread(state, bid);
         const stMap = { online: '🟢 Online', away: '🌙 Away', busy: '🎧 Busy' };
         body.innerHTML = `<div class="os-pulse-grid">
           <div style="border-right:1px solid #c5bfb0;padding-right:6px;display:flex;flex-direction:column;gap:5px;">
@@ -1396,21 +1271,13 @@ import { syncStoryPhoneMessages, sendPhoneInitiative, replyToPhoneMessage } from
           </div>
         </div>`;
         body.querySelector('#pl-status').addEventListener('click', () => {
-          const seq = ['online', 'away', 'busy'];
-          or.status = seq[(seq.indexOf(or.status) + 1) % seq.length];
+          cycleMessengerStatus(state);
           this.renderDesktop();
         });
         body.querySelectorAll('[data-pbud]').forEach((el) => el.addEventListener('click', () => { w.state.buddy = el.dataset.pbud; this.renderDesktop(); }));
         body.querySelectorAll('[data-preply]').forEach((el) => el.addEventListener('click', () => {
-          const r = (AWAY_REPLIES[bid] || [])[Number(el.dataset.preply)];
-          if (!r) return;
+          if (!sendLegacyMessengerReply(state, bid, Number(el.dataset.preply), advanceMinutes)) return;
           AudioEngine.playSfx('ui');
-          const ch = or.chats[bid];
-          ch.msgs.push({ from: 'me', time: formatClockTime(ensureClockMinutes(), 'en'), en: r.en, ar: r.ar });
-          if (r.fx) r.fx();
-          advanceMinutes(5, { skipDecay: true, skipClosingCheck: true });
-          ch.msgs.push({ from: 'them', time: formatClockTime(ensureClockMinutes(), 'en'), en: r.backEn, ar: r.backAr });
-          ch.lastSentDay = state.clock.day;
           autoSave();
           this.renderDesktop();
         }));
@@ -1481,21 +1348,19 @@ import { syncStoryPhoneMessages, sendPhoneInitiative, replyToPhoneMessage } from
           const g = GIG_CONTRACTS.find((x) => x.id === b.dataset.vgig);
           if (!g || b.disabled) return;
           if (!checkNeedGuard('work')) return;
-          earnMoney(state, g.pay); or.rep += g.repGain; or.gigsDone += 1;
-          addNeed('rest', -14); addNeed('hunger', -10); addNeed('hydration', -10);
-          advanceMinutes(g.mins, { skipDecay: true, skipClosingCheck: true, forceRefresh: true });
+          if (!completeGig(state, g.id, advanceMinutes)) return;
           AudioEngine.playSfx('coin'); autoSave();
           UI.toast(`GigBoard: Delivered "${g.titleEn}" (+$${g.pay})`);
           this.renderDesktop();
         }));
         body.querySelector('#buy-ram')?.addEventListener('click', () => {
-          if (vm.hw.ramMB >= 1024 || !spendMoney(state, 65)) return;
-          vm.hw.ramMB = 1024; AudioEngine.playSfx('coin'); autoSave();
+          if (!purchaseUpgrade(state, 'ram')) return;
+          AudioEngine.playSfx('coin'); autoSave();
           UI.toast('Installed 1024 MB DDR2 RAM! Check Task Manager.'); this.renderDesktop();
         });
         body.querySelector('#buy-cpu')?.addEventListener('click', () => {
-          if (vm.hw.cpu.includes('Dual') || !spendMoney(state, 95)) return;
-          vm.hw.cpu = 'Orion Core-Dual 2.6GHz'; AudioEngine.playSfx('coin'); autoSave();
+          if (!purchaseUpgrade(state, 'cpu')) return;
+          AudioEngine.playSfx('coin'); autoSave();
           UI.toast('Installed Orion Core-Dual 2.6GHz CPU!'); this.renderDesktop();
         });
       }
