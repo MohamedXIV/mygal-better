@@ -24,7 +24,7 @@ python -m playwright install chromium
 npm run test:smoke
 ```
 
-Static validator tests ending tag presence, not narrative reachability. The browser smoke checks real Ink compilation for both languages, the five modular rooms, new game, RTL and autosave with external HTTPS blocked. It is not a full regression suite.
+Static validator tests ending tag presence, not narrative reachability. The build compiles Ink for both languages; browser smoke checks compiled runtime loading, the five modular rooms, new game, RTL and autosave with external HTTPS blocked. It is not a full regression suite.
 
 ## Known gaps
 

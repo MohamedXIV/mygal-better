@@ -1,0 +1,7 @@
+# Ink adapter boundary
+
+The Node build compiles both authored Ink sources using the pinned inkjs compiler, embeds compiled runtime JSON with a SHA-256 content revision, and loads it offline through the same pinned inkjs Story runtime. No source parser or dynamic Function condition interpreter remains. If runtime or either story is missing, the title displays a bilingual failure and disables starting/loading a game.
+
+Simulation state is projected into Ink variables at knot start. Authored effects still flow through the existing effects dispatcher; Ink does not own the world. The adapter retains one story instance per language as before. Session snapshots contain language, knot ID, revision and Ink state JSON. Restore rejects a different content revision and replaces only the matching language instance. This is an adapter-level checkpoint, NOT integrated mid-VN game save/load: presenter state, consumed effects and backlog must be checkpointed atomically before exposing resume to players. Existing save schema remains unchanged.
+
+Tests execute a default-fixture route in each declared knot in each language, compare compiled JSON to the original compiler, exercise private beliefs, test all eight endings from the final decision under targeted state fixtures, and verify pending-choice snapshot restore. These are not proof of end-to-end reachability from a new game or exhaustive branch coverage. Browser smoke verifies precompiled content and failure handling. Tag/effect allowlist and broader narrative/UI integration remain follow-up.

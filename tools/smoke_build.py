@@ -26,8 +26,9 @@ def main():
             page.wait_for_function("window.MYGAL_TEST && document.querySelector('#engine-badge').textContent.includes('inkjs')")
             assert page.evaluate("typeof window.Phaser !== 'undefined' && typeof window.inkjs.Compiler === 'function'")
             assert set(page.evaluate("Object.keys(window.MYGAL_MODULAR.rooms)")) == ROOMS
+            assert page.evaluate("typeof window.MYGAL_INK_SOURCES === 'undefined'")
             for lang in ("en", "ar"):
-                assert page.evaluate("(lang) => !!new window.inkjs.Compiler(window.MYGAL_INK_SOURCES[lang]).Compile()", lang)
+                assert page.evaluate("(lang) => !!new window.inkjs.Story(JSON.stringify(window.MYGAL_INK_COMPILED.stories[lang].story))", lang)
             expect(page.locator("#btn-new-game")).to_be_visible()
             page.locator("#btn-title-lang").click()
             expect(page.locator("html")).to_have_attribute("dir", "rtl")
@@ -38,8 +39,15 @@ def main():
             expect(page.locator("canvas").first).to_be_visible()
             assert page.evaluate("!!JSON.parse(localStorage.getItem('mygal_save_v1_auto')).state")
             assert not errors, errors
+            broken = browser.new_page()
+            broken.route("https://**/*", lambda route: route.abort())
+            broken.add_init_script("Object.defineProperty(window, 'MYGAL_INK_COMPILED', {get: () => undefined, set: () => {}})")
+            broken.goto(f"http://127.0.0.1:{server.server_port}/mygal.html", wait_until="load")
+            expect(broken.locator("#engine-badge")).to_contain_text("Narrative unavailable")
+            expect(broken.locator("#btn-new-game")).to_be_disabled()
+            broken.close()
             browser.close()
-        print("Browser smoke passed: bundled runtimes, five modular rooms, EN/AR compilation, title, RTL, new game, canvas, autosave")
+        print("Browser smoke passed: bundled runtimes, five modular rooms, EN/AR precompiled stories, title, RTL, new game, canvas, autosave")
     finally:
         server.shutdown()
         server.server_close()
