@@ -39,7 +39,7 @@ const instrumented = legacySource.replace(seam, `  window.__baseline = {
     createInitialState, migrateState, applyEffect, addMemory, syncDynamicMessages,
     getNextStoryBeat, saveToSlot, state: () => state,
     useState: (next) => { state = next; },
-    clampStat, CharacterSystem, DialogueAI, advanceMinutes, NpcAI,
+    clampStat, CharacterSystem, DialogueAI, advanceMinutes, NpcAI, NavGrid,
     setPaused: (value) => { WorldManager.paused = value; },
     setLanguage: (lang) => { meta.settings.lang = lang; },
     silenceHUD: () => { UI.updateHUD = () => {}; }
@@ -246,4 +246,14 @@ test('paused runtime does not decay NPC needs or advance timers', () => {
   h.NpcAI.tick(1);
   assert.deepEqual(plain(h.state().npcNeeds),before);
   assert.equal(h.NpcAI.globalInitCooldown,cooldown);
+});
+
+test('unreachable smart objects do not receive reservations or satisfy needs remotely', () => {
+  const h=setup(); h.NpcAI.syncRoom('cafe');
+  const ag=h.NpcAI.agents[0];
+  h.NavGrid.cache.cafe=new Uint8Array(880).fill(1);
+  h.NpcAI.chooseNextGoal(ag);
+  assert.equal(ag.mode,'idle');
+  assert.equal(ag.slotId,null);
+  assert.deepEqual(plain(h.NpcAI.reservations),{});
 });

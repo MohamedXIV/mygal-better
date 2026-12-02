@@ -1,3 +1,9 @@
 # NPC policy boundary
 
 Definitions and scale, story-gated room presence, initiative eligibility/response, smart-object utility and NPC need changes are independent of browser globals. RNG can be injected for policy tests; production still uses Math.random. Existing room-based agent creation, reservations, navigation, animation and phone initiative remain in the legacy runtime. Presence is existing story-driven placement, not a new daily schedule or unique global NPC location model. Need decay still rounds per frame as in the old runtime (known potential fractional-loss issue); deliberately not rebalanced here. New persistent minds and off-room simulation are deferred to N1. No story or save schema changes.
+
+## Timing and navigation follow-up (#26)
+
+NPC needs now accumulate fractional values using the original per-second rates; saves already accept finite numeric values, so no schema or key change is required. Social initiative rewards retain fractional precision. Tests compare 30/60 FPS with a larger step, pause behavior, clamps and invalid elapsed values. Existing active-room-only ticking and capped frame delta remain: this is not a real-time global simulation.
+
+Navigation grid is now constructed with a walkability callback in `src/world/navigation-grid.js`; it no longer accesses the renderer directly. Its original 16-pixel grid, four-neighbor A* and 600-iteration budget are retained. A failed route returns null, distinct from a same-cell empty route. The runtime filters unreachable smart objects before scoring/reserving them; this changes selection only when candidates are unreachable, and may perform additional searches. Cache invalidation is explicit. Existing nearest-walkable snapping and room geometry remain, and dynamic obstacles/large-map pathfinding performance are not addressed. A scene opened by an NPC stops the rest of the current NPC tick.

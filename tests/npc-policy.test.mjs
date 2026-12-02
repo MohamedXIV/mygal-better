@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createInitialState } from '../src/simulation/state.js';
+import { createInitialState, migrateState } from '../src/simulation/state.js';
 import { getCharacterDefinition, getCharacterScale } from '../src/characters/definitions.js';
 import { getRoomNPCs } from '../src/characters/presence.js';
 import { wantsInitiative, selectSmartObject, initiativeResponse, decayNpcNeeds, satisfyNpcNeed, rewardNpcSocial } from '../src/characters/npc-policy.js';
@@ -81,7 +81,7 @@ test('fractional social rewards and old integer saves keep precision', () => {
   const s=createInitialState(); const n=s.npcNeeds.luca;
   decayNpcNeeds(n,1/60);const before=n.social;
   rewardNpcSocial(n);assert.equal(n.social,before+30);
-  const saved=JSON.parse(JSON.stringify(s));assert.deepEqual(saved.npcNeeds,s.npcNeeds);
+  const saved=JSON.parse(JSON.stringify(s));assert.deepEqual(migrateState(saved).npcNeeds,s.npcNeeds);
   const snapshot=structuredClone(n);
   decayNpcNeeds(n,-1);decayNpcNeeds(n,NaN);satisfyNpcNeed(n,{advertises:'energy'},Infinity);
   assert.deepEqual(n,snapshot);
