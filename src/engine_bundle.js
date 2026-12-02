@@ -5,6 +5,8 @@ import { ensureClockMinutes as normalizeClock, formatClockTime as formatTime, ge
 import { getNeedRefusal, decayNeeds } from './simulation/needs.js';
 import { spendMoney, earnMoney, payRent, extendRent } from './simulation/economy.js';
 import { createInkAdapter } from './narrative/ink-adapter.js';
+import { parseNarrativeTag } from './narrative/tag-contract.js';
+import { STORY_SEQUENCE } from './narrative/story-sequence.js';
 
 // =========================================================================
 // MYGAL v2 (Phase 1) — Core Game Engine
@@ -1971,24 +1973,6 @@ import { createInkAdapter } from './narrative/ink-adapter.js';
   // -----------------------------------------------------------------------
   // 6. STORY SCHEDULER
   // -----------------------------------------------------------------------
-  const STORY_SEQUENCE = [
-    { id: 'a1_1_ordinary_day', objKey: 'a1_1', room: 'apartment_living', autoStart: true },
-    { id: 'a1_2_lumi_arrival', objKey: 'a1_2', room: 'apartment_living', triggerObj: 'door_hall' },
-    { id: 'a1_3_house_rules', objKey: 'a1_3', room: 'apartment_living', triggerNpc: 'lumi' },
-    { id: 'a2_1_mira_arrival', objKey: 'a2_1', room: 'apartment_living', triggerNpc: 'mira' },
-    { id: 'a2_2_mira_lumi_friendship', objKey: 'a2_2', room: 'park', triggerNpc: 'mira' },
-    { id: 'a2_3_luca_visit', objKey: 'a2_3', room: 'cafe', triggerNpc: 'luca' },
-    { id: 'a2_4_mira_leaves', objKey: 'a2_4', room: 'apartment_living', triggerNpc: 'mira' },
-    { id: 'mira_interlude_1', objKey: 'mira_1', room: 'cafe', triggerNpc: 'luca' },
-    { id: 'a3_1_roxy_returns', objKey: 'a3_1', room: 'apartment_living', triggerNpc: 'roxy' },
-    { id: 'a3_2_same_couch', objKey: 'a3_2', room: 'apartment_living', triggerNpc: 'roxy' },
-    { id: 'a3_3_fire_in_living_room', objKey: 'a3_3', room: 'apartment_living', triggerNpc: 'lumi' },
-    { id: 'a3_4_conflicting_claims', objKey: 'a3_4', room: 'apartment_living', triggerNpc: 'roxy' },
-    { id: 'mira_interlude_2', objKey: 'mira_2', room: 'park', triggerNpc: 'luca' },
-    { id: 'a3_5_breathing_room', objKey: 'a3_5', room: 'cafe', triggerNpc: 'roxy' },
-    { id: 'a4_1_definitions_of_love', objKey: 'a4_1', room: 'apartment_living', triggerNpc: 'lumi' },
-    { id: 'a4_2_decision_about_truth', objKey: 'a4_2', room: 'apartment_living', triggerNpc: 'roxy' },
-  ];
 
   function getNextStoryBeat() {
     if (state.narrative.completedEvents.includes('a4_3_resolution')) return null;
@@ -3458,9 +3442,8 @@ import { createInkAdapter } from './narrative/ink-adapter.js';
       WorldManager.paused = false; if (WorldManager.refreshScene) WorldManager.refreshScene(); UI.updateHUD();
     },
     applyTags(tags) {
-      for (const tg of tags) {
-        const idx = tg.indexOf(':'); if (idx === -1) continue;
-        const k = tg.slice(0, idx).trim(), v = tg.slice(idx + 1).trim();
+      // Validate the whole batch before applying any effects.
+      for (const { key: k, value: v } of tags.map(parseNarrativeTag)) {
         if (k === 'speaker') this.currentSpeaker = v;
         else if (k === 'expr') this.currentExpr = v;
         else if (k === 'sfx') AudioEngine.playSfx(v);
