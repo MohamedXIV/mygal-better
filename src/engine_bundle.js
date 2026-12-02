@@ -553,15 +553,44 @@
     };
   }
 
+  // Saves are JSON data. Fill known missing or wrong-shaped fields without
+  // merging arrays by index or losing newer optional subsystem data.
+  function mergeSaveDefaults(defaults, saved) {
+    const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+    const safeKey = (key) => !['__proto__', 'constructor', 'prototype'].includes(key);
+    function copy(value) {
+      if (Array.isArray(value)) return value.map(copy);
+      if (isRecord(value)) return Object.fromEntries(Object.entries(value).filter(([key]) => safeKey(key)).map(([key, item]) => [key, copy(item)]));
+      return value;
+    }
+    if (Array.isArray(defaults)) return copy(Array.isArray(saved) ? saved : defaults);
+    if (isRecord(defaults)) {
+      const incoming = isRecord(saved) ? saved : {};
+      const result = copy(incoming);
+      for (const [key, value] of Object.entries(defaults)) {
+        result[key] = mergeSaveDefaults(value, Object.hasOwn(incoming, key) ? incoming[key] : undefined);
+      }
+      return result;
+    }
+    return typeof saved === typeof defaults && (typeof saved !== 'number' || Number.isFinite(saved)) ? saved : defaults;
+  }
+
   function migrateState(loaded) {
+    if (!loaded || typeof loaded !== 'object' || Array.isArray(loaded)) throw new TypeError('Invalid save state');
     const base = createInitialState();
-    const s = { ...base, ...loaded, schema: 'mygal.save.v2' };
-    s.needs = { ...base.needs, ...(loaded.needs || {}) };
-    s.npcNeeds = { ...base.npcNeeds, ...(loaded.npcNeeds || {}) };
-    s.economy = { ...base.economy, ...(loaded.economy || {}) };
-    s.inventory = { ...base.inventory, ...(loaded.inventory || {}) };
-    s.memories = Array.isArray(loaded.memories) ? loaded.memories : [];
-    s.lumi = { ...base.lumi, ...(loaded.lumi || {}) };
+    const s = mergeSaveDefaults(base, loaded);
+    s.schema = base.schema;
+    // Old saves used a day period rather than minutes. Preserve their time of day.
+    if (!Number.isFinite(loaded.clock?.minutes)) {
+      const minutesByPeriod = { morning: 510, afternoon: 810, evening: 1080, night: 1290 };
+      s.clock.minutes = minutesByPeriod[s.clock.period] ?? base.clock.minutes;
+    }
+    s.clock.minutes = ((Math.round(s.clock.minutes) % 1440) + 1440) % 1440;
+    s.clock.period = periodFromMinutes(s.clock.minutes);
+    if (!['light', 'flicker', 'fire'].includes(s.lumi.state)) s.lumi.state = base.lumi.state;
+    // Objective facts are invariant; character cover stories remain in beliefs.
+    s.facts.lumi_species = base.facts.lumi_species;
+    s.facts.lumi_relation_to_milo = base.facts.lumi_relation_to_milo;
     return s;
   }
 
@@ -994,7 +1023,7 @@
 
   const CharacterSystem = {
     getDef(id) {
-      if (id === 'lumi') return state.lumi.form === 'fire' ? CHARACTER_DEFS.lumi_fire : CHARACTER_DEFS.lumi_light;
+      if (id === 'lumi') return state.lumi.state === 'fire' ? CHARACTER_DEFS.lumi_fire : CHARACTER_DEFS.lumi_light;
       return CHARACTER_DEFS[id] || CHARACTER_DEFS.milo;
     },
     getScale(id) {
@@ -1335,7 +1364,7 @@
     },
     composeMain(charId, topic) {
       const ar = meta.settings.lang === 'ar';
-      const isFire = charId === 'lumi' && state.lumi.form === 'fire';
+      const isFire = charId === 'lumi' && state.lumi.state === 'fire';
       const key = charId === 'lumi' ? (isFire ? 'lumi_fire' : 'lumi_light') : charId;
       const w = getTodayWeather();
       const news = getTodayNewspaper();
@@ -1473,12 +1502,12 @@
         },
         luca: {
           casual: ar ? [
-            bel.knows_lumi
+            bel.knows_alien
               ? 'ها يا صاحبي، الأمور ماشية تمام في الشقة؟ لو احتجت أي مساعدة أنا موجود.'
               : 'إيه الأخبار يا Milo؟ شكلك الأيام دي عندك ألف حاجة في دماغك.',
             'شغلك الجديد في الحي فكرة ممتازة — الفلوس الإضافية هتريحك من همّ الإيجار.',
           ] : [
-            bel.knows_lumi
+            bel.knows_alien
               ? 'Hey man, everything holding steady at the apartment? You know I’ve got your back.'
               : 'What’s up, Milo? You’ve looked like you’ve got a hundred tabs open in your brain lately.',
             'Picking up part-time shifts around town is smart — takes the pressure off rent.',

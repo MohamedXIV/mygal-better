@@ -12,7 +12,9 @@ const instrumented = source.replace(seam, `  window.__baseline = {
     createInitialState, migrateState, applyEffect, addMemory, syncDynamicMessages,
     getNextStoryBeat, saveToSlot, state: () => state,
     useState: (next) => { state = next; },
-    clampStat, CharacterSystem, DialogueAI
+    clampStat, CharacterSystem, DialogueAI,
+    setLanguage: (lang) => { meta.settings.lang = lang; },
+    silenceHUD: () => { UI.updateHUD = () => {}; }
   };\n${seam}`);
 
 function setup() {
@@ -116,6 +118,79 @@ test('save payload round-trips through the existing slot and migration', () => {
   assert.deepEqual(plain(h.migrateState(payload.state)), plain(h.state()));
 });
 
-test.todo('partial nested belief/relationship/NPC saves retain schema defaults (#6)');
-test.todo('canonical lumi.state selects Fire character and dialogue (#6)');
-test.todo('Luca dialogue reads canonical knows_alien rather than knows_lumi (#6)');
+test('partial nested save restores independent defaults and preserves valid data', () => {
+  const h = setup();
+  const input = { schema: 'mygal.save.v1', clock: { day: 3, period: 'evening' },
+    world: { room: 'park', miloX: 0 }, beliefs: { roxy: { lumi_relation: 'cousin', knows_alien: false }, luca: { knows_alien: true } },
+    relationships: { roxy: { trust: 0 } }, npcNeeds: { lumi: { energy: 20 } },
+    phone: { unread: 0, threads: { roxy: [] } }, narrative: { completedEvents: ['a1_1_ordinary_day'] },
+    orion: { status: 'away', custom: [1, 2] } };
+  const s = h.migrateState(input), base = h.createInitialState();
+  assert.equal(s.clock.minutes, 1080);
+  assert.equal(s.clock.period, 'evening');
+  assert.equal(s.clock.day, 3);
+  assert.equal(s.world.miloX, 0);
+  assert.equal(s.world.miloY, base.world.miloY);
+  assert.equal(s.beliefs.roxy.lumi_relation, 'cousin');
+  assert.equal(s.beliefs.roxy.knows_alien, false);
+  assert.equal(s.beliefs.luca.knows_alien, true);
+  assert.equal(s.beliefs.mira.knows_alien, false);
+  assert.equal(s.relationships.roxy.trust, 0);
+  assert.equal(s.relationships.roxy.affection, base.relationships.roxy.affection);
+  assert.equal(s.npcNeeds.lumi.energy, 20);
+  assert.equal(s.npcNeeds.lumi.social, base.npcNeeds.lumi.social);
+  assert.equal(s.phone.unread, 0);
+  assert.deepEqual(plain(s.phone.threads.roxy), []);
+  assert.deepEqual(plain(s.phone.threads.luca), plain(base.phone.threads.luca));
+  assert.deepEqual(plain(s.narrative.completedEvents), ['a1_1_ordinary_day']);
+  assert.deepEqual(plain(s.narrative.backlog), []);
+  assert.deepEqual(plain(s.orion), input.orion);
+  s.orion.custom.push(3);
+  assert.deepEqual(input.orion.custom, [1, 2]);
+  assert.deepEqual(plain(h.migrateState(s)), plain(s));
+});
+
+test('wrong-shaped fields fall back without importing prototype keys or rewriting facts', () => {
+  const h = setup();
+  const input = JSON.parse('{"beliefs":{"roxy":null,"luca":{"knows_alien":"true"}},"memories":{},"phone":{"threads":{"mira":null}},"lumi":{"state":"invalid"},"facts":{"lumi_species":"human","lumi_relation_to_milo":"cousin"},"__proto__":{"polluted":true}}');
+  const s = h.migrateState(input);
+  assert.equal(s.beliefs.roxy.knows_alien, false);
+  assert.equal(s.beliefs.luca.knows_alien, false);
+  assert.deepEqual(plain(s.memories), []);
+  assert.ok(Array.isArray(s.phone.threads.mira));
+  assert.equal(s.lumi.state, 'light');
+  assert.equal(s.facts.lumi_species, 'alien');
+  assert.equal(s.facts.lumi_relation_to_milo, 'none');
+  assert.equal(Object.hasOwn(s, '__proto__'), false);
+  assert.equal(s.polluted, undefined);
+  assert.throws(() => h.migrateState(null), /Invalid save state/);
+});
+
+test('canonical Lumi state chooses the appropriate character and bilingual dialogue', () => {
+  for (const lang of ['en', 'ar']) {
+    for (const form of ['light', 'flicker', 'fire']) {
+      const h = setup(); h.setLanguage(lang); h.silenceHUD();
+      h.applyEffect('lumi_state:' + form);
+      const key = form === 'fire' ? 'lumi_fire' : 'lumi_light';
+      assert.equal(h.CharacterSystem.getDef('lumi').id, key);
+      assert.ok(h.DialogueAI.composeMain('lumi', 'casual').text.length);
+      assert.equal(h.state().npcSocial.main_lumi.lastLineIdx['main_' + key + '_casual'], 0);
+      assert.equal(Object.keys(h.state().npcSocial.main_lumi.lastLineIdx).length, 1);
+    }
+  }
+});
+
+test('Luca dialogue responds to his canonical private belief in both languages', () => {
+  for (const lang of ['en', 'ar']) {
+    const line = (knows, roxyKnows) => {
+      const h = setup(); h.setLanguage(lang); h.silenceHUD();
+      h.state().beliefs.luca.knows_alien = knows;
+      h.state().beliefs.roxy.knows_alien = roxyKnows;
+      return h.DialogueAI.composeMain('luca', 'casual').text;
+    };
+    const unknown = line(false, false), known = line(true, false);
+    assert.notEqual(unknown, known);
+    assert.equal(line(false, true), unknown);
+    assert.equal(line(true, true), known);
+  }
+});
