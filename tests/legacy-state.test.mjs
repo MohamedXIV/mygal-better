@@ -2,13 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
+import { createInitialState, migrateState, periodFromMinutes } from '../src/simulation/state.js';
 
 // Temporary test seam for the legacy IIFE; never shipped in the browser build.
 // Delete this harness as the pure domain modules are extracted (#7).
 const source = readFileSync(new URL('../src/engine_bundle.js', import.meta.url), 'utf8');
+const stateImport = "import { createInitialState, migrateState, periodFromMinutes } from './simulation/state.js';";
+assert.ok(source.startsWith(stateImport + '\n'), 'legacy state import changed');
+const legacySource = source.slice(stateImport.length);
 const seam = '  window.MYGAL_TEST =';
 assert.equal(source.split(seam).length, 2, 'legacy test seam moved');
-const instrumented = source.replace(seam, `  window.__baseline = {
+const instrumented = legacySource.replace(seam, `  window.__baseline = {
     createInitialState, migrateState, applyEffect, addMemory, syncDynamicMessages,
     getNextStoryBeat, saveToSlot, state: () => state,
     useState: (next) => { state = next; },
@@ -23,7 +27,7 @@ function setup() {
   const localStorage = { getItem: (key) => storage.get(key) ?? null, setItem: (key, val) => storage.set(key, val) };
   const math = Object.create(Math);
   math.random = () => 0;
-  runInNewContext(instrumented, { window, localStorage, console, Math: math }, { filename: 'engine_bundle.js' });
+  runInNewContext(instrumented, { window, localStorage, console, Math: math, createInitialState, migrateState, periodFromMinutes }, { filename: 'engine_bundle.js' });
   return { ...window.__baseline, storage };
 }
 
