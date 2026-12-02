@@ -4,7 +4,7 @@ Status: approved direction for planning; implementation gated by F0. Epic #2. No
 
 ## Design goal
 
-Characters decide why, what, when and to whom they speak based on private knowledge, personality, current needs, memories, relationships and goals. The same simulation powers face-to-face, Phone and Pulse. Dialogue is one expression of the character mind, not the mind itself.
+Characters decide why, what, when and to whom they speak based on private knowledge, personality, current needs, memories, relationships and goals. The same simulation powers face-to-face, Phone/SMS and Knock (legacy Pulse). See the [approved digital-life design](DIGITAL_LIFE_DESIGN.md) for channel eligibility, persistent timing, reference projects and Lumi's non-digital canon. Dialogue is one expression of the character mind, not the mind itself.
 
 ## Domain and ownership
 
@@ -26,7 +26,7 @@ Characters decide why, what, when and to whom they speak based on private knowle
 
 ## Conversation orchestration
 
-Session ID, participants, channel, topic/intent, turn owner, addressed listener, history, pending player choices, privacy, interruption/resumption and termination. NPCs can initiate, react to NPCs or stay silent. Bound autonomous turns, avoid repeated loops; pause during incompatible activities. Player options expose distinct intentions rather than always three tone buttons. Messages persist via shared conversation service; Phone/Pulse present channel-specific delivery, unread state and timing without separate competing narrative truths. Dedupe by stable message/effect IDs.
+Session ID, participants, channel, topic/intent, turn owner, addressed listener, history, pending player choices, privacy, interruption/resumption and termination. NPCs can initiate, react to NPCs or stay silent. Bound autonomous turns, avoid repeated loops; pause during incompatible activities. Player options expose distinct intentions rather than always three tone buttons. Messages persist via shared conversation service; Phone/SMS and Knock present channel-specific histories, delivery, unread state and timing without competing narrative truths. Eligibility depends on real device/account access, schedule/activity and willingness; pending turns persist across saves and closed windows. Lumi starts with no phone/account or remote-communication literacy, so she is eligible for physical conversations, not a digital contact. Do not grant access implicitly. Dedupe by stable message/effect IDs.
 
 ## Hybrid Story Director
 
@@ -44,7 +44,7 @@ Dialogue Lab: edit scenario/state and observer knowledge, inspect candidate cons
 
 ## Vertical slice
 
-Milo, Roxy and Lumi, one apartment. Milo returns after work; Roxy remembers a missed message only if known, Lumi has separate beliefs and state. Group conversation with player intervention or silence; one shared Phone/Pulse follow-up; one eligible Ink storylet; verify alternative seeds and private/public audience variants. Expand after the slice proves the design, not before.
+Milo, Roxy and Lumi, one apartment. Milo returns after work; Roxy remembers a missed message only if known, Lumi has separate beliefs and state. Group conversation with player intervention or silence; one Phone/Knock follow-up with a reachable human participant and a physical follow-up for Lumi; one eligible Ink storylet; verify alternative seeds and private/public audience variants. Expand after the slice proves the design, not before.
 
 ## Non-goals
 
