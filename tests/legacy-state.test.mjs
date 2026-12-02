@@ -19,7 +19,8 @@ import { makeSceneCheckpoint, restoreSceneCheckpoint } from '../src/narrative/sc
 
 import { getCharacterDefinition, getCharacterScale } from '../src/characters/definitions.js';
 import { getRoomNPCs } from '../src/characters/presence.js';
-import { wantsInitiative, selectSmartObject, initiativeResponse, decayNpcNeeds, satisfyNpcNeed } from '../src/characters/npc-policy.js';
+import { wantsInitiative, selectSmartObject, initiativeResponse, decayNpcNeeds, satisfyNpcNeed, rewardNpcSocial } from '../src/characters/npc-policy.js';
+import { createNavigationGrid } from '../src/world/navigation-grid.js';
 
 // Temporary test seam for the legacy IIFE; never shipped in the browser build.
 // Delete this harness as the pure domain modules are extracted (#7).
@@ -29,7 +30,7 @@ assert.ok(source.startsWith(stateImport + '\n'), 'legacy state import changed');
 const persistenceImport = "import { createSaveRepository, SAVE_SLOTS } from './persistence/save-repository.js';";
 const effectsImport = "import { clampStat, addNeed as mutateNeed, addMemory as remember, applyStoryEffect } from './simulation/effects.js';";
 const extraImports = ["import { ensureClockMinutes as normalizeClock, formatClockTime as formatTime, getLightingPeriod as lightingPeriod, advanceClock } from './simulation/clock.js';","import { getNeedRefusal, decayNeeds } from './simulation/needs.js';","import { spendMoney, earnMoney, payRent, extendRent } from './simulation/economy.js';"];
-const imports = [stateImport, persistenceImport, effectsImport, ...extraImports, "import { createInkAdapter } from './narrative/ink-adapter.js';", "import { parseNarrativeTag } from './narrative/tag-contract.js';", "import { STORY_SEQUENCE } from './narrative/story-sequence.js';", "import { makeSceneCheckpoint, restoreSceneCheckpoint } from './narrative/scene-checkpoint.js';", "import { getCharacterDefinition, getCharacterScale } from './characters/definitions.js';", "import { getRoomNPCs } from './characters/presence.js';", "import { wantsInitiative, selectSmartObject, initiativeResponse, decayNpcNeeds, satisfyNpcNeed } from './characters/npc-policy.js';"].join('\n');
+const imports = [stateImport, persistenceImport, effectsImport, ...extraImports, "import { createInkAdapter } from './narrative/ink-adapter.js';", "import { parseNarrativeTag } from './narrative/tag-contract.js';", "import { STORY_SEQUENCE } from './narrative/story-sequence.js';", "import { makeSceneCheckpoint, restoreSceneCheckpoint } from './narrative/scene-checkpoint.js';", "import { getCharacterDefinition, getCharacterScale } from './characters/definitions.js';", "import { getRoomNPCs } from './characters/presence.js';", "import { wantsInitiative, selectSmartObject, initiativeResponse, decayNpcNeeds, satisfyNpcNeed, rewardNpcSocial } from './characters/npc-policy.js';", "import { createNavigationGrid } from './world/navigation-grid.js';"].join('\n');
 assert.ok(source.startsWith(imports + '\n'), 'legacy persistence import changed');
 const legacySource = source.slice(imports.length);
 const seam = '  window.MYGAL_TEST =';
@@ -38,7 +39,8 @@ const instrumented = legacySource.replace(seam, `  window.__baseline = {
     createInitialState, migrateState, applyEffect, addMemory, syncDynamicMessages,
     getNextStoryBeat, saveToSlot, state: () => state,
     useState: (next) => { state = next; },
-    clampStat, CharacterSystem, DialogueAI, advanceMinutes,
+    clampStat, CharacterSystem, DialogueAI, advanceMinutes, NpcAI,
+    setPaused: (value) => { WorldManager.paused = value; },
     setLanguage: (lang) => { meta.settings.lang = lang; },
     silenceHUD: () => { UI.updateHUD = () => {}; }
   };\n${seam}`);
@@ -49,7 +51,7 @@ function setup() {
   const localStorage = { getItem: (key) => storage.get(key) ?? null, setItem: (key, val) => storage.set(key, val) };
   const math = Object.create(Math);
   math.random = () => 0;
-  runInNewContext(instrumented, { window, localStorage, console, Math: math, createInitialState, migrateState, periodFromMinutes, createSaveRepository, SAVE_SLOTS, clampStat, mutateNeed, remember, applyStoryEffect, normalizeClock, formatTime, lightingPeriod, advanceClock, getNeedRefusal, decayNeeds, spendMoney, earnMoney, payRent, extendRent, createInkAdapter, parseNarrativeTag, STORY_SEQUENCE, makeSceneCheckpoint, restoreSceneCheckpoint, getCharacterDefinition, getCharacterScale, getRoomNPCs, wantsInitiative, selectSmartObject, initiativeResponse, decayNpcNeeds, satisfyNpcNeed }, { filename: 'engine_bundle.js' });
+  runInNewContext(instrumented, { window, localStorage, console, Math: math, createInitialState, migrateState, periodFromMinutes, createSaveRepository, SAVE_SLOTS, clampStat, mutateNeed, remember, applyStoryEffect, normalizeClock, formatTime, lightingPeriod, advanceClock, getNeedRefusal, decayNeeds, spendMoney, earnMoney, payRent, extendRent, createInkAdapter, parseNarrativeTag, STORY_SEQUENCE, makeSceneCheckpoint, restoreSceneCheckpoint, getCharacterDefinition, getCharacterScale, getRoomNPCs, wantsInitiative, selectSmartObject, initiativeResponse, decayNpcNeeds, satisfyNpcNeed, rewardNpcSocial, createNavigationGrid }, { filename: 'engine_bundle.js' });
   return { ...window.__baseline, storage };
 }
 
@@ -236,4 +238,12 @@ test('runtime rollover preserves legacy message sync, time period and skipped de
   assert.equal(s.relationships.roxy.suspicion, 20);
   h.advanceMinutes(10, { skipDecay: true, skipClosingCheck: true });
   assert.equal(s.orion.chats.roxy.unread, 2);
+});
+
+test('paused runtime does not decay NPC needs or advance timers', () => {
+  const h=setup(); h.NpcAI.syncRoom('cafe'); h.setPaused(true);
+  const before=plain(h.state().npcNeeds), cooldown=h.NpcAI.globalInitCooldown;
+  h.NpcAI.tick(1);
+  assert.deepEqual(plain(h.state().npcNeeds),before);
+  assert.equal(h.NpcAI.globalInitCooldown,cooldown);
 });

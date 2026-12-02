@@ -10,7 +10,8 @@ import { STORY_SEQUENCE } from './narrative/story-sequence.js';
 import { makeSceneCheckpoint, restoreSceneCheckpoint } from './narrative/scene-checkpoint.js';
 import { getCharacterDefinition, getCharacterScale } from './characters/definitions.js';
 import { getRoomNPCs } from './characters/presence.js';
-import { wantsInitiative, selectSmartObject, initiativeResponse, decayNpcNeeds, satisfyNpcNeed } from './characters/npc-policy.js';
+import { wantsInitiative, selectSmartObject, initiativeResponse, decayNpcNeeds, satisfyNpcNeed, rewardNpcSocial } from './characters/npc-policy.js';
+import { createNavigationGrid } from './world/navigation-grid.js';
 
 // =========================================================================
 // MYGAL v2 (Phase 1) — Core Game Engine
@@ -2099,71 +2100,7 @@ import { wantsInitiative, selectSmartObject, initiativeResponse, decayNpcNeeds, 
     ],
   };
 
-  const NavGrid = {
-    CELL: 16, COLS: 40, ROWS: 22, cache: {},
-    getGrid(roomId) {
-      if (this.cache[roomId]) return this.cache[roomId];
-      const grid = new Uint8Array(this.COLS * this.ROWS);
-      for (let r = 0; r < this.ROWS; r++) {
-        for (let c = 0; c < this.COLS; c++) {
-          const wx = c * this.CELL + 8, wy = r * this.CELL + 8;
-          grid[r * this.COLS + c] = WorldManager.canStandAt(roomId, wx, wy) ? 0 : 1;
-        }
-      }
-      this.cache[roomId] = grid;
-      return grid;
-    },
-    nearestWalkable(grid, c, r) {
-      c = Math.max(0, Math.min(this.COLS - 1, c)); r = Math.max(0, Math.min(this.ROWS - 1, r));
-      if (grid[r * this.COLS + c] === 0) return { c, r };
-      for (let rad = 1; rad <= 5; rad++) {
-        for (let dr = -rad; dr <= rad; dr++) {
-          for (let dc = -rad; dc <= rad; dc++) {
-            const nc = c + dc, nr = r + dr;
-            if (nc >= 0 && nc < this.COLS && nr >= 0 && nr < this.ROWS && grid[nr * this.COLS + nc] === 0) return { c: nc, r: nr };
-          }
-        }
-      }
-      return { c, r };
-    },
-    findPath(roomId, sx, sy, gx, gy) {
-      const grid = this.getGrid(roomId);
-      const start = this.nearestWalkable(grid, Math.floor(sx / this.CELL), Math.floor(sy / this.CELL));
-      const goal = this.nearestWalkable(grid, Math.floor(gx / this.CELL), Math.floor(gy / this.CELL));
-      if (start.c === goal.c && start.r === goal.r) return [];
-      const key = (c, r) => r * this.COLS + c;
-      const open = [start], came = {}, gScore = {}, fScore = {};
-      const sk = key(start.c, start.r), gk = key(goal.c, goal.r);
-      gScore[sk] = 0; fScore[sk] = Math.abs(goal.c - start.c) + Math.abs(goal.r - start.r);
-      const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
-      let iter = 0;
-      while (open.length && iter++ < 600) {
-        let bi = 0;
-        for (let i = 1; i < open.length; i++) if ((fScore[key(open[i].c, open[i].r)] ?? 1e9) < (fScore[key(open[bi].c, open[bi].r)] ?? 1e9)) bi = i;
-        const cur = open.splice(bi, 1)[0], ck = key(cur.c, cur.r);
-        if (ck === gk) {
-          const pts = []; let k = ck;
-          while (k !== sk && came[k] !== undefined) {
-            const rr = Math.floor(k / this.COLS), cc = k % this.COLS;
-            pts.unshift({ x: cc * this.CELL + 8, y: rr * this.CELL + 8 });
-            k = came[k];
-          }
-          return pts;
-        }
-        for (const [dc, dr] of dirs) {
-          const nc = cur.c + dc, nr = cur.r + dr;
-          if (nc < 0 || nc >= this.COLS || nr < 0 || nr >= this.ROWS) continue;
-          const nk = key(nc, nr); if (grid[nk] === 1) continue;
-          const tg = (gScore[ck] ?? 1e9) + 1;
-          if (tg < (gScore[nk] ?? 1e9)) {
-            came[nk] = ck; gScore[nk] = tg; fScore[nk] = tg + Math.abs(goal.c - nc) + Math.abs(goal.r - nr);
-            if (!open.some((n) => n.c === nc && n.r === nr)) open.push({ c: nc, r: nr });
-          }
-        }
-      }
-      return [];
-    },
-  };
+  const NavGrid = createNavigationGrid((roomId, x, y) => WorldManager.canStandAt(roomId, x, y));
 
   const NpcAI = {
     roomId: null,
@@ -2194,7 +2131,7 @@ import { wantsInitiative, selectSmartObject, initiativeResponse, decayNpcNeeds, 
 
       if (wantsInit && state.world.activePov === 'milo') {
         const path = NavGrid.findPath(this.roomId, ag.x, ag.y, state.world.miloX, state.world.miloY + 28);
-        if (path.length > 0) {
+        if (path && path.length > 0) {
           ag.mode = 'approaching';
           ag.path = path;
           ag.bubble = ag.id === 'lumi' && state.lumi.state !== 'fire' ? '💭' : '💬';
@@ -2206,11 +2143,17 @@ import { wantsInitiative, selectSmartObject, initiativeResponse, decayNpcNeeds, 
       const objs = (SMART_OBJECTS[this.roomId] || []).filter((o) => !this.reservations[o.id]);
       if (!objs.length) { ag.mode = 'idle'; ag.timer = 4; ag.bubble = ''; return; }
 
-      const best = selectSmartObject(state, ag, objs);
-
+      // Do not reserve or use an object that has no reachable route.
+      const routes = new Map();
+      for (const obj of objs) {
+        const route = NavGrid.findPath(this.roomId, ag.x, ag.y, obj.x, obj.y);
+        if (route !== null) routes.set(obj.id, route);
+      }
+      const best = selectSmartObject(state, ag, objs.filter(obj => routes.has(obj.id)));
+      if (!best) { ag.mode = 'idle'; ag.timer = 4; ag.bubble = ''; ag.path = []; return; }
       this.reservations[best.id] = ag.id;
       ag.slotId = best.id;
-      const path = NavGrid.findPath(this.roomId, ag.x, ag.y, best.x, best.y);
+      const path = routes.get(best.id);
       ag.path = path;
       ag.mode = path.length ? 'walking' : 'using';
       ag.bubble = path.length ? '' : best.icon;
@@ -2222,7 +2165,7 @@ import { wantsInitiative, selectSmartObject, initiativeResponse, decayNpcNeeds, 
       ag.initCooldown = 48;
       this.globalInitCooldown = 28;
       const needs = state.npcNeeds[ag.id];
-      if (needs) needs.social = clampStat(needs.social + 30);
+      rewardNpcSocial(needs);
 
       const response = initiativeResponse(state, ag.id);
       if (!response) return;
@@ -2272,6 +2215,7 @@ import { wantsInitiative, selectSmartObject, initiativeResponse, decayNpcNeeds, 
       this.tickPhoneInitiative(dt);
 
       for (const ag of this.agents) {
+        if (WorldManager.paused) break;
         // Gentle autonomous need decay
         const n = state.npcNeeds[ag.id];
         decayNpcNeeds(n, dt);
@@ -3034,7 +2978,7 @@ import { wantsInitiative, selectSmartObject, initiativeResponse, decayNpcNeeds, 
           }
           const povTex = state.world.activePov === 'mira' ? 'spr_mira' : 'spr_milo';
           if (this.milo.texture.key !== povTex) this.milo.setTexture(povTex, 0);
-          if (useModular && modRoom.layout.smart_objects_640) { SMART_OBJECTS[roomId] = modRoom.layout.smart_objects_640; delete NavGrid.cache[roomId]; }
+          if (useModular && modRoom.layout.smart_objects_640) { SMART_OBJECTS[roomId] = modRoom.layout.smart_objects_640; NavGrid.invalidate(roomId); }
           if (useModular && modRoom.layout.interactables_640 && ROOM_DATA[roomId]) {
             for (const item of (ROOM_DATA[roomId].interactables || [])) {
               const np = modRoom.layout.interactables_640[item.id];

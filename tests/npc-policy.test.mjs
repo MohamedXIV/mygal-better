@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createInitialState } from '../src/simulation/state.js';
 import { getCharacterDefinition, getCharacterScale } from '../src/characters/definitions.js';
 import { getRoomNPCs } from '../src/characters/presence.js';
-import { wantsInitiative, selectSmartObject, initiativeResponse, decayNpcNeeds, satisfyNpcNeed } from '../src/characters/npc-policy.js';
+import { wantsInitiative, selectSmartObject, initiativeResponse, decayNpcNeeds, satisfyNpcNeed, rewardNpcSocial } from '../src/characters/npc-policy.js';
 
 test('character identity and projection preserve Light/Flicker/Fire and canon scale', () => {
   const s = createInitialState();
@@ -58,12 +58,31 @@ test('initiative response keeps individual styles and private Luca knowledge', (
   assert.equal(initiativeResponse(s,'mira',()=>.1).immediate,true);
   assert.equal(initiativeResponse(s,'mira',()=>.9).immediate,false);
 });
-test('NPC needs decay and satisfaction preserve legacy clamping and rounding', () => {
+test('NPC needs decay preserves fractional rates and clamps', () => {
   const n={energy:80,hunger:80,social:80,curiosity:80};
   decayNpcNeeds(n,10);
-  assert.deepEqual(n,{energy:76,hunger:75,social:73,curiosity:74});
+  assert.deepEqual(n,{energy:75.5,hunger:74.5,social:72.5,curiosity:74});
   satisfyNpcNeed(n,{advertises:'energy'},10);
   assert.equal(n.energy,100);
   decayNpcNeeds(n,1000);
   assert.deepEqual(n,{energy:0,hunger:0,social:0,curiosity:0});
+});
+
+test('NPC needs accumulate equally over 30 FPS, 60 FPS and one large step', () => {
+  const simulate=(steps) => {
+    const n={energy:60,hunger:60,social:60,curiosity:60};
+    for(let i=0;i<steps;i++) { decayNpcNeeds(n,10/steps); satisfyNpcNeed(n,{advertises:'energy'},10/steps); }
+    return n;
+  };
+  const expected={energy:100,hunger:54.5,social:52.5,curiosity:54};
+  for(const steps of [1,300,600]) for(const [key,val] of Object.entries(simulate(steps))) assert.ok(Math.abs(val-expected[key])<1e-8,key+': '+val);
+});
+test('fractional social rewards and old integer saves keep precision', () => {
+  const s=createInitialState(); const n=s.npcNeeds.luca;
+  decayNpcNeeds(n,1/60);const before=n.social;
+  rewardNpcSocial(n);assert.equal(n.social,before+30);
+  const saved=JSON.parse(JSON.stringify(s));assert.deepEqual(saved.npcNeeds,s.npcNeeds);
+  const snapshot=structuredClone(n);
+  decayNpcNeeds(n,-1);decayNpcNeeds(n,NaN);satisfyNpcNeed(n,{advertises:'energy'},Infinity);
+  assert.deepEqual(n,snapshot);
 });
