@@ -22,6 +22,11 @@ import { getRoomNPCs } from '../src/characters/presence.js';
 import { wantsInitiative, selectSmartObject, initiativeResponse, decayNpcNeeds, satisfyNpcNeed, rewardNpcSocial } from '../src/characters/npc-policy.js';
 import { createNavigationGrid } from '../src/world/navigation-grid.js';
 
+import { SHOPKEEPERS, ensureClerkState as clerkState, getClerkTier as clerkTier } from '../src/characters/clerk-social.js';
+import { getTodayWeather as townWeather, getTodayNewspaper as townNews, getFeaturedTvChannel as townTv } from '../src/world/town-context.js';
+import { createDialogueEngine } from '../src/narrative/dialogue-engine.js';
+import { syncStoryPhoneMessages, sendPhoneInitiative, replyToPhoneMessage } from '../src/communication/phone.js';
+
 // Temporary test seam for the legacy IIFE; never shipped in the browser build.
 // Delete this harness as the pure domain modules are extracted (#7).
 const source = readFileSync(new URL('../src/engine_bundle.js', import.meta.url), 'utf8');
@@ -30,7 +35,7 @@ assert.ok(source.startsWith(stateImport + '\n'), 'legacy state import changed');
 const persistenceImport = "import { createSaveRepository, SAVE_SLOTS } from './persistence/save-repository.js';";
 const effectsImport = "import { clampStat, addNeed as mutateNeed, addMemory as remember, applyStoryEffect } from './simulation/effects.js';";
 const extraImports = ["import { ensureClockMinutes as normalizeClock, formatClockTime as formatTime, getLightingPeriod as lightingPeriod, advanceClock } from './simulation/clock.js';","import { getNeedRefusal, decayNeeds } from './simulation/needs.js';","import { spendMoney, earnMoney, payRent, extendRent } from './simulation/economy.js';"];
-const imports = [stateImport, persistenceImport, effectsImport, ...extraImports, "import { createInkAdapter } from './narrative/ink-adapter.js';", "import { parseNarrativeTag } from './narrative/tag-contract.js';", "import { STORY_SEQUENCE } from './narrative/story-sequence.js';", "import { makeSceneCheckpoint, restoreSceneCheckpoint } from './narrative/scene-checkpoint.js';", "import { getCharacterDefinition, getCharacterScale } from './characters/definitions.js';", "import { getRoomNPCs } from './characters/presence.js';", "import { wantsInitiative, selectSmartObject, initiativeResponse, decayNpcNeeds, satisfyNpcNeed, rewardNpcSocial } from './characters/npc-policy.js';", "import { createNavigationGrid } from './world/navigation-grid.js';"].join('\n');
+const imports = [stateImport, persistenceImport, effectsImport, ...extraImports, "import { createInkAdapter } from './narrative/ink-adapter.js';", "import { parseNarrativeTag } from './narrative/tag-contract.js';", "import { STORY_SEQUENCE } from './narrative/story-sequence.js';", "import { makeSceneCheckpoint, restoreSceneCheckpoint } from './narrative/scene-checkpoint.js';", "import { getCharacterDefinition, getCharacterScale } from './characters/definitions.js';", "import { getRoomNPCs } from './characters/presence.js';", "import { wantsInitiative, selectSmartObject, initiativeResponse, decayNpcNeeds, satisfyNpcNeed, rewardNpcSocial } from './characters/npc-policy.js';", "import { createNavigationGrid } from './world/navigation-grid.js';", "import { SHOPKEEPERS, ensureClerkState as clerkState, getClerkTier as clerkTier } from './characters/clerk-social.js';", "import { getTodayWeather as townWeather, getTodayNewspaper as townNews, getFeaturedTvChannel as townTv } from './world/town-context.js';", "import { createDialogueEngine } from './narrative/dialogue-engine.js';", "import { syncStoryPhoneMessages, sendPhoneInitiative, replyToPhoneMessage } from './communication/phone.js';"].join('\n');
 assert.ok(source.startsWith(imports + '\n'), 'legacy persistence import changed');
 const legacySource = source.slice(imports.length);
 const seam = '  window.MYGAL_TEST =';
@@ -51,7 +56,7 @@ function setup() {
   const localStorage = { getItem: (key) => storage.get(key) ?? null, setItem: (key, val) => storage.set(key, val) };
   const math = Object.create(Math);
   math.random = () => 0;
-  runInNewContext(instrumented, { window, localStorage, console, Math: math, createInitialState, migrateState, periodFromMinutes, createSaveRepository, SAVE_SLOTS, clampStat, mutateNeed, remember, applyStoryEffect, normalizeClock, formatTime, lightingPeriod, advanceClock, getNeedRefusal, decayNeeds, spendMoney, earnMoney, payRent, extendRent, createInkAdapter, parseNarrativeTag, STORY_SEQUENCE, makeSceneCheckpoint, restoreSceneCheckpoint, getCharacterDefinition, getCharacterScale, getRoomNPCs, wantsInitiative, selectSmartObject, initiativeResponse, decayNpcNeeds, satisfyNpcNeed, rewardNpcSocial, createNavigationGrid }, { filename: 'engine_bundle.js' });
+  runInNewContext(instrumented, { window, localStorage, console, Math: math, createInitialState, migrateState, periodFromMinutes, createSaveRepository, SAVE_SLOTS, clampStat, mutateNeed, remember, applyStoryEffect, normalizeClock, formatTime, lightingPeriod, advanceClock, getNeedRefusal, decayNeeds, spendMoney, earnMoney, payRent, extendRent, createInkAdapter, parseNarrativeTag, STORY_SEQUENCE, makeSceneCheckpoint, restoreSceneCheckpoint, getCharacterDefinition, getCharacterScale, getRoomNPCs, wantsInitiative, selectSmartObject, initiativeResponse, decayNpcNeeds, satisfyNpcNeed, rewardNpcSocial, createNavigationGrid, SHOPKEEPERS, clerkState, clerkTier, townWeather, townNews, townTv, createDialogueEngine, syncStoryPhoneMessages, sendPhoneInitiative, replyToPhoneMessage }, { filename: 'engine_bundle.js' });
   return { ...window.__baseline, storage };
 }
 
