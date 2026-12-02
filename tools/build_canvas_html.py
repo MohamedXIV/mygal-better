@@ -7,6 +7,7 @@ Builds the self-contained Canvas-playable MYGAL HTML game:
 """
 import base64
 import json
+import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -92,7 +93,10 @@ def main():
         "en": (ROOT / "story" / "en" / "mygal.ink").read_text(encoding="utf-8"),
         "ar": (ROOT / "story" / "ar" / "mygal.ink").read_text(encoding="utf-8"),
     }
-    engine_js = (ROOT / "src" / "engine_bundle.js").read_text(encoding="utf-8")
+    engine_js = subprocess.run(
+        ["node", str(ROOT / "tools" / "bundle_runtime.mjs")],
+        cwd=ROOT, check=True, capture_output=True, encoding="utf-8",
+    ).stdout
     # Bundle the same pinned runtimes previously loaded from CDN; no runtime network required.
     def vendor_script(rel: str) -> str:
         path = ROOT / "node_modules" / rel

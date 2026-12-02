@@ -35,3 +35,7 @@ Static validator tests ending tag presence, not narrative reachability. The brow
 - Existing state-field and belief-key bugs remain #6, after characterization tests (#5).
 - GitHub Actions workflow is installed at `.github/workflows/foundation.yml`; CI must pass on the exact integration PR head before accepting the baseline. Initial legacy state tests are available via npm run test:unit (seven locally passing, three TODOs).
 - The integration branch combines #14 documentation with #15 source and #16 build changes, preserving source provenance. Main has not been changed.
+
+## First module extraction
+
+The pure state domain lives in `src/simulation/state.js`: initial state, save migration and period calculation. The legacy runtime imports it as an ES module. `tools/bundle_runtime.mjs` uses the existing locked Vite dependency to emit a single classic script; the Python HTML builder embeds it, so the offline single-file output is preserved. No new dependency or save format. The remaining legacy VM harness injects the actual imported module while direct Node tests cover the pure domain.
