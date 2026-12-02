@@ -3,7 +3,7 @@
 Builds the self-contained Canvas-playable MYGAL HTML game:
 - Embeds pinned Phaser 4.2.1 and inkjs 2.2.4 from local node_modules
 - Inlines all deterministic procedural pixel art (18 rooms, 6 spritesheets, 45 portraits) as base64 data URIs
-- Embeds both authored .ink scripts (English & Arabic)
+- Compiles both authored Ink scripts at build time and embeds their runtime JSON
 """
 import base64
 import json
@@ -89,10 +89,10 @@ def main():
         modular["props"][aid] = entry
     modular_json = json.dumps(modular, separators=(",", ":")).replace("</", "<\\/")
 
-    ink_sources = {
-        "en": (ROOT / "story" / "en" / "mygal.ink").read_text(encoding="utf-8"),
-        "ar": (ROOT / "story" / "ar" / "mygal.ink").read_text(encoding="utf-8"),
-    }
+    ink_compiled = json.loads(subprocess.run(
+        ["node", str(ROOT / "tools" / "compile_ink.mjs")],
+        cwd=ROOT, check=True, capture_output=True, encoding="utf-8",
+    ).stdout)
     engine_js = subprocess.run(
         ["node", str(ROOT / "tools" / "bundle_runtime.mjs")],
         cwd=ROOT, check=True, capture_output=True, encoding="utf-8",
@@ -108,7 +108,7 @@ def main():
 
     # Escape </script> safely inside embedded JSON/JS
     assets_json = json.dumps(assets, separators=(",", ":")).replace("</", "<\\/")
-    ink_json = json.dumps(ink_sources, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    ink_json = json.dumps(ink_compiled, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
 
     html = f"""<!DOCTYPE html>
 <html lang="en" dir="ltr">
@@ -843,11 +843,11 @@ def main():
   <script>{phaser_js}</script>
   <script>{ink_js}</script>
 
-  <!-- Baked Procedural Pixel Art & Authored Bilingual Ink Sources -->
+  <!-- Baked Procedural Pixel Art & Precompiled Bilingual Ink -->
   <script>
     window.MYGAL_ASSETS = {assets_json};
     window.MYGAL_MODULAR = {modular_json};
-    window.MYGAL_INK_SOURCES = {ink_json};
+    window.MYGAL_INK_COMPILED = {ink_json};
   </script>
   <script>
 {engine_js}

@@ -4,6 +4,7 @@ import { clampStat, addNeed as mutateNeed, addMemory as remember, applyStoryEffe
 import { ensureClockMinutes as normalizeClock, formatClockTime as formatTime, getLightingPeriod as lightingPeriod, advanceClock } from './simulation/clock.js';
 import { getNeedRefusal, decayNeeds } from './simulation/needs.js';
 import { spendMoney, earnMoney, payRent, extendRent } from './simulation/economy.js';
+import { createInkAdapter } from './narrative/ink-adapter.js';
 
 // =========================================================================
 // MYGAL v2 (Phase 1) — Core Game Engine
@@ -14,7 +15,6 @@ import { spendMoney, earnMoney, payRent, extendRent } from './simulation/economy
   'use strict';
 
   const ASSETS = window.MYGAL_ASSETS;
-  const INK_SOURCES = window.MYGAL_INK_SOURCES;
 
   // -----------------------------------------------------------------------
   // 1. LOCALIZATION (EN + AR)
@@ -139,7 +139,7 @@ import { spendMoney, earnMoney, payRent, extendRent } from './simulation/economy
         fire_milo: { title: 'Captive of the Couch', sub: 'Fire Lumi × Milo — Over-appeasing out of fear leaves Milo wrapped around Fire’s finger.' },
       },
       lumiBadge: { light: 'Lumi: Light', flicker: 'Lumi: Flicker', fire: 'Lumi: Fire' },
-      engineBadge: (p, i) => `Engine: ${p ? 'Phaser 4' : 'Canvas2D'} • Narrative: ${i ? 'inkjs' : 'Ink-Compat'}`,
+      engineBadge: (p, i) => `Engine: ${p ? 'Phaser 4' : 'Canvas2D'} • Narrative: ${i ? 'inkjs' : 'Ink unavailable'}`,
       needs: { hunger: 'Food', hydration: 'Drink', rest: 'Rest', mood: 'Mood' },
       refusal: {
         hunger: "I'm way too hungry for that right now—I need to eat at the kitchen, diner, café, or mini-mart first.",
@@ -373,7 +373,7 @@ import { spendMoney, earnMoney, payRent, extendRent } from './simulation/economy
         fire_milo: { title: 'أسير الأريكة', sub: 'فاير لومي × ميلو — الإفراط في الإرضاء خوفًا من فاير جعلك أسيرها المفضل.' },
       },
       lumiBadge: { light: 'لومي: لايت', flicker: 'لومي: وميض', fire: 'لومي: فاير' },
-      engineBadge: (p, i) => `المحرك: ${p ? 'Phaser 4' : 'Canvas2D'} • القصة: ${i ? 'inkjs' : 'Ink-Compat'}`,
+      engineBadge: (p, i) => `المحرك: ${p ? 'Phaser 4' : 'Canvas2D'} • القصة: ${i ? 'inkjs' : 'Ink unavailable'}`,
       needs: { hunger: 'الأكل', hydration: 'الشرب', rest: 'الراحة', mood: 'المزاج' },
       refusal: {
         hunger: 'أنا جائع جدًا الآن! أحتاج للأكل في المطبخ أو مطعم الوجبات السريعة أو البقالة أولًا.',
@@ -583,153 +583,24 @@ import { spendMoney, earnMoney, payRent, extendRent } from './simulation/economy
   };
 
   // -----------------------------------------------------------------------
-  // 4. INK ENGINE BRIDGE (inkjs 2.2.4 + offline fallback)
+  // 4. INK ENGINE BRIDGE (precompiled inkjs 2.2.4)
   // -----------------------------------------------------------------------
   const InkBridge = {
-    usingInkjs: false, stories: { en: null, ar: null }, fallbackKnots: { en: null, ar: null }, activeSession: null,
+    usingInkjs: false, adapter: null,
     init() {
-      if (typeof window.inkjs !== 'undefined' && window.inkjs.Compiler) {
-        try {
-          this.stories.en = new window.inkjs.Compiler(INK_SOURCES.en).Compile();
-          this.stories.ar = new window.inkjs.Compiler(INK_SOURCES.ar).Compile();
-          this.usingInkjs = true;
-        } catch (err) { this.usingInkjs = false; }
-      }
-      if (!this.usingInkjs) {
-        this.fallbackKnots.en = this.parseFallbackInk(INK_SOURCES.en);
-        this.fallbackKnots.ar = this.parseFallbackInk(INK_SOURCES.ar);
+      try {
+        this.adapter = createInkAdapter({ Story: window.inkjs?.Story, payload: window.MYGAL_INK_COMPILED });
+        this.usingInkjs = true;
+        return true;
+      } catch (err) {
+        console.error('MYGAL Ink initialization failed', err);
+        return false;
       }
     },
-    parseFallbackInk(src) {
-      const knots = {}; let current = null;
-      for (const raw of src.split('\n')) {
-        const line = raw.trim();
-        if (!line || line.startsWith('//') || line.startsWith('VAR ') || line.startsWith('->')) continue;
-        const m = line.match(/^===\s*(\w+)\s*===$/);
-        if (m) { current = m[1]; knots[current] = []; continue; }
-        if (current) knots[current].push(raw);
-      }
-      return knots;
-    },
-    syncVarsToStory(story) {
-      const v = story.variablesState;
-      v['act'] = state.clock.act; v['day'] = state.clock.day; v['lumi_state'] = state.lumi.state;
-      v['mira_knows_alien'] = state.beliefs.mira.knows_alien; v['mira_gf_corrected'] = state.beliefs.mira.girlfriend_corrected;
-      v['roxy_believes_cousin'] = state.beliefs.roxy.lumi_relation === 'overseas_cousin'; v['roxy_cousin_challenged'] = state.beliefs.roxy.cousin_challenged;
-      v['roxy_knows_alien'] = state.beliefs.roxy.knows_alien; v['luca_knows_alien'] = state.beliefs.luca.knows_alien;
-      v['luca_disclosed_crush'] = state.beliefs.luca.disclosed_crush_to_milo; v['mira_luca_dating'] = state.facts.mira_luca_dating;
-      v['roxy_date_kept'] = state.facts.roxy_date_kept; v['roxy_affection'] = state.relationships.roxy.affection;
-      v['roxy_trust'] = state.relationships.roxy.trust; v['lumi_affection'] = state.relationships.lumi.affection;
-      v['lumi_trust'] = state.relationships.lumi.trust; v['lumi_comfort'] = state.relationships.lumi.comfort; v['roxy_lumi_rapport'] = state.relationships.roxy_lumi.rapport;
-      v['lumi_stability'] = state.lumi.stability; v['mood'] = state.needs.mood; v['hunger'] = state.needs.hunger; v['rest'] = state.needs.rest;
-      v['lumi_sheltered'] = Boolean(state.facts.lumi_sheltered); v['lumi_house_rules_done'] = Boolean(state.facts.lumi_house_rules_done);
-      v['mira_visited'] = Boolean(state.facts.mira_visited); v['roxy_returned'] = Boolean(state.facts.roxy_returned);
-      v['fire_escalated_luca'] = Boolean(state.facts.fire_escalated_luca); v['fire_escalated_roxy'] = Boolean(state.facts.fire_escalated_roxy);
-      v['fire_escalated_mira'] = Boolean(state.facts.fire_escalated_mira); v['over_appeased_lumi'] = Boolean(state.facts.over_appeased_lumi);
-      for (const mKey of ['mem_overslept','mem_overslept_roxy_date','mem_gave_sweater_lumi','mem_gave_hairpin_roxy','mem_gave_coffee_luca','mem_gave_comic_mira','mem_cooked_home','mem_worked_diner','mem_freelance_great']) {
-        v[mKey] = state.memories.includes(mKey);
-      }
-    },
-    evalCond(expr) {
-      const ctx = {
-        act: state.clock.act, day: state.clock.day, lumi_state: state.lumi.state,
-        mira_knows_alien: state.beliefs.mira.knows_alien, mira_gf_corrected: state.beliefs.mira.girlfriend_corrected,
-        roxy_believes_cousin: state.beliefs.roxy.lumi_relation === 'overseas_cousin', roxy_cousin_challenged: state.beliefs.roxy.cousin_challenged,
-        roxy_knows_alien: state.beliefs.roxy.knows_alien, luca_knows_alien: state.beliefs.luca.knows_alien,
-        luca_disclosed_crush: state.beliefs.luca.disclosed_crush_to_milo, mira_luca_dating: state.facts.mira_luca_dating,
-        roxy_date_kept: state.facts.roxy_date_kept, roxy_affection: state.relationships.roxy.affection,
-        roxy_trust: state.relationships.roxy.trust, lumi_affection: state.relationships.lumi.affection,
-        lumi_trust: state.relationships.lumi.trust, lumi_comfort: state.relationships.lumi.comfort, roxy_lumi_rapport: state.relationships.roxy_lumi.rapport,
-        lumi_stability: state.lumi.stability, mood: state.needs.mood, hunger: state.needs.hunger, rest: state.needs.rest,
-        lumi_sheltered: Boolean(state.facts.lumi_sheltered), lumi_house_rules_done: Boolean(state.facts.lumi_house_rules_done),
-        mira_visited: Boolean(state.facts.mira_visited), roxy_returned: Boolean(state.facts.roxy_returned),
-        fire_escalated_luca: Boolean(state.facts.fire_escalated_luca), fire_escalated_roxy: Boolean(state.facts.fire_escalated_roxy),
-        fire_escalated_mira: Boolean(state.facts.fire_escalated_mira), over_appeased_lumi: Boolean(state.facts.over_appeased_lumi),
-        mem_overslept: state.memories.includes('mem_overslept'), mem_overslept_roxy_date: state.memories.includes('mem_overslept_roxy_date'),
-        mem_gave_sweater_lumi: state.memories.includes('mem_gave_sweater_lumi'), mem_gave_hairpin_roxy: state.memories.includes('mem_gave_hairpin_roxy'),
-        mem_gave_coffee_luca: state.memories.includes('mem_gave_coffee_luca'), mem_gave_comic_mira: state.memories.includes('mem_gave_comic_mira'),
-        mem_cooked_home: state.memories.includes('mem_cooked_home'), mem_worked_diner: state.memories.includes('mem_worked_diner'),
-        mem_freelance_great: state.memories.includes('mem_freelance_great'),
-      };
-      const jsExpr = expr.replace(/\band\b/g, '&&').replace(/\bor\b/g, '||').replace(/\bnot\s+/g, '!');
-      try { return Boolean(Function(...Object.keys(ctx), `return (${jsExpr});`)(...Object.values(ctx))); } catch (_) { return false; }
-    },
-    startKnot(knotId) {
-      const lang = meta.settings.lang;
-      if (this.usingInkjs) {
-        const story = this.stories[lang]; this.syncVarsToStory(story); story.ChoosePathString(knotId);
-        this.activeSession = { mode: 'inkjs', story };
-      } else {
-        this.activeSession = { mode: 'fallback', lines: (this.fallbackKnots[lang] || {})[knotId] || [], idx: 0, pendingChoices: [], knotId };
-      }
-    },
-    nextStep() {
-      if (!this.activeSession) return { done: true };
-      if (this.activeSession.mode === 'inkjs') {
-        const story = this.activeSession.story;
-        while (story.canContinue) {
-          const text = (story.Continue() || '').trim();
-          const tags = story.currentTags || [];
-          if (text || tags.length) return { done: false, text, tags, choices: [] };
-        }
-        if (story.currentChoices && story.currentChoices.length > 0) {
-          return { done: false, text: null, tags: [], choices: story.currentChoices.map((c, i) => ({ index: i, text: c.text })) };
-        }
-        return { done: true };
-      }
-      const s = this.activeSession; let pendingTags = [];
-      while (s.idx < s.lines.length) {
-        const raw = s.lines[s.idx++], trimmed = raw.trim();
-        if (!trimmed || trimmed.startsWith('//')) continue;
-        if (trimmed === '-> END') return { done: true };
-        if (trimmed.startsWith('-> ')) { this.startKnot(trimmed.slice(3).trim()); return this.nextStep(); }
-        if (trimmed === '-' || trimmed === '}') continue;
-        if (trimmed.startsWith('- else:')) {
-          let depth = 1;
-          while (s.idx < s.lines.length && depth > 0) {
-            const t2 = s.lines[s.idx++].trim();
-            if (t2.startsWith('{') && t2.endsWith(':')) depth++; else if (t2 === '}') depth--;
-          }
-          continue;
-        }
-        if (trimmed.startsWith('{') && trimmed.endsWith(':')) {
-          if (!this.evalCond(trimmed.slice(1, -1).trim())) {
-            let depth = 1;
-            while (s.idx < s.lines.length && depth > 0) {
-              const t2 = s.lines[s.idx++].trim();
-              if (t2.startsWith('{') && t2.endsWith(':')) depth++; else if (t2 === '}') depth--; else if (depth === 1 && t2 === '- else:') break;
-            }
-          }
-          continue;
-        }
-        if (trimmed.startsWith('#')) { trimmed.split('#').forEach((tg) => { const c = tg.trim(); if (c) pendingTags.push(c); }); continue; }
-        if (trimmed.startsWith('* ')) {
-          s.idx--; const choices = [];
-          while (s.idx < s.lines.length) {
-            if (!s.lines[s.idx].trim().startsWith('* ')) break;
-            const cLine = s.lines[s.idx++], cm = cLine.trim().match(/^\*\s*(?:\{([^}]+)\}\s*)?\[([^\]]+)\]/), body = [];
-            while (s.idx < s.lines.length) {
-              const pt = s.lines[s.idx].trim();
-              if (pt.startsWith('* ') || pt === '-' || pt === '-> END' || pt === '}') break;
-              body.push(s.lines[s.idx++]);
-            }
-            if (cm && (cm[1] ? this.evalCond(cm[1]) : true)) choices.push({ index: choices.length, text: cm[2], body });
-          }
-          s.pendingChoices = choices;
-          return { done: false, text: null, tags: pendingTags, choices };
-        }
-        let outText = trimmed;
-        const shuf = outText.match(/^\{~(.+)\}$/);
-        if (shuf) { const opts = shuf[1].split('|'); outText = opts[Math.floor(Math.random() * opts.length)].trim(); }
-        return { done: false, text: outText, tags: pendingTags, choices: [] };
-      }
-      return { done: true };
-    },
-    choose(index) {
-      if (!this.activeSession) return;
-      if (this.activeSession.mode === 'inkjs') this.activeSession.story.ChooseChoiceIndex(index);
-      else { const s = this.activeSession, chosen = s.pendingChoices[index]; s.pendingChoices = []; if (chosen && chosen.body) s.lines.splice(s.idx, 0, ...chosen.body); }
-    },
+    startKnot(knotId) { this.adapter.start(meta.settings.lang, knotId, state); },
+    nextStep() { return this.adapter.nextStep(); },
+    choose(index) { this.adapter.choose(index); },
+    close() { this.adapter?.close(); },
   };
 
   // -----------------------------------------------------------------------
@@ -3582,7 +3453,7 @@ import { spendMoney, earnMoney, payRent, extendRent } from './simulation/economy
       InkBridge.startKnot(knotId); this.advance();
     },
     close() {
-      this.active = false; clearInterval(this.typeTimer); clearTimeout(this.autoTimer);
+      this.active = false; InkBridge.close(); clearInterval(this.typeTimer); clearTimeout(this.autoTimer);
       document.getElementById('vn-overlay').classList.add('hidden');
       WorldManager.paused = false; if (WorldManager.refreshScene) WorldManager.refreshScene(); UI.updateHUD();
     },
@@ -4522,6 +4393,13 @@ import { spendMoney, earnMoney, payRent, extendRent } from './simulation/economy
     },
   };
 
-  window.addEventListener('load', () => { InkBridge.init(); UI.init(); });
+  window.addEventListener('load', () => {
+    if (!InkBridge.init()) {
+      document.getElementById('engine-badge').textContent = 'Narrative unavailable / تعذر تشغيل القصة';
+      for (const id of ['btn-new-game', 'btn-continue', 'btn-title-load']) document.getElementById(id).disabled = true;
+      return;
+    }
+    UI.init();
+  });
   window.MYGAL_TEST = { getState: () => state, getMeta: () => meta, startBeat: (id) => VN.start(id), advance: () => VN.advance(), toggleLang: () => UI.toggleLanguage() };
 })();
