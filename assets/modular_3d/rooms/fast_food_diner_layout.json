@@ -46,16 +46,16 @@
     },
     {
       "id": "diner_kitchen_line",
-      "x": 459.7,
+      "x": 465.7,
       "y": 169.7,
-      "w": 93.4,
+      "w": 87.4,
       "h": 107.3
     },
     {
       "id": "diner_front_counter",
-      "x": 371.8,
+      "x": 361.2,
       "y": 188.9,
-      "w": 91.3,
+      "w": 86.7,
       "h": 90.8
     },
     {
@@ -68,11 +68,11 @@
   ],
   "interactables_640": {
     "diner_counter": {
-      "x": 363.6,
+      "x": 353.3,
       "y": 228.7
     },
     "counter": {
-      "x": 363.6,
+      "x": 353.3,
       "y": 228.7
     },
     "lamp": {
@@ -91,9 +91,9 @@
   "surfaces_640": [
     {
       "id": "diner_counter",
-      "x": 436.2,
+      "x": 422.6,
       "y": 189.4,
-      "reach_x": 363.6,
+      "reach_x": 353.3,
       "reach_y": 228.7,
       "depth_y": 281
     },
@@ -121,7 +121,7 @@
       "id": "diner_b1",
       "x": 249.3,
       "y": 184.8,
-      "icon": "🍔",
+      "icon": "\ud83c\udf54",
       "advertises": "hunger",
       "duration": 6.5
     },
@@ -129,7 +129,7 @@
       "id": "diner_b2",
       "x": 243.1,
       "y": 225.0,
-      "icon": "🍟",
+      "icon": "\ud83c\udf5f",
       "advertises": "hunger",
       "duration": 6.5
     },
@@ -137,7 +137,7 @@
       "id": "diner_cnt",
       "x": 363.6,
       "y": 228.7,
-      "icon": "🥤",
+      "icon": "\ud83e\udd64",
       "advertises": "energy",
       "duration": 4.5
     },
@@ -145,7 +145,7 @@
       "id": "diner_juk",
       "x": 375.0,
       "y": 184.8,
-      "icon": "🎵",
+      "icon": "\ud83c\udfb5",
       "advertises": "fun",
       "duration": 5.5
     }
@@ -234,9 +234,9 @@
     {
       "id": "diner_kitchen_line",
       "asset": "diner_kitchen_line",
-      "x": 346,
+      "x": 350,
       "y": 75,
-      "w": 85,
+      "w": 81,
       "h": 141,
       "layer": "prop",
       "depth_y": 207
@@ -244,9 +244,9 @@
     {
       "id": "diner_front_counter",
       "asset": "diner_front_counter",
-      "x": 279,
+      "x": 271,
       "y": 96,
-      "w": 76,
+      "w": 72,
       "h": 121,
       "layer": "prop",
       "depth_y": 209
@@ -264,7 +264,7 @@
     {
       "id": "diner_burger",
       "asset": "diner_burger",
-      "x": 316,
+      "x": 306,
       "y": 123,
       "w": 18,
       "h": 15,
@@ -274,7 +274,7 @@
     {
       "id": "diner_shake",
       "asset": "diner_shake",
-      "x": 326,
+      "x": 315,
       "y": 137,
       "w": 10,
       "h": 19,
@@ -284,9 +284,9 @@
     {
       "id": "diner_pendants",
       "asset": "diner_pendants",
-      "x": 310,
+      "x": 303,
       "y": 52,
-      "w": 31,
+      "w": 30,
       "h": 69,
       "layer": "prop",
       "depth_y": 251
