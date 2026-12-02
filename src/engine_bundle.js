@@ -1,6 +1,9 @@
 import { createInitialState, migrateState, periodFromMinutes } from './simulation/state.js';
 import { createSaveRepository, SAVE_SLOTS } from './persistence/save-repository.js';
 import { clampStat, addNeed as mutateNeed, addMemory as remember, applyStoryEffect } from './simulation/effects.js';
+import { ensureClockMinutes as normalizeClock, formatClockTime as formatTime, getLightingPeriod as lightingPeriod, advanceClock } from './simulation/clock.js';
+import { getNeedRefusal, decayNeeds } from './simulation/needs.js';
+import { spendMoney, earnMoney, payRent, extendRent } from './simulation/economy.js';
 
 // =========================================================================
 // MYGAL v2 (Phase 1) — Core Game Engine
@@ -501,23 +504,9 @@ import { clampStat, addNeed as mutateNeed, addMemory as remember, applyStoryEffe
 
   // Issue #1: Action Refusal Guards (never blocks need-fulfilling actions!)
   function checkNeedGuard(category, destRoom = null) {
-    const foodRooms = ['apartment_living', 'fast_food_diner', 'corner_mart', 'cafe', 'apartment_hall'];
-    const drinkRooms = ['apartment_living', 'cafe', 'corner_mart', 'fast_food_diner', 'apartment_hall'];
-    const restRooms = ['apartment_bedroom', 'apartment_living', 'park', 'apartment_hall'];
-
-    if (state.needs.hunger <= 20 && category !== 'food' && (!destRoom || !foodRooms.includes(destRoom))) {
-      UI.toast(t('refusal').hunger);
-      return false;
-    }
-    if (state.needs.hydration <= 20 && category !== 'drink' && (!destRoom || !drinkRooms.includes(destRoom))) {
-      UI.toast(t('refusal').hydration);
-      return false;
-    }
-    if (state.needs.rest <= 20 && category !== 'rest' && (!destRoom || !restRooms.includes(destRoom))) {
-      UI.toast(t('refusal').rest);
-      return false;
-    }
-    return true;
+    const refusal = getNeedRefusal(state, category, destRoom);
+    if (refusal) UI.toast(t('refusal')[refusal]);
+    return !refusal;
   }
 
   // -----------------------------------------------------------------------
@@ -770,24 +759,9 @@ import { clampStat, addNeed as mutateNeed, addMemory as remember, applyStoryEffe
     park:             { id: 'park', room: 'park', x: 80, y: 78, icon: '🌳' },
   };
 
-  function ensureClockMinutes() {
-    if (typeof state.clock.minutes !== 'number' || Number.isNaN(state.clock.minutes)) {
-      const defaults = { morning: 510, afternoon: 810, evening: 1080, night: 1290 };
-      state.clock.minutes = defaults[state.clock.period] ?? 510;
-    }
-    state.clock.minutes = ((Math.round(state.clock.minutes) % 1440) + 1440) % 1440;
-    return state.clock.minutes;
-  }
+  function ensureClockMinutes() { return normalizeClock(state); }
 
-  function formatClockTime(mins, lang = meta.settings.lang) {
-    const m = ((Math.round(mins) % 1440) + 1440) % 1440;
-    const h24 = Math.floor(m / 60);
-    const mm = String(m % 60).padStart(2, '0');
-    const isPm = h24 >= 12;
-    const h12 = (h24 % 12) || 12;
-    const suf = lang === 'ar' ? (isPm ? 'م' : 'ص') : (isPm ? 'PM' : 'AM');
-    return `${String(h12).padStart(2, '0')}:${mm} ${suf}`;
-  }
+  function formatClockTime(mins, lang = meta.settings.lang) { return formatTime(mins, lang); }
 
   function getMartShift(mins, lang = meta.settings.lang) {
     const m = ((mins % 1440) + 1440) % 1440;
@@ -854,25 +828,11 @@ import { clampStat, addNeed as mutateNeed, addMemory as remember, applyStoryEffe
   }
 
   function advanceMinutes(deltaMins, opts = {}) {
-    const cur = ensureClockMinutes();
     const prevLight = getLightingPeriod();
-    const total = cur + Math.max(0, Math.round(deltaMins));
-    const daysAdded = Math.floor(total / 1440);
-    state.clock.minutes = ((total % 1440) + 1440) % 1440;
-    if (daysAdded > 0) { state.clock.day += daysAdded; handleDayRolloverMessages(); }
+    const daysAdded = advanceClock(state, deltaMins);
+    if (daysAdded > 0) handleDayRolloverMessages();
     state.clock.period = periodFromMinutes(state.clock.minutes);
-
-    if (!opts.skipDecay && deltaMins > 0) {
-      const hrs = deltaMins / 60;
-      addNeed('hunger', -Math.round(hrs * 4.5));
-      addNeed('hydration', -Math.round(hrs * 5.2));
-      addNeed('rest', -Math.round(hrs * 4.5));
-      if (deltaMins >= 60) {
-        const anyLow = state.needs.hunger <= 25 || state.needs.hydration <= 25 || state.needs.rest <= 25;
-        addNeed('mood', anyLow ? -Math.round(hrs * 2.5) : -Math.round(hrs * 0.7));
-        if (state.facts.lumi_sheltered) state.lumi.stability = clampStat(state.lumi.stability - Math.round(hrs * 1.6));
-      }
-    }
+    decayNeeds(state, deltaMins, opts);
     syncDynamicMessages();
     const nextLight = getLightingPeriod();
     if (WorldManager.refreshScene && (prevLight !== nextLight || opts.forceRefresh)) WorldManager.refreshScene();
@@ -880,12 +840,7 @@ import { clampStat, addNeed as mutateNeed, addMemory as remember, applyStoryEffe
     if (!opts.skipClosingCheck) checkVenueClosingKickout();
   }
 
-  function getLightingPeriod() {
-    const m = ensureClockMinutes();
-    if (m >= 360 && m < 1020) return 'day';
-    if (m >= 1020 && m < 1200) return 'dusk';
-    return 'night';
-  }
+  function getLightingPeriod() { return lightingPeriod(state); }
 
   function advanceTime(skipDecay = false) {
     advanceMinutes(180, { skipDecay, forceRefresh: true });
@@ -2082,7 +2037,7 @@ import { clampStat, addNeed as mutateNeed, addMemory as remember, applyStoryEffe
           const g = GIG_CONTRACTS.find((x) => x.id === b.dataset.vgig);
           if (!g || b.disabled) return;
           if (!checkNeedGuard('work')) return;
-          state.economy.money += g.pay; or.rep += g.repGain; or.gigsDone += 1;
+          earnMoney(state, g.pay); or.rep += g.repGain; or.gigsDone += 1;
           addNeed('rest', -14); addNeed('hunger', -10); addNeed('hydration', -10);
           advanceMinutes(g.mins, { skipDecay: true, skipClosingCheck: true, forceRefresh: true });
           AudioEngine.playSfx('coin'); autoSave();
@@ -2090,13 +2045,13 @@ import { clampStat, addNeed as mutateNeed, addMemory as remember, applyStoryEffe
           this.renderDesktop();
         }));
         body.querySelector('#buy-ram')?.addEventListener('click', () => {
-          if (state.economy.money < 65 || vm.hw.ramMB >= 1024) return;
-          state.economy.money -= 65; vm.hw.ramMB = 1024; AudioEngine.playSfx('coin'); autoSave();
+          if (vm.hw.ramMB >= 1024 || !spendMoney(state, 65)) return;
+          vm.hw.ramMB = 1024; AudioEngine.playSfx('coin'); autoSave();
           UI.toast('Installed 1024 MB DDR2 RAM! Check Task Manager.'); this.renderDesktop();
         });
         body.querySelector('#buy-cpu')?.addEventListener('click', () => {
-          if (state.economy.money < 95 || vm.hw.cpu.includes('Dual')) return;
-          state.economy.money -= 95; vm.hw.cpu = 'Orion Core-Dual 2.6GHz'; AudioEngine.playSfx('coin'); autoSave();
+          if (vm.hw.cpu.includes('Dual') || !spendMoney(state, 95)) return;
+          vm.hw.cpu = 'Orion Core-Dual 2.6GHz'; AudioEngine.playSfx('coin'); autoSave();
           UI.toast('Installed Orion Core-Dual 2.6GHz CPU!'); this.renderDesktop();
         });
       }
@@ -4080,12 +4035,11 @@ import { clampStat, addNeed as mutateNeed, addMemory as remember, applyStoryEffe
             <button class="list-card" id="r-ext"><span>${r.extBtn}</span></button>
           </div>`;
         panel.querySelector('#r-pay').addEventListener('click', () => {
-          if (ec.money < ec.rentAmount) { this.toast(r.notEnough); return; }
-          ec.money -= ec.rentAmount; ec.rentDueDay += 4; ec.rentPaidCount += 1; addNeed('mood', 10); addMemory('mem_rent_paid');
+          if (!payRent(state)) { this.toast(r.notEnough); return; }
           UI.updateHUD(); autoSave(); this.closeModal(); this.toast(r.paidToast);
         });
         panel.querySelector('#r-ext').addEventListener('click', () => {
-          ec.rentDueDay += 2; addNeed('mood', -8); UI.updateHUD(); autoSave(); this.closeModal(); this.toast(r.extToast);
+          extendRent(state); UI.updateHUD(); autoSave(); this.closeModal(); this.toast(r.extToast);
         });
       } else if (modalId === 'shift-game-modal') {
         const roomId = this._pendingShiftRoom || state.world.room;
@@ -4103,7 +4057,7 @@ import { clampStat, addNeed as mutateNeed, addMemory as remember, applyStoryEffe
             const bonus = hits * job.bonusPerHit;
             const nBonus = isNightShift ? job.nightBonus : 0;
             const totalPay = job.basePay + bonus + nBonus;
-            state.economy.money += totalPay;
+            earnMoney(state, totalPay);
             const jobs = ensureJobsState();
             jobs.lastShiftDay = state.clock.day;
             jobs.shiftsDone = (jobs.shiftsDone || 0) + 1;
@@ -4265,13 +4219,13 @@ import { clampStat, addNeed as mutateNeed, addMemory as remember, applyStoryEffe
           </div>`;
         bindClerkBanner('fast_food_diner', 'diner-modal');
         panel.querySelector('#d-burger').addEventListener('click', () => {
-          if (state.economy.money < 12) return this.toast(sh.noCash);
-          state.economy.money -= 12; addNeed('hunger', 52); addNeed('hydration', 28); addNeed('mood', 8);
+          if (!spendMoney(state, 12)) return this.toast(sh.noCash);
+          addNeed('hunger', 52); addNeed('hydration', 28); addNeed('mood', 8);
           UI.updateHUD(); this.closeModal(); this.toast(sh.bought);
         });
         panel.querySelector('#d-soda').addEventListener('click', () => {
-          if (state.economy.money < 5) return this.toast(sh.noCash);
-          state.economy.money -= 5; addNeed('hydration', 40); addNeed('mood', 4);
+          if (!spendMoney(state, 5)) return this.toast(sh.noCash);
+          addNeed('hydration', 40); addNeed('mood', 4);
           UI.updateHUD(); this.closeModal(); this.toast(sh.bought);
         });
         panel.querySelector('#d-shift').addEventListener('click', () => {
@@ -4288,8 +4242,8 @@ import { clampStat, addNeed as mutateNeed, addMemory as remember, applyStoryEffe
             <button class="list-card" id="m-snk"><span>${sh.items.snacks}</span></button>
           </div>`;
         const buyStock = (cost, key, qty) => {
-          if (state.economy.money < cost) return this.toast(sh.noCash);
-          state.economy.money -= cost; state.inventory[key] += qty; UI.updateHUD(); this.renderModalContent('mart-modal'); this.toast(sh.bought);
+          if (!spendMoney(state, cost)) return this.toast(sh.noCash);
+          state.inventory[key] += qty; UI.updateHUD(); this.renderModalContent('mart-modal'); this.toast(sh.bought);
         };
         bindClerkBanner('corner_mart', 'mart-modal');
         panel.querySelector('#m-groc').addEventListener('click', () => buyStock(14, 'groceries', 2));
@@ -4305,8 +4259,8 @@ import { clampStat, addNeed as mutateNeed, addMemory as remember, applyStoryEffe
           <div class="grid-list">${gifts.map((g) => `<button class="list-card" data-gid="${g.id}" data-cost="${g.cost}"><span>${sh.items[g.id]}</span><span>${sh.buy}</span></button>`).join('')}</div>`;
         panel.querySelectorAll('[data-gid]').forEach((b) => b.addEventListener('click', () => {
           const cost = parseInt(b.dataset.cost, 10);
-          if (state.economy.money < cost) return this.toast(sh.noCash);
-          state.economy.money -= cost; state.inventory.gifts.push(b.dataset.gid);
+          if (!spendMoney(state, cost)) return this.toast(sh.noCash);
+          state.inventory.gifts.push(b.dataset.gid);
           UI.updateHUD(); this.renderModalContent('gift-modal'); this.toast(sh.bought);
         }));
       } else if (modalId === 'pc-modal') {
@@ -4323,12 +4277,12 @@ import { clampStat, addNeed as mutateNeed, addMemory as remember, applyStoryEffe
           </div>`;
         bindClerkBanner('cafe', 'cafe-modal');
         panel.querySelector('#cf-latte').addEventListener('click', () => {
-          if (state.economy.money < 7) return this.toast(sh.noCash);
-          state.economy.money -= 7; addNeed('hydration', 45); addNeed('mood', 10); UI.updateHUD(); this.closeModal(); this.toast(sh.bought);
+          if (!spendMoney(state, 7)) return this.toast(sh.noCash);
+          addNeed('hydration', 45); addNeed('mood', 10); UI.updateHUD(); this.closeModal(); this.toast(sh.bought);
         });
         panel.querySelector('#cf-crois').addEventListener('click', () => {
-          if (state.economy.money < 8) return this.toast(sh.noCash);
-          state.economy.money -= 8; addNeed('hunger', 32); addNeed('mood', 8); UI.updateHUD(); this.closeModal(); this.toast(sh.bought);
+          if (!spendMoney(state, 8)) return this.toast(sh.noCash);
+          addNeed('hunger', 32); addNeed('mood', 8); UI.updateHUD(); this.closeModal(); this.toast(sh.bought);
         });
         panel.querySelector('#cf-shift').addEventListener('click', () => {
           if (!checkNeedGuard('work')) return;
@@ -4343,7 +4297,7 @@ import { clampStat, addNeed as mutateNeed, addMemory as remember, applyStoryEffe
           </div>`;
         panel.querySelector('#cp-shift').addEventListener('click', () => {
           if (!checkNeedGuard('work')) return;
-          state.economy.money += 24; addNeed('rest', -12); addNeed('hydration', -8); addNeed('mood', 4);
+          earnMoney(state, 24); addNeed('rest', -12); addNeed('hydration', -8); addNeed('mood', 4);
           addMemory('mem_worked_library'); advanceTime(true); autoSave(); this.closeModal(); this.toast(p2.campusShiftDone);
         });
         panel.querySelector('#cp-flyers').addEventListener('click', () => { this.closeModal(); VN.start('inspect_notice_board'); });
@@ -4479,7 +4433,7 @@ import { clampStat, addNeed as mutateNeed, addMemory as remember, applyStoryEffe
         if (timeLeft <= 0) {
           clearInterval(this._mgTimer); this._mgTimer = null;
           const wage = Math.max(18, 22 + served * 6 - mistakes * 2);
-          state.economy.money += wage; addNeed('rest', -22); addNeed('hydration', -18); addNeed('hunger', -10);
+          earnMoney(state, wage); addNeed('rest', -22); addNeed('hydration', -18); addNeed('hunger', -10);
           addNeed('mood', served >= 4 ? 8 : 2); addMemory('mem_worked_diner');
           advanceTime(true); autoSave(); this.closeModal();
           this.toast(meta.settings.lang === 'ar' ? `انتهت النوبة! سلمت ${served} طلبات وربحت $${wage}` : `Shift done! Served ${served} orders & earned $${wage}!`);
@@ -4521,7 +4475,7 @@ import { clampStat, addNeed as mutateNeed, addMemory as remember, applyStoryEffe
           let pay = 24, moodD = -2;
           if (avg >= 82) { pay = mode === 'barista' ? 44 : 52; moodD = 12; addMemory(mode === 'barista' ? 'mem_barista_pro' : 'mem_freelance_great'); }
           else if (avg >= 55) { pay = mode === 'barista' ? 34 : 36; moodD = 6; }
-          state.economy.money += pay; addNeed('rest', mode === 'barista' ? -16 : -18); addNeed('hydration', -10); addNeed('mood', moodD);
+          earnMoney(state, pay); addNeed('rest', mode === 'barista' ? -16 : -18); addNeed('hydration', -10); addNeed('mood', moodD);
           advanceTime(true); autoSave(); this.closeModal();
           this.toast(meta.settings.lang === 'ar' ? `جودة التسليم ${avg}% — ربحت $${pay}!` : `Delivery Quality ${avg}% — Earned $${pay}!`);
         } else {

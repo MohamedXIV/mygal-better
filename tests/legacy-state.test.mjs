@@ -6,6 +6,10 @@ import { createInitialState, migrateState, periodFromMinutes } from '../src/simu
 import { createSaveRepository, SAVE_SLOTS } from '../src/persistence/save-repository.js';
 import { clampStat, addNeed as mutateNeed, addMemory as remember, applyStoryEffect } from '../src/simulation/effects.js';
 
+import { ensureClockMinutes as normalizeClock, formatClockTime as formatTime, getLightingPeriod as lightingPeriod, advanceClock } from '../src/simulation/clock.js';
+import { getNeedRefusal, decayNeeds } from '../src/simulation/needs.js';
+import { spendMoney, earnMoney, payRent, extendRent } from '../src/simulation/economy.js';
+
 // Temporary test seam for the legacy IIFE; never shipped in the browser build.
 // Delete this harness as the pure domain modules are extracted (#7).
 const source = readFileSync(new URL('../src/engine_bundle.js', import.meta.url), 'utf8');
@@ -13,7 +17,8 @@ const stateImport = "import { createInitialState, migrateState, periodFromMinute
 assert.ok(source.startsWith(stateImport + '\n'), 'legacy state import changed');
 const persistenceImport = "import { createSaveRepository, SAVE_SLOTS } from './persistence/save-repository.js';";
 const effectsImport = "import { clampStat, addNeed as mutateNeed, addMemory as remember, applyStoryEffect } from './simulation/effects.js';";
-const imports = [stateImport, persistenceImport, effectsImport].join('\n');
+const extraImports = ["import { ensureClockMinutes as normalizeClock, formatClockTime as formatTime, getLightingPeriod as lightingPeriod, advanceClock } from './simulation/clock.js';","import { getNeedRefusal, decayNeeds } from './simulation/needs.js';","import { spendMoney, earnMoney, payRent, extendRent } from './simulation/economy.js';"];
+const imports = [stateImport, persistenceImport, effectsImport, ...extraImports].join('\n');
 assert.ok(source.startsWith(imports + '\n'), 'legacy persistence import changed');
 const legacySource = source.slice(imports.length);
 const seam = '  window.MYGAL_TEST =';
@@ -22,7 +27,7 @@ const instrumented = legacySource.replace(seam, `  window.__baseline = {
     createInitialState, migrateState, applyEffect, addMemory, syncDynamicMessages,
     getNextStoryBeat, saveToSlot, state: () => state,
     useState: (next) => { state = next; },
-    clampStat, CharacterSystem, DialogueAI,
+    clampStat, CharacterSystem, DialogueAI, advanceMinutes,
     setLanguage: (lang) => { meta.settings.lang = lang; },
     silenceHUD: () => { UI.updateHUD = () => {}; }
   };\n${seam}`);
@@ -33,7 +38,7 @@ function setup() {
   const localStorage = { getItem: (key) => storage.get(key) ?? null, setItem: (key, val) => storage.set(key, val) };
   const math = Object.create(Math);
   math.random = () => 0;
-  runInNewContext(instrumented, { window, localStorage, console, Math: math, createInitialState, migrateState, periodFromMinutes, createSaveRepository, SAVE_SLOTS, clampStat, mutateNeed, remember, applyStoryEffect }, { filename: 'engine_bundle.js' });
+  runInNewContext(instrumented, { window, localStorage, console, Math: math, createInitialState, migrateState, periodFromMinutes, createSaveRepository, SAVE_SLOTS, clampStat, mutateNeed, remember, applyStoryEffect, normalizeClock, formatTime, lightingPeriod, advanceClock, getNeedRefusal, decayNeeds, spendMoney, earnMoney, payRent, extendRent }, { filename: 'engine_bundle.js' });
   return { ...window.__baseline, storage };
 }
 
@@ -203,4 +208,21 @@ test('Luca dialogue responds to his canonical private belief in both languages',
     assert.equal(line(false, true), unknown);
     assert.equal(line(true, true), known);
   }
+});
+
+test('runtime rollover preserves legacy message sync, time period and skipped decay', () => {
+  const h = setup(); h.silenceHUD();
+  const s = h.state();
+  s.clock.minutes = 1430; s.clock.period = 'night';
+  const before = plain(s.needs);
+  h.advanceMinutes(20, { skipDecay: true, skipClosingCheck: true });
+  assert.equal(s.clock.day, 2);
+  assert.equal(s.clock.minutes, 10);
+  assert.equal(s.clock.period, 'night');
+  assert.deepEqual(plain(s.needs), before);
+  assert.equal(s.orion.chats.roxy.unread, 2);
+  assert.equal(s.orion.chats.roxy.msgs.at(-1).time, '12:10 AM');
+  assert.equal(s.relationships.roxy.suspicion, 20);
+  h.advanceMinutes(10, { skipDecay: true, skipClosingCheck: true });
+  assert.equal(s.orion.chats.roxy.unread, 2);
 });
