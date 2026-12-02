@@ -12,6 +12,10 @@ import { getCharacterDefinition, getCharacterScale } from './characters/definiti
 import { getRoomNPCs } from './characters/presence.js';
 import { wantsInitiative, selectSmartObject, initiativeResponse, decayNpcNeeds, satisfyNpcNeed, rewardNpcSocial } from './characters/npc-policy.js';
 import { createNavigationGrid } from './world/navigation-grid.js';
+import { SHOPKEEPERS, ensureClerkState as clerkState, getClerkTier as clerkTier } from './characters/clerk-social.js';
+import { getTodayWeather as townWeather, getTodayNewspaper as townNews, getFeaturedTvChannel as townTv } from './world/town-context.js';
+import { createDialogueEngine } from './narrative/dialogue-engine.js';
+import { syncStoryPhoneMessages, sendPhoneInitiative, replyToPhoneMessage } from './communication/phone.js';
 
 // =========================================================================
 // MYGAL v2 (Phase 1) — Core Game Engine
@@ -773,37 +777,6 @@ import { createNavigationGrid } from './world/navigation-grid.js';
     ],
   };
 
-  const SHOPKEEPERS = {
-    nadia: {
-      id: 'nadia', room: 'cafe', sprite: 'mod_prop_clerk_nadia', x: 462, y: 234, depth: 271,
-      nameEn: 'Nadia', nameAr: 'Nadia', roleEn: 'Café Barista', roleAr: 'باريستا المقهى',
-      icon: '☕', trait: 'warm_observant', defaultMood: 'relaxed',
-      treatEn: 'House Espresso & Mini Croissant', treatAr: 'إسبريسو خاص وميني كرواسون',
-      treatEffects: { hydration: 18, rest: 12, mood: 8 },
-    },
-    marco: {
-      id: 'marco', room: 'fast_food_diner', sprite: 'mod_prop_clerk_marco', x: 462, y: 231, depth: 277,
-      nameEn: 'Marco', nameAr: 'Marco', roleEn: 'Diner Cook & Server', roleAr: 'طباخ وكاشير المطعم',
-      icon: '🍔', trait: 'upbeat_retro', defaultMood: 'bright',
-      treatEn: 'Crispy Fries & Mini Shake', treatAr: 'بطاطس مقرمشة وميني ميلك شيك',
-      treatEffects: { hunger: 22, mood: 10 },
-    },
-    hana: {
-      id: 'hana', room: 'corner_mart', shift: 'day', sprite: 'mod_prop_clerk_hana', x: 508, y: 240, depth: 282,
-      nameEn: 'Hana', nameAr: 'Hana', roleEn: 'Mini-Mart (Day Shift)', roleAr: 'بقالة الحي (الوردية الصباحية)',
-      icon: '🛒', trait: 'bright_organized', defaultMood: 'bright',
-      treatEn: 'Fresh Fruit Cup', treatAr: 'كوب فاكهة طازجة',
-      treatEffects: { hunger: 14, hydration: 14, mood: 8 },
-    },
-    sam: {
-      id: 'sam', room: 'corner_mart', shift: 'night', sprite: 'mod_prop_clerk_sam', x: 508, y: 240, depth: 282,
-      nameEn: 'Sam', nameAr: 'Sam', roleEn: 'Mini-Mart (Night Shift)', roleAr: 'بقالة الحي (الوردية الليلية)',
-      icon: '🌙', trait: 'dry_sleepy', defaultMood: 'sleepy',
-      treatEn: 'Warm Steamed Bun', treatAr: 'فطيرة ساخنة من السخان',
-      treatEffects: { hunger: 20, rest: 8, mood: 8 },
-    },
-  };
-
   const JOB_DEFS = {
     cafe: {
       room: 'cafe', durationMins: 180, basePay: 28, bonusPerHit: 3, nightBonus: 0,
@@ -886,24 +859,8 @@ import { createNavigationGrid } from './world/navigation-grid.js';
     return null;
   }
 
-  function ensureClerkState(cid) {
-    if (!state.npcSocial) state.npcSocial = {};
-    if (!state.npcSocial[cid]) {
-      const def = SHOPKEEPERS[cid] || {};
-      state.npcSocial[cid] = { affinity: 10, mood: def.defaultMood || 'relaxed', chatsToday: 0, lastChatDay: 0, lastLineIdx: {}, treatedDay: 0 };
-    }
-    const cs = state.npcSocial[cid];
-    if (cs.lastChatDay !== state.clock.day) { cs.chatsToday = 0; cs.lastChatDay = state.clock.day; }
-    return cs;
-  }
-
-  function getClerkTier(aff, lang = meta.settings.lang) {
-    const ar = lang === 'ar';
-    if (aff >= 85) return { id: 'confidant', label: ar ? 'صديق مقرب' : 'Confidant', discount: 0.20, freeTreat: true };
-    if (aff >= 55) return { id: 'friend', label: ar ? 'صديق' : 'Friend', discount: 0.15, freeTreat: true };
-    if (aff >= 25) return { id: 'regular', label: ar ? 'زبون دائم' : 'Regular', discount: 0.15, freeTreat: false };
-    return { id: 'stranger', label: ar ? 'معرفة جديدة' : 'New Face', discount: 0, freeTreat: false };
-  }
+  function ensureClerkState(cid) { return clerkState(state, cid); }
+  function getClerkTier(aff, lang = meta.settings.lang) { return clerkTier(aff, lang); }
 
   function getShopPrice(roomId, basePrice) {
     const cl = getActiveClerkForRoom(roomId);
@@ -912,391 +869,19 @@ import { createNavigationGrid } from './world/navigation-grid.js';
     return Math.max(1, Math.round(basePrice * (1 - tier.discount)));
   }
 
-  const DialogueAI = {
-    moodLabel(m, ar) {
-      const map = {
-        bright: ar ? 'متفائل' : 'Upbeat',
-        relaxed: ar ? 'هادئ' : 'Relaxed',
-        busy: ar ? 'مشغول' : 'Busy',
-        sleepy: ar ? 'نعسان' : 'Sleepy',
-      };
-      return map[m] || (ar ? 'هادئ' : 'Calm');
-    },
-    pickNoRepeat(cs, key, pool) {
-      if (!pool || !pool.length) return '';
-      const last = cs.lastLineIdx[key];
-      let idx = Math.floor(Math.random() * pool.length);
-      if (pool.length > 1 && idx === last) idx = (idx + 1) % pool.length;
-      cs.lastLineIdx[key] = idx;
-      return pool[idx];
-    },
-    compose(cid, topic) {
-      const cl = SHOPKEEPERS[cid];
-      const cs = ensureClerkState(cid);
-      const ar = meta.settings.lang === 'ar';
-      const mins = ensureClockMinutes();
-      const period = state.clock.period;
-      const tier = getClerkTier(cs.affinity, meta.settings.lang);
-
-      // 1. Dynamic Context Opener (Time + Relationship Tier)
-      const openers = {
-        nadia: {
-          ar: tier.id === 'stranger'
-            ? ['أهلاً بك في المقهى! الجو لطيف النهارده.', 'نورت المقهى — تحب تبدأ بقهوة ولا دردشة سريعة؟']
-            : ['أهلاً يا Milo! كنت حاسة إنك هتعدّي في الوقت ده.', 'يا أهلاً بصاحبنا الدائم! ريحة القهوة المطحونة ظبطت اليوم.'],
-          en: tier.id === 'stranger'
-            ? ['Welcome in! Quiet breeze outside today.', 'Hey there — stopping by for coffee or just catching your breath?']
-            : ['Hey Milo! Somehow I knew you’d drop by around now.', 'Always good to see a regular face — fresh roast just finished.'],
-        },
-        marco: {
-          ar: tier.id === 'stranger'
-            ? ['أهلاً يا بطل! الجريل سخن والموسيقى شغالة!', 'منور المطعم! إيه اللي نفسك فيه النهارده؟']
-            : ['Milo وصل! يا أهلاً بأجدع زبون في الشارع!', 'كنت لسه بشغّل أغنية قديمة على الجوك بوكس — جيت في وقتك!'],
-          en: tier.id === 'stranger'
-            ? ['Hey pal! Grill’s hot and the jukebox is warmed up!', 'Welcome to the Diner! Grab a stool anytime.']
-            : ['Milo’s here! Best regular on Main Street!', 'Just queued up a classic track on the jukebox — perfect timing!'],
-        },
-        hana: {
-          ar: tier.id === 'stranger'
-            ? ['صباح النشاط! البقالة لسه متنظمة والفاكهة طازجة.', 'أهلاً بك! لو بتدور على أي حاجة سريعة أنا هنا.']
-            : ['أهلاً يا Milo! يومك شكله مليان شغل النهارده.', 'نورت البقالة يا Milo! لسه راصة دفعة عصاير جديدة.'],
-          en: tier.id === 'stranger'
-            ? ['Good day! Just finished stocking the fresh fruit crates.', 'Welcome in! Let me know if you need anything quick.']
-            : ['Hey Milo! Looking busy today as usual.', 'Good to see you, Milo! Just restocked the cold drinks.'],
-        },
-        sam: {
-          ar: tier.id === 'stranger'
-            ? ['أهلاً... الوردية الليلية هادية كالعادة. اتفضل.', 'منور في نص الليل. سخان الفطاير لسه دافي.']
-            : ['أهلاً يا Milo... فريق السهرانين اتجمع تاني.', 'يا أهلاً. كنت لسه بقرأ فصل مانجا قبل ما الباب يرن.'],
-          en: tier.id === 'stranger'
-            ? ['Hey... quiet night shift as usual. Take your time.', 'Welcome to the midnight club. Steamer buns are still warm.']
-            : ['Hey Milo... the late-night crew is back.', 'Yo. I was right at a cliffhanger in my manga before the door chimed.'],
-        },
-      };
-
-      // 2. Context-Scored Core Pool (Needs + Story Public Facts + Topic + Time)
-      const cores = [];
-      if (state.needs.rest <= 35) {
-        cores.push(ar
-          ? 'شكلك تعبان شوية النهارده — حاول تاخد قسط راحة قبل ما اليوم يطول عليك.'
-          : 'You look a little wiped out today — make sure you grab some rest before pushing harder.');
-      } else if (state.needs.hunger <= 35) {
-        cores.push(ar
-          ? 'باين عليك ما أكلتش كويس من الصبح! الأكل السخن بيفرق جدًا في التركيز.'
-          : 'Looks like you skipped a meal! Something warm will bring your energy right back.');
-      }
-
-      if (topic === 'neighborhood') {
-        if (state.facts.mira_departed) {
-          cores.push(ar
-            ? 'أختك Mira كانت دايمًا بتملى الشارع حيوية بالكاميرا بتاعتها — أكيد واحشاك، بس طمّنا عليها دايمًا!'
-            : 'Your sister Mira always lit up the street with her camera — must feel quieter without her around!');
-        }
-        if (state.facts.roxy_returned) {
-          cores.push(ar
-            ? 'لاحظت إن الابتسامة رجعت لك اليومين دول! الحي كله بيبقى ألطف لما الصحاب يتجمعوا تاني.'
-            : 'Noticed you’ve been smiling more these last couple days! The neighborhood feels livelier when old friends are back.');
-        }
-        cores.push(...(ar ? [
-          'ساحة الجامعة كانت زحمة الصبح، بس المقهى والمطعم هنا دايمًا أهدى مكان تصفّي فيه ذهنك.',
-          'سمعت إن الحديقة وقت الغروب بيبقى منظرها تحفة اليومين دول، خصوصًا حوالين البحيرة.',
-          'الجيران هنا كلهم يعرفوا بعض بالاسم — عشان كده بحب الشغل في الشارع ده.',
-        ] : [
-          'Campus was buzzing earlier, though Main Street stays the coziest spot to unwind.',
-          'Heard University Park looks amazing around sunset lately, especially by the pond.',
-          'Everyone on this block knows each other by name — honestly my favorite thing about working here.',
-        ]));
-      } else if (topic === 'advice') {
-        const left = minsUntilClose(cl.room, mins);
-        if (Number.isFinite(left) && left <= 90) {
-          cores.push(ar
-            ? `نصيحة سريعة: إحنا هنقفل بعد حوالي ${left} دقيقة، فلو محتاج حاجة تانية بالليل بقالة الحي شغالة 24 ساعة.`
-            : `Heads up: we close in about ${left} minutes, so if you need anything late, the Corner Mini-Mart is open 24/7.`);
-        }
-        cores.push(...(ar ? [
-          'لو مزاجك عالي قبل ما تنام، هتصحى بدري ونشيط من غير ما المنبّه يغلبك.',
-          'جرب دايمًا توازن بين شغلك على الكمبيوتر والتمشية مع أصحابك — المود بيفرق في كل حاجة.',
-          'كل ما تزورنا وتتكلم معانا أكتر، هتلاقي خصومات الزبون الدائم وضيافة خاصة مستنياك!',
-        ] : [
-          'Going to bed in a good mood helps you wake up right on time without oversleeping.',
-          'Balance your freelance desk work with hanging out around town — mood affects everything.',
-          'Keep dropping by to chat and you’ll unlock regulars’ discounts and daily house treats!',
-        ]));
-      } else if (topic === 'compliment') {
-        cores.push(...(ar ? [
-          'يا سلام! كلامك الحلو ده فرّحني جدًا وظبط مزاجي لبقية الوردية.',
-          'شكرًا بجد يا Milo! نادر تلاقي حد يلاحظ التفاصيل الصغيرة ويقول كلمة طيبة كده.',
-        ] : [
-          'Aw, thanks Milo! That genuinely brightened up my whole shift.',
-          'Appreciate that a ton — it’s rare someone notices the little details around here.',
-        ]));
-      } else {
-        // smalltalk tailored per shopkeeper personality
-        const stPools = {
-          nadia: ar
-            ? ['بحب أراقب تغيّر نور الشمس من الشباك الكبير ده من الصبح لحد الغروب.', 'النهارده جرّبت تحميصة جديدة فيها لمسة كراميل خفيفة — ريحتها ملت المقهى كله.']
-            : ['I love watching the light shift through that big front window from morning to dusk.', 'Tried a new medium roast with a hint of caramel today — the whole café smells incredible.'],
-          marco: ar
-            ? ['الجوك بوكس ده عمره أكبر مني بس صوته لسه يدّي طاقة رهيبة للمكان!', 'سر البرجر الحلو مش في الجريل بس، في إنك تقلّبه في الثانية الصح بالظبط.']
-            : ['That jukebox is older than me, yet it still gives this whole room its soul!', 'Secret to a great diner burger isn’t just the grill — it’s the exact second you flip it.'],
-          hana: ar
-            ? ['رتبت أرفف النودلز والسناكس بالألوان النهارده — بحس براحة نفسية لما كل رف يبقى مظبوط!', 'الفاكهة وصلت طازجة الساعة 6 الصبح، والتفاح النهارده طعمه ممتاز.']
-            : ['Color-coded the ramen and snack aisles this morning — nothing beats a tidy shelf!', 'Produce crate arrived fresh at 6 AM — the apples are super crisp today.'],
-          sam: ar
-            ? ['أحلى حاجة في الوردية الليلية إن ثلاجات المشروبات بتنور المحل كله بنور هادي كده.', 'لو جعت الساعة 11 بالليل، فطيرة سخنة من السخان بتحل نص مشاكل الحياة.']
-            : ['Best part of the night shift is how the beverage coolers light up the whole floor.', 'If hunger hits at 11 PM, a hot bun from the steamer solves half of life’s problems.'],
-        };
-        cores.push(...(stPools[cid] || stPools.nadia));
-      }
-
-      const openLine = this.pickNoRepeat(cs, `open_${topic}`, openers[cid][ar ? 'ar' : 'en']);
-      const coreLine = this.pickNoRepeat(cs, `core_${topic}`, cores);
-
-      // Update affinity & mood organically
-      const gain = cs.chatsToday < 3 ? (topic === 'compliment' ? 7 : 5) : 2;
-      cs.affinity = clampStat(cs.affinity + gain);
-      cs.chatsToday += 1;
-      if (topic === 'compliment') cs.mood = 'bright';
-      addNeed('mood', 3);
-      advanceMinutes(10, { skipClosingCheck: true });
-
-      const newTier = getClerkTier(cs.affinity, meta.settings.lang);
-      const hook = (newTier.id !== tier.id)
-        ? (ar ? ` 🌟 (ترقّت علاقتكما إلى: ${newTier.label}!)` : ` 🌟 (Bond grew to: ${newTier.label}!)`)
-        : '';
-
-      return { text: `${openLine} ${coreLine}${hook}`, gain, cs, tier: newTier };
-    },
-    composeMain(charId, topic) {
-      const ar = meta.settings.lang === 'ar';
-      const isFire = charId === 'lumi' && state.lumi.state === 'fire';
-      const key = charId === 'lumi' ? (isFire ? 'lumi_fire' : 'lumi_light') : charId;
-      const w = getTodayWeather();
-      const news = getTodayNewspaper();
-      const tv = getFeaturedTvChannel();
-      const rel = state.relationships[charId] || {};
-      const bel = state.beliefs[charId] || {};
-      const cs = ensureClerkState(`main_${charId}`);
-
-      const pools = {
-        lumi_light: {
-          casual: ar ? [
-            'Lumi بتحس إن البيت ده دافي جدًا... ريحة القهوة والخشب بتطمنني.',
-            'كنت ببص من الشباك على الناس اللي ماشية في Alderbrook — البشر دايمًا مستعجلين بس شكلهم لطيف!',
-            'شكرًا إنك بتخصّص وقت تتكلم معايا يا Milo... ده بيخلي اليوم أسهل بكتير.',
-          ] : [
-            'Lumi thinks this apartment feels really warm... the smell of coffee and wood is calming.',
-            'I was watching people walk through Alderbrook from the window — humans always look busy, yet cozy.',
-            'Thanks for taking time to talk with me, Milo... it makes everything feel lighter.',
-          ],
-          world: ar ? [
-            `الجو النهارده (${w.ar})! Lumi بتحب تراقب السما لما تتغير كده.`,
-            `قرأت عنوان جريدة Alderbrook: «${news.titleAr}» — أخبار الأرض كلها تفاصيل صغيرة لطيفة!`,
-          ] : [
-            `The weather today is ${w.en}! Lumi loves watching how Earth skies change.`,
-            `I saw the Alderbrook Chronicle headline: "${news.titleEn}" — Earth news has so many charming little details!`,
-          ],
-          tv: ar ? [
-            `كنت بتفرج على ${tv.ar} على التلفاز — لسه بحاول أفهم ليه الناس بتضحك في نص الجملة!`,
-            'التلفاز عندكم غريب بس ممتع... خصوصًا لما نقعد نتفرج سوا على الكنبة.',
-          ] : [
-            `I was watching ${tv.en} on TV — still trying to figure out why everyone laughs mid-sentence!`,
-            'Human television is strange, yet weirdly cozy when we watch from the couch.',
-          ],
-          heart: ar ? [
-            'أحيانًا بخاف إن الجانب التاني مني يضايقك... بس لما بتبقى صريح معايا، Lumi بتحس بالأمان.',
-            'لو طلبت منك نتمشّى شوية في الحديقة وقت الغروب بعدين، هتيجي معايا يا Milo؟',
-          ] : [
-            'Sometimes I worry my other side might overwhelm you... but when you’re honest with me, Lumi feels safe.',
-            'If I asked you to take a slow walk through the park around sunset later, would you come with me, Milo?',
-          ],
-        },
-        lumi_fire: {
-          casual: ar ? [
-            'أخيرًا قررت تديني شوية من انتباهك يا Milo؟ كنت هبدأ أزهق.',
-            'لا تقلق، مش هكسر حاجة في الشقة... على الأقل مش النهارده.',
-          ] : [
-            'Finally decided to give me some of your attention, Milo? I was starting to get bored.',
-            'Relax, I’m not going to break anything in your apartment... at least not today.',
-          ],
-          world: ar ? [
-            `جو ${w.ar} بره... مثالي نخرج نعمل شوية دوشة بدل ما إحنا محبوسين هنا.`,
-            `قرأت «${news.titleAr}» في جريدة Alderbrook — البشر بيتحمسوا لحاجات بسيطة بشكل يضحّك.`,
-          ] : [
-            `${w.en} outside... feels like a waste staying cooped up indoors.`,
-            `Saw "${news.titleEn}" in the Alderbrook Chronicle — humans get excited over the cutest little things.`,
-          ],
-          tv: ar ? [
-            `بجد بتتفرج على ${tv.ar}؟ استنى أوريك إزاي تكتشف نهاية الحلقة في أول دقيقتين.`,
-            'قنوات التلفاز هنا مسلّية... بس أنا لسه أمتع منها بكتير، اعترف.',
-          ] : [
-            `You really watch ${tv.en}? Give me two minutes and I’ll spoil the whole plot twist.`,
-            'Earth TV is entertaining enough... though admit it, I’m still better company.',
-          ],
-          heart: ar ? [
-            'بتبص لي بنظرة مترددة تاني... بطّل تفكر زيادة يا Milo وقول اللي في بالك بصراحة.',
-            'يمكن مش بتكلم بنعومة Light دايمًا، بس لو حد ضايقك... صدقني مش هسكت له.',
-          ] : [
-            'You’re doing that overthinking look again, Milo. Just say what’s actually on your mind.',
-            'I might not talk as softly as Light, sure — but if anyone messes with you, I’ve got your back.',
-          ],
-        },
-        roxy: {
-          casual: ar ? [
-            (rel.suspicion || 0) >= 45
-              ? 'حاسّة إنك مشغول زيادة عن اللزوم اليومين دول يا Milo... يا ترى إيه اللي شاغل بالك؟'
-              : 'أهلاً يا وسيم! كنت لسه بفكر نخرج نشرب قهوة في المقهى سوا النهارده.',
-            'بالمناسبة، شعري النهارده مظبوط ولا محتاج لمسة تانية؟ قول الصراحة!',
-          ] : [
-            (rel.suspicion || 0) >= 45
-              ? 'You’ve been weirdly distracted lately, Milo... want to tell me what’s actually going on?'
-              : 'Hey handsome! Was just thinking we should grab coffee at the café together.',
-            'Be honest — does my hair look sharp today, or does it need another touch-up?',
-          ],
-          world: ar ? [
-            `جو ${w.ar} النهارده حلو للتصوير والتمشية في Alderbrook.`,
-            `شفت عنوان الجريدة «${news.titleAr}» — البلدة دي صغيرة بس دايمًا فيها حاجة بتحصل.`,
-          ] : [
-            `${w.en} weather today — honestly perfect for walking around Alderbrook.`,
-            `Saw "${news.titleEn}" in the paper — small town, yet somehow there’s always gossip.`,
-          ],
-          tv: ar ? [
-            `سهرت امبارح على ${tv.ar} لأني ما عرفتش أنام بدري كالعادة.`,
-            'لما نفضى بالليل نختار فيلم عدل سوا — وممنوع تنام في نصه يا Milo!',
-          ] : [
-            `Stayed up watching ${tv.en} last night — insomnia won again.`,
-            'Next free night we’re picking a real movie together — and no falling asleep halfway, Milo!',
-          ],
-          heart: ar ? [
-            'يمكن أبان قوية ومسيطرة قدام الناس في الجامعة... بس معاك أنت بس برتاح على طبيعتي.',
-            'اوعدني يا Milo لو فيه أي حاجة مضايقاك أو مخبيها... تقولي بدل ما تهرب.',
-          ] : [
-            'I know I act tough around campus... but with you is the only place I actually drop my guard.',
-            'Promise me one thing, Milo — if something’s ever wrong, tell me straight instead of dodging it.',
-          ],
-        },
-        mira: {
-          casual: ar ? [
-            'يا Milo! كنت لسه بصوّر لقطات رهيبة في الشارع، لازم تشوفها بعدين!',
-            'بقولك إيه، لو هتروح مطعم الوجبات السريعة هاتلي معاك بطاطس وميلك شيك!',
-          ] : [
-            'Milo! I just snapped the coolest street photos around town — you have to see them later!',
-            'Hey, if you head to the Fast-Food Diner, grab me fries and a milkshake too!',
-          ],
-          world: ar ? [
-            `الجو ${w.ar}! الإضاءة بره تحفة للتصوير النهارده.`,
-            `قريت «${news.titleAr}» في جريدة Alderbrook؟ تحس إن البلدة دي فيها روح فيلم كوميدي لطيف!`,
-          ] : [
-            `It’s ${w.en} out! The lighting for photos is unreal today.`,
-            `Did you see "${news.titleEn}" in the Alderbrook Chronicle? This town feels like a cozy rom-com!`,
-          ],
-          tv: ar ? [
-            `كنت بموت من الضحك على ${tv.ar} امبارح!`,
-            'لازم نعمل سهرة تلفاز وفشار قريب قبل ما أرجع عند ماما.',
-          ] : [
-            `I was crying laughing at ${tv.en} last night!`,
-            'We seriously need a popcorn TV night soon before I head back to Mom’s.',
-          ],
-          heart: ar ? [
-            'بصراحة... Luca لطيف جدًا ومضحك أكتر ما كنت فاكرة، بس لسه بشوف إحساسي ناحيته رايح فين!',
-            'مهما هزرت معاك يا Milo، أنت أحسن أخ كبير في الدنيا... بس بطّل تأجّل حاجاتك لآخر لحظة!',
-          ] : [
-            'Honestly... Luca is way sweeter and funnier than I remembered, though I’m still figuring out how I feel!',
-            'Jokes aside, Milo, you’re the best older brother — just stop procrastinating on the big stuff!',
-          ],
-        },
-        luca: {
-          casual: ar ? [
-            bel.knows_alien
-              ? 'ها يا صاحبي، الأمور ماشية تمام في الشقة؟ لو احتجت أي مساعدة أنا موجود.'
-              : 'إيه الأخبار يا Milo؟ شكلك الأيام دي عندك ألف حاجة في دماغك.',
-            'شغلك الجديد في الحي فكرة ممتازة — الفلوس الإضافية هتريحك من همّ الإيجار.',
-          ] : [
-            bel.knows_alien
-              ? 'Hey man, everything holding steady at the apartment? You know I’ve got your back.'
-              : 'What’s up, Milo? You’ve looked like you’ve got a hundred tabs open in your brain lately.',
-            'Picking up part-time shifts around town is smart — takes the pressure off rent.',
-          ],
-          world: ar ? [
-            `جو ${w.ar} النهارده يشجّع على القعدة في ساحة الجامعة أو المقهى.`,
-            `قريت «${news.titleAr}» في جريدة Alderbrook الصبح مع القهوة.`,
-          ] : [
-            `${w.en} weather like this makes campus courtyard or the café unbeatable.`,
-            `Read "${news.titleEn}" in the Alderbrook Chronicle over coffee this morning.`,
-          ],
-          tv: ar ? [
-            `لقطت شوية من ${tv.ar} امبارح بالليل — كلاسيكيات مبتقدمش.`,
-            'لو خلصت شغلك بدري، نعدّي على المطعم نسمع الجوك بوكس شوية.',
-          ] : [
-            `Caught a bit of ${tv.en} last night — honestly holds up better than expected.`,
-            'If you wrap up early, let’s hit the diner and spin a track on the jukebox.',
-          ],
-          heart: ar ? [
-            'اسمعني يا Milo... أنا مقدّر جدًا إن Mira أختك الصغيرة، وعشان كده يهمني دايمًا أكون صريح معاك في أي خطوة.',
-            'بالمناسبة، لو شايل همّ كبير لوحدك... الصاحب الحقيقي موجود عشان تشاركه مش تخبّي عنه.',
-          ] : [
-            'Listen Milo... I really respect that Mira’s your sister, which is why I’ll always be straight with you.',
-            'And hey — if you’re carrying something heavy solo, that’s literally what a best friend is for.',
-          ],
-        },
-      };
-
-      const pool = (pools[key] && pools[key][topic]) || pools.lumi_light.casual;
-      const line = this.pickNoRepeat(cs, `main_${key}_${topic}`, pool);
-
-      // Update real relationship meters cleanly!
-      if (charId === 'lumi') {
-        state.relationships.lumi.affection = clampStat((state.relationships.lumi.affection || 0) + (topic === 'heart' ? 5 : 3));
-        state.relationships.lumi.comfort = clampStat((state.relationships.lumi.comfort || 0) + 3);
-      } else if (charId === 'roxy') {
-        state.relationships.roxy.affection = clampStat((state.relationships.roxy.affection || 0) + (topic === 'heart' ? 5 : 3));
-        state.relationships.roxy.trust = clampStat((state.relationships.roxy.trust || 0) + 3);
-        if (topic === 'heart') state.relationships.roxy.suspicion = clampStat((state.relationships.roxy.suspicion || 0) - 4);
-      } else if (charId === 'mira') {
-        state.relationships.mira.closeness = clampStat((state.relationships.mira.closeness || 0) + (topic === 'heart' ? 5 : 3));
-        state.relationships.mira.trust = clampStat((state.relationships.mira.trust || 0) + 2);
-      } else if (charId === 'luca') {
-        state.relationships.luca.loyalty = clampStat((state.relationships.luca.loyalty || 0) + 3);
-        state.relationships.luca.trust = clampStat((state.relationships.luca.trust || 0) + (topic === 'heart' ? 5 : 2));
-        if (topic === 'heart') state.relationships.luca.mira_courage = clampStat((state.relationships.luca.mira_courage || 0) + 4);
-      }
-      addNeed('mood', 4);
-      advanceMinutes(10, { skipClosingCheck: true });
-      return { text: line };
-    },
-  };
+  const DialogueAI = createDialogueEngine({
+    getState: () => state, getLanguage: () => meta.settings.lang,
+    advanceMinutes: (...args) => advanceMinutes(...args),
+    minsUntilClose: (...args) => minsUntilClose(...args),
+    rng: () => Math.random(),
+  });
 
   // =========================================================================
   // Town World State (Alderbrook): Weather, Local Newspaper, TV Channels & Hybrid Story Director
   // =========================================================================
-  const TOWN_NAME = 'Alderbrook';
-  const WEATHER_CYCLE = [
-    { id: 'sunny',  icon: '☀️', en: 'Sunny & Breezy',       ar: 'مشمس ومنعش' },
-    { id: 'cloudy', icon: '⛅', en: 'Partly Cloudy',        ar: 'غائم جزئياً' },
-    { id: 'golden', icon: '🌤️', en: 'Warm Golden Skies',    ar: 'دافئ وصافي' },
-    { id: 'drizzle',icon: '🌦️', en: 'Light Evening Drizzle',ar: 'رذاذ خفيف مساءً' },
-  ];
-  const NEWSPAPER_ISSUES = [
-    { titleEn: 'Neighborhood Café Debuts Caramel Roast', titleAr: 'مقهى الحي يطلق تحميصة كراميل جديدة', bodyEn: 'Barista Nadia says morning regulars already cleared the first batch.', bodyAr: 'تقول الباريستا Nadia إن زبائن الصباح أنهوا الدفعة الأولى سريعاً.' },
-    { titleEn: 'Retro Jukebox Night Returns to Fast-Food Diner', titleAr: 'عودة ليالي الجوك بوكس الكلاسيكية في المطعم', bodyEn: 'Marco dusted off classic vinyl tracks for late-evening burger fans.', bodyAr: 'جهّز Marco مجموعة أغاني كلاسيكية لعشاق البرجر والسهر.' },
-    { titleEn: 'Corner Mini-Mart Celebrates 24/7 Community Service', titleAr: 'بقالة الحي تحتفل بخدمة الـ 24 ساعة المتواصلة', bodyEn: 'Day clerk Hana and night-shift legend Sam keep shelves stocked round the clock.', bodyAr: 'تواصل Hana صباحاً وSam ليلاً خدمة أهالي Alderbrook طوال اليوم.' },
-    { titleEn: 'Alderbrook University Park Sunset Walks Peak', titleAr: 'إقبال كبير على ممشى حديقة جامعة Alderbrook وقت الغروب', bodyEn: 'Students gather by the pond as golden hour paints the campus skyline.', bodyAr: 'يتجمع الطلاب حول البحيرة للاستمتاع بأجواء الغروب الهادئة.' },
-  ];
-  const TV_CHANNELS = [
-    { ch: 1, en: 'Ch.1 — Alderbrook Local News', ar: 'قناة 1 — أخبار Alderbrook المحلية' },
-    { ch: 2, en: 'Ch.2 — Retro Cozy Sitcom Reruns', ar: 'قناة 2 — حلقات كوميدية كلاسيكية' },
-    { ch: 3, en: 'Ch.3 — Late-Night Sci-Fi Classics', ar: 'قناة 3 — كلاسيكيات الخيال العلمي' },
-  ];
-
-  function getTodayWeather() {
-    return WEATHER_CYCLE[(Math.max(1, state.clock.day) - 1) % WEATHER_CYCLE.length];
-  }
-  function getTodayNewspaper() {
-    return NEWSPAPER_ISSUES[(Math.max(1, state.clock.day) - 1) % NEWSPAPER_ISSUES.length];
-  }
-  function getFeaturedTvChannel() {
-    return TV_CHANNELS[(Math.max(1, state.clock.day) + PERIODS.indexOf(state.clock.period)) % TV_CHANNELS.length];
-  }
+  function getTodayWeather() { return townWeather(state); }
+  function getTodayNewspaper() { return townNews(state); }
+  function getFeaturedTvChannel() { return townTv(state); }
 
   const StoryDirector = {
     getSummary(lang = meta.settings.lang) {
@@ -1931,29 +1516,9 @@ import { createNavigationGrid } from './world/navigation-grid.js';
     }
   }
 
-  function addPhoneMsg(contact, id, en, ar) {
-    const arr = state.phone.threads[contact];
-    if (!arr || arr.some((m) => m.id === id)) return;
-    arr.push({ id, from: contact, en, ar });
-    state.phone.unread += 1;
-    AudioEngine.playSfx('phone');
-  }
-
   function syncDynamicMessages() {
-    const done = (id) => state.narrative.completedEvents.includes(id);
-    if (done('a1_2_lumi_arrival')) addPhoneMsg('lumi', 'lu1', 'Milo!! Lumi learned how to press the glowing rectangle letters!! ☀', 'ميلو!! تعلمت لومي الضغط على حروف المستطيل المضيء!! ☀');
-    if (done('a2_4_mira_leaves')) {
-      if (state.beliefs.mira.knows_alien) addPhoneMsg('mira', 'm2_alien', "Made it to Mom's! Lasagna smells incredible. Tell my favorite secret alien I miss her already!", 'وصلت لبيت أمي! رائحة اللازانيا مذهلة. أخبر فضائيتي السرية المفضلة أنني أشتاق لها بالفعل!');
-      else addPhoneMsg('mira', 'm2_norm', "Made it to Mom's! Tell Lumi I'm sending her that waffle recipe tonight!", 'وصلت لبيت أمي! أخبر لومي أنني سأرسل لها وصفة الوافل الليلة!');
-      addPhoneMsg('roxy', 'r2', 'Flight landed early! Heading to your apartment soon. Hope the couch is free 😘', 'وصلت طائرتي مبكرًا! قادمة إلى شقتك قريبًا. أتمنى أن تكون الأريكة فارغة 😘');
-    }
-    if (done('a3_1_roxy_returns')) {
-      addPhoneMsg('luca', 'l2',
-        state.beliefs.luca.knows_alien ? 'Heard Roxy is back. Stay calm, keep the story simple, and text me if you need backup.' : 'Saw Roxy on campus—she looks happy to be back. Everything okay at your place?',
-        state.beliefs.luca.knows_alien ? 'سمعت أن روكسي عادت. حافظ على هدوئك، وراسلني إن احتجت مساندة.' : 'رأيت روكسي في الجامعة وتبدو سعيدة بعودتها. هل كل شيء بخير في شقتك؟'
-      );
-    }
-    if (done('a3_4_conflicting_claims')) addPhoneMsg('roxy', 'r3', "Meet me at the Neighborhood Café when you're ready. I actually want to talk—without shouting.", 'قابلني في مقهى الحي عندما تكون مستعدًا. أريد التحدث بصدق—دون صراخ.');
+    const added = syncStoryPhoneMessages(state);
+    for (let i = 0; i < added; i++) AudioEngine.playSfx('phone');
   }
 
   // -----------------------------------------------------------------------
@@ -2182,30 +1747,8 @@ import { createNavigationGrid } from './world/navigation-grid.js';
       this.phoneTimer += dt;
       if (this.phoneTimer < 26) return;
       this.phoneTimer = 0;
-      const present = new Set(this.agents.map((a) => a.id));
-      // Off-room interactive phone initiatives (strictly timeline-safe!)
-      if (!present.has('roxy') && state.facts.roxy_away && !state.phone.threads.roxy.some((m) => m.id === 'r_init1')) {
-        state.phone.threads.roxy.push({
-          id: 'r_init1', from: 'roxy',
-          en: 'Just finished my afternoon plans on the trip. Tell me honestly—what are you up to right now, Milo?',
-          ar: 'أنهيت مشاويري اليوم في الرحلة. قل لي بصدق—ماذا تفعل الآن يا Milo؟',
-          replies: [
-            { id: 'ri1_a', en: 'Thinking of you & keeping the apartment tidy!', ar: 'أفكر فيكِ وأحافظ على ترتيب الشقة!', replyEn: 'Aww, keep that energy for when I land 😘', replyAr: 'يا لطيف، احتفظ بهذا الحماس لعودتي 😘', eff: 'roxy_pos' },
-            { id: 'ri1_b', en: 'Working hard for rent money!', ar: 'أعمل بجد لجمع مال الإيجار!', replyEn: 'Responsible Milo is surprisingly attractive. Don’t skip dinner!', replyAr: 'ميلو المسؤول جذاب بشكل مفاجئ. لا تنسَ العشاء!', eff: 'roxy_trust' },
-          ],
-        });
-        state.phone.unread += 1; AudioEngine.playSfx('phone'); UI.updateHUD();
-      } else if (!present.has('mira') && state.facts.mira_voluntarily_left && !state.phone.threads.mira.some((m) => m.id === 'm_init1')) {
-        state.phone.threads.mira.push({
-          id: 'm_init1', from: 'mira',
-          en: 'Hey bro! Mom made extra pasta—are you actually eating real meals or surviving on toast again?',
-          ar: 'أهلًا يا أخي! أمي أعدّت معكرونة إضافية—هل تأكل وجبات حقيقية أم تعيش على التوست مجددًا؟',
-          replies: [
-            { id: 'mi1_a', en: 'Cooking real meals like a pro, promise!', ar: 'أطبخ وجبات حقيقية باحتراف، أعدكِ!', replyEn: 'Pics or it didn’t happen!! 😂', replyAr: 'صور وإلا فلن أصدق!! 😂', eff: 'mira_pos' },
-            { id: 'mi1_b', en: 'Save me a plate, I miss home food!', ar: 'احفظي لي طبقًا، اشتقت لأكل البيت!', replyEn: 'Already packed a box for you! ❤️', replyAr: 'جهزتُ لك علبة بالفعل! ❤️', eff: 'mira_pos' },
-          ],
-        });
-        state.phone.unread += 1; AudioEngine.playSfx('phone'); UI.updateHUD();
+      if (sendPhoneInitiative(state, new Set(this.agents.map(a => a.id)))) {
+        AudioEngine.playSfx('phone'); UI.updateHUD();
       }
     },
 
@@ -4088,16 +3631,7 @@ import { createNavigationGrid } from './world/navigation-grid.js';
         panel.innerHTML = `<div class="modal-hdr"><h3>📱 ${t('phoneTitle')}</h3><button class="icon-btn" id="m-close">✕</button></div><div class="phone-section"><h4>${t('phoneMessages')}</h4>${['roxy', 'mira', 'luca', 'lumi'].map((c) => { const msgs = state.phone.threads[c] || []; if (!msgs.length) return ''; return `<div class="msg-group"><div class="msg-sender">${t('chars')[c === 'lumi' ? 'lumi_light' : c]}</div>${msgs.map((m) => `<div class="msg-bubble">${m.from === 'milo' ? '<b>' + t('chars').milo + ':</b> ' : ''}${lang === 'ar' ? m.ar : m.en}${m.replies && !state.phone.replied[m.id] ? `<div style="display:flex;flex-direction:column;gap:5px;margin-top:7px;">${m.replies.map((rp) => `<button class="sm-btn primary" style="text-align:start;" data-phc="${c}" data-phm="${m.id}" data-phr="${rp.id}">↩ ${lang === 'ar' ? rp.ar : rp.en}</button>`).join('')}</div>` : ''}</div>`).join('')}</div>`; }).join('')}<h4>${t('phonePromises')}</h4>${state.promises.length ? state.promises.map((p) => `<div class="msg-bubble"><strong>${p.status === 'kept' ? '✓ ' + t('promiseKept') : '• ' + t('promiseActive')}:</strong> ${lang === 'ar' ? p.ar : p.en}</div>`).join('') : `<p class="muted">${t('noPromises')}</p>`}</div>`;
         panel.querySelectorAll('[data-phr]').forEach((b) => b.addEventListener('click', () => {
           const c = b.dataset.phc, mid = b.dataset.phm, rid = b.dataset.phr;
-          const orig = (state.phone.threads[c] || []).find((x) => x.id === mid);
-          const rp = orig && orig.replies ? orig.replies.find((x) => x.id === rid) : null;
-          if (!rp) return;
-          state.phone.replied[mid] = rid;
-          state.phone.threads[c].push({ id: mid + '_m', from: 'milo', en: rp.en, ar: rp.ar });
-          state.phone.threads[c].push({ id: mid + '_r', from: c, en: rp.replyEn, ar: rp.replyAr });
-          if (rp.eff === 'roxy_pos') { state.relationships.roxy.affection = clampStat(state.relationships.roxy.affection + 6); addNeed('mood', 6); }
-          else if (rp.eff === 'roxy_trust') { state.relationships.roxy.trust = clampStat(state.relationships.roxy.trust + 6); addNeed('mood', 5); }
-          else if (rp.eff === 'luca_pos') { state.relationships.luca.loyalty = clampStat(state.relationships.luca.loyalty + 6); addNeed('mood', 5); }
-          else if (rp.eff === 'mira_pos') { state.relationships.mira.closeness = clampStat(state.relationships.mira.closeness + 6); addNeed('mood', 6); }
+          if (!replyToPhoneMessage(state, c, mid, rid)) return;
           AudioEngine.playSfx('phone'); autoSave(); this.updateHUD(); this.renderModalContent('phone-modal');
         }));
       } else if (modalId === 'journal-modal') {
