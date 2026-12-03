@@ -20,6 +20,7 @@ import { ensureVirtualMachine } from './computer/state.js';
 import { createAppRenderer } from './computer/app-renderer.js';
 import { createDesktopShell } from './computer/desktop-shell.js';
 import { handleMessengerRollover } from './communication/legacy-messenger.js';
+import { deliverPendingKnockReplies } from './communication/contextual-knock.js';
 
 // =========================================================================
 // MYGAL v2 (Phase 1) — Core Game Engine
@@ -951,13 +952,16 @@ import { handleMessengerRollover } from './communication/legacy-messenger.js';
   }
 
   function syncDynamicMessages() {
+    const knocked = deliverPendingKnockReplies(state);
     const delivered = deliverPendingPhoneReplies(state);
     const added = syncStoryPhoneMessages(state) + delivered;
     for (let i = 0; i < added; i++) AudioEngine.playSfx('phone');
-    if (delivered) {
-      if (UI.activeModal === 'phone-modal') UI.renderModalContent('phone-modal');
-      autoSave();
+    if (delivered && UI.activeModal === 'phone-modal') UI.renderModalContent('phone-modal');
+    if (knocked) {
+      AudioEngine.playSfx('ui');
+      if (MaxOS.isOpen) MaxOS.renderDesktop();
     }
+    if (delivered || knocked) autoSave();
   }
 
   // -----------------------------------------------------------------------

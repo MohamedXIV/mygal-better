@@ -1,3 +1,5 @@
+export const RENT_WORK_CLAIM = Object.freeze({key:'milo.said_working_for_rent',value:true,mode:'claim'});
+
 const workFollowup = {
   speakers: ['roxy'], channels: ['sms'], audience: ['milo'],
   continuity: {topic:'afternoon', after:'ri1_b'}, weight:1, cooldown:2, preferVoice:'playful',

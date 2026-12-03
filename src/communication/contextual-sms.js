@@ -1,7 +1,7 @@
 import { buildDialogueContext, resolveIntent } from '../narrative/intent-resolver.js';
-import { ROXY_SMS_INTENTS } from '../narrative/roxy-sms-intents.js';
+import { ROXY_SMS_INTENTS, RENT_WORK_CLAIM } from '../narrative/roxy-sms-intents.js';
 import { appendTurn, createConversation, queueTurn, readyTurn } from '../narrative/conversation-session.js';
-import { recordEvent } from '../narrative/social-memory.js';
+import { recordEvent, rememberAssertion } from '../narrative/social-memory.js';
 
 const MINUTES_PER_DAY=24*60;
 const ROXY_SMS=Object.freeze({
@@ -50,5 +50,13 @@ export function deliverPendingPhoneReplies(state) {
   state.phone.unread++;
   recordEvent(state.socialMemory,{id:`phone-delivery:${pending.id}`,kind:'sms_delivery',day:state.clock.day,minute,
     location:state.world.room,actor:'roxy',participants:['milo','roxy'],witnesses:['roxy'],assertion:null});
+  // Roxy replying is evidence she read the outgoing SMS, not that its claim is true.
+  if (previous.contentId==='ri1_b') {
+    const id='sms:roxy:read:work';
+    if (recordEvent(state.socialMemory,{id,kind:'sms_read',day:state.clock.day,minute,location:state.world.room,
+      actor:'milo',participants:['milo','roxy'],witnesses:['milo','roxy'],assertion:RENT_WORK_CLAIM})) {
+      for (const actor of ['milo','roxy']) rememberAssertion(state.socialMemory,actor,id,100);
+    }
+  }
   return 1;
 }
