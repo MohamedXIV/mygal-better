@@ -1,3 +1,4 @@
+import { isRoxyAtKnock, knockRoxyOptions, roxyKnockWaitMinutes, sendRoxyKnockChoice } from '../communication/contextual-knock.js';
 import { COMPUTER_APPS } from './apps.js';
 import { ensureComputerState, ensureVirtualMachine, readVirtualFile, writeVirtualFile, openMail, setWallpaper } from './state.js';
 import { GIG_CONTRACTS, completeGig, purchaseUpgrade } from './commerce.js';
@@ -100,19 +101,23 @@ export function createAppRenderer({ getState, getLanguage, getCharacterName, adv
     } else if (w.appId === 'knock') {
       const bid = w.state.buddy || 'roxy';
       const b = or.chats[bid] || or.chats.roxy;
+      const contextual = bid === 'roxy';
+      const choices = contextual ? knockRoxyOptions(state) : AWAY_REPLIES[bid] || [];
+      const wait = contextual ? roxyKnockWaitMinutes(state) : 0;
       if (b.unread > 0) acknowledgeMessengerThread(state, bid);
       const stMap = { online: '🟢 Online', away: '🌙 Away', busy: '🎧 Busy' };
       body.innerHTML = `<div class="os-knock-grid">
         <div style="border-right:1px solid #c5bfb0;padding-right:6px;display:flex;flex-direction:column;gap:5px;">
           <button class="os-btn" id="pl-status">${stMap[or.status] || stMap.online}</button>
-          ${Object.entries(or.chats).map(([id, c]) => `<button class="os-btn" data-pbud="${id}" style="text-align:left;${id === bid ? 'background:#fff;border-color:#2b5c78;' : ''}">🟢 ${getCharacterName(id)}${c.unread > 0 ? ` (${c.unread})` : ''}<div style="font-size:10px;color:#555;font-weight:400;">${ar ? c.awayAr : c.awayEn}</div></button>`).join('')}
+          ${Object.entries(or.chats).map(([id, c]) => `<button class="os-btn" data-pbud="${id}" style="text-align:left;${id === bid ? 'background:#fff;border-color:#2b5c78;' : ''}" >${getCharacterName(id)}${id==='roxy' ? (isRoxyAtKnock(state) ? (ar?' · متاحة':' · Available') : (ar?' · غير متاحة':' · Away')) : ''}${c.unread > 0 ? ` (${c.unread})` : ''}<div style="font-size:10px;color:#555;font-weight:400;">${ar ? c.awayAr : c.awayEn}</div></button>`).join('')}
         </div>
         <div style="display:flex;flex-direction:column;height:100%;">
           <div style="flex:1;overflow-y:auto;background:#fff;border:1px solid #b5afa0;padding:8px;margin-bottom:6px;">
             ${b.msgs.map((m) => `<div class="os-knock-msg ${m.from}"><span style="font-size:9.5px;color:#666;font-family:monospace;">[${m.time}]</span> <strong>${m.from === 'me' ? 'Milo' : getCharacterName(bid)}:</strong> ${ar ? m.ar : m.en}</div>`).join('')}
           </div>
           <div style="display:flex;flex-direction:column;gap:4px;">
-            ${(AWAY_REPLIES[bid] || []).map((r, i) => `<button class="os-btn" data-preply="${i}" style="text-align:left;">↩ ${ar ? r.ar : r.en}</button>`).join('')}
+            ${choices.map((r, i) => `<button class="os-btn" data-preply="${contextual ? r.id : i}" style="text-align:left;">↩ ${ar ? r.ar : r.en}</button>`).join('')}
+            ${wait ? `<button class="os-btn" id="knock-wait">${ar ? `انتظر ${wait} دقايق` : `Wait ${wait} minutes`}</button>` : ''}
           </div>
         </div>
       </div>`;
@@ -122,11 +127,19 @@ export function createAppRenderer({ getState, getLanguage, getCharacterName, adv
       });
       body.querySelectorAll('[data-pbud]').forEach((el) => el.addEventListener('click', () => { w.state.buddy = el.dataset.pbud; this.renderDesktop(); }));
       body.querySelectorAll('[data-preply]').forEach((el) => el.addEventListener('click', () => {
-        if (!sendLegacyMessengerReply(state, bid, Number(el.dataset.preply), advanceMinutes)) return;
+        const sent = contextual
+          ? sendRoxyKnockChoice(state, el.dataset.preply)
+          : sendLegacyMessengerReply(state, bid, Number(el.dataset.preply), advanceMinutes);
+        if (!sent) return;
         playSound('ui');
         autoSave();
         this.renderDesktop();
       }));
+      body.querySelector('#knock-wait')?.addEventListener('click', () => {
+        advanceMinutes(wait, {skipClosingCheck:true});
+        autoSave();
+        this.renderDesktop();
+      });
     } else if (w.appId === 'horizon') {
       const url = w.state.url || 'http://alderbrook-chronicle.local';
       const weather = getTodayWeather(state), news = getTodayNewspaper(state), tv = getFeaturedTvChannel(state);

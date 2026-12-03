@@ -163,6 +163,38 @@ def main():
             page.locator("#hud-phone-btn").click()
             expect(page.locator(".msg-bubble").filter(has_text=roxy["ar"])).to_have_count(1)
             expect(work_reply).to_have_count(0)
+            page.locator("#m-close").click()
+
+            def open_knock():
+                page.evaluate("window.MYGAL_TEST.openComputer()")
+                if page.locator("#maxos-boot").is_visible():
+                    page.locator("#maxos-boot").click()
+                if not page.locator('[data-pbud="roxy"]').count():
+                    page.locator("#maxos-start-btn").click()
+                    page.locator('[data-smapp="knock"]').click()
+                expect(page.locator('[data-pbud="roxy"]')).to_be_visible()
+
+            open_knock()
+            page.locator('[data-preply="knock.checkin"]').click()
+            expect(page.locator("#knock-wait")).to_be_visible()
+            page.reload(wait_until="load")
+            page.locator("#btn-continue").click()
+            page.evaluate("window.MYGAL_TEST.advanceMinutes(60)")
+            open_knock()
+            expect(page.locator(".os-knock-msg").filter(has_text="قلت إنك بتشتغل عشان الإيجار")).to_have_count(1)
+            page.evaluate("window.MYGAL_TEST.toggleLang()")
+            open_knock()
+            expect(page.locator(".os-knock-msg").filter(has_text="You said you were working for rent")).to_have_count(1)
+            page.evaluate("window.MYGAL_TEST.toggleLang()")
+            open_knock()
+            page.locator('[data-preply="knock.bye"]').click()
+            page.locator("#knock-wait").click()
+            expect(page.locator(".os-knock-msg").filter(has_text="روح خلّص اللي وراك")).to_have_count(1)
+            expect(page.locator("#knock-wait")).to_have_count(0)
+            assert page.evaluate("""() => {
+                const knock=window.MYGAL_TEST.getState().conversations.find(s=>s.channel==='knock');
+                return knock.history.length===4 && knock.owner===null;
+            }""")
             assert not errors, errors
             broken = browser.new_page()
             broken.route("https://**/*", lambda route: route.abort())
@@ -172,7 +204,7 @@ def main():
             expect(broken.locator("#btn-new-game")).to_be_disabled()
             broken.close()
             browser.close()
-        print("Browser smoke passed: bundled runtimes, five modular rooms, EN/AR precompiled stories, title, RTL, new game, canvas, choice/line reload, effect non-replay, completed-scene save, MaxOS/Knock/PostDesk desktop, bilingual Roxy SMS sent after pending save/reload with Phone closed, no Lumi phone contact")
+        print("Browser smoke passed: bundled runtimes, five modular rooms, EN/AR precompiled stories, title, RTL, new game, canvas, choice/line reload, effect non-replay, completed-scene save, MaxOS/Knock/PostDesk desktop, bilingual Roxy SMS sent after pending save/reload with Phone closed, SMS to two-turn Knock with a private claim, no Lumi phone contact")
     finally:
         server.shutdown()
         server.server_close()

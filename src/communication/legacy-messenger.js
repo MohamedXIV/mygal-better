@@ -1,3 +1,4 @@
+import { hasRoxyKnockSession } from './contextual-knock.js';
 import { ensureComputerState } from '../computer/state.js';
 import { clampStat, addNeed } from '../simulation/effects.js';
 import { formatClockTime, ensureClockMinutes } from '../simulation/clock.js';
@@ -5,7 +6,7 @@ import { formatClockTime, ensureClockMinutes } from '../simulation/clock.js';
 export function handleMessengerRollover(state) {
   const or = ensureComputerState(state);
   const rx = or.chats && or.chats.roxy;
-  if (rx && rx.unread > 0 && state.clock.day > (rx.lastSentDay || 1)) {
+  if (rx && !hasRoxyKnockSession(state) && rx.unread > 0 && state.clock.day > (rx.lastSentDay || 1)) {
     // Leaving Roxy unread overnight gently raises suspicion & sends a sharp-playful follow-up!
     state.relationships.roxy.suspicion = clampStat((state.relationships.roxy.suspicion || 0) + 5);
     rx.unread += 1;
