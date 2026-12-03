@@ -22,6 +22,7 @@ import { createDesktopShell } from './computer/desktop-shell.js';
 import { handleMessengerRollover } from './communication/legacy-messenger.js';
 import { deliverPendingKnockReplies } from './communication/contextual-knock.js';
 import { canOpenApartmentConversation, openApartmentConversation, leaveApartmentConversation, apartmentConversationOptions, viewApartmentConversation, chooseApartmentTurn } from './narrative/apartment-conversation.js';
+import { dispatchStorylet, finishStorylet, validStoryletCheckpoint } from './narrative/storylet-director.js';
 
 // =========================================================================
 // MYGAL v2 (Phase 1) — Core Game Engine
@@ -890,6 +891,18 @@ import { canOpenApartmentConversation, openApartmentConversation, leaveApartment
   function getFeaturedTvChannel() { return townTv(state); }
 
   const StoryDirector = {
+    poll() {
+      if (VN.active || VN.processing || UI.activeModal || MaxOS.isOpen ||
+          !document.getElementById('title-screen').classList.contains('hidden')) return false;
+      const scene = dispatchStorylet(state, {
+        audience: ['milo', ...getActiveNPCsForRoom(state.world.room).map(npc => npc.id)],
+        requiredHere: getNextStoryBeat()?.room === state.world.room,
+        activityLocked: !!WorldManager.walkTarget,
+      });
+      if (!scene) return false;
+      VN.start(scene.knot);
+      return true;
+    },
     getSummary(lang = meta.settings.lang) {
       const ar = lang === 'ar';
       const lumiAff = (state.relationships.lumi && state.relationships.lumi.affection) || 0;
@@ -1116,7 +1129,7 @@ import { canOpenApartmentConversation, openApartmentConversation, leaveApartment
     agents: [],
     reservations: {},
     globalInitCooldown: 16,
-    phoneTimer: 0,
+    phoneTimer: 0, storyletTimer: 0,
 
     syncRoom(roomId) {
       this.roomId = roomId;
@@ -1198,6 +1211,11 @@ import { canOpenApartmentConversation, openApartmentConversation, leaveApartment
 
     tick(dt) {
       if (WorldManager.paused) return;
+      this.storyletTimer += dt;
+      if (this.storyletTimer >= 0.5) {
+        this.storyletTimer = 0;
+        if (StoryDirector.poll()) return;
+      }
       this.globalInitCooldown = Math.max(0, this.globalInitCooldown - dt);
       this.tickPhoneInitiative(dt);
 
@@ -2321,7 +2339,10 @@ import { canOpenApartmentConversation, openApartmentConversation, leaveApartment
       try {
         const step = InkBridge.nextStep();
         if (step.tags && step.tags.length) this.applyTags(step.tags);
-        if (step.done) this.close();
+        if (step.done) {
+          if (state.storylets.active) finishStorylet(state, InkBridge.adapter.snapshot()?.knotId);
+          this.close();
+        }
         else if (step.choices && step.choices.length > 0) {
           this.pendingChoices = step.choices; this.renderChoices(step.choices);
         } else this.renderLine(step.text || '');
@@ -2385,6 +2406,7 @@ import { canOpenApartmentConversation, openApartmentConversation, leaveApartment
       const loaded = saves.readGame(slotId);
       if (!loaded) return false;
       // Validate and restore Ink before replacing the live world.
+      if (!validStoryletCheckpoint(loaded.state, loaded.scene?.ink?.knotId)) throw new Error('Mismatched storylet checkpoint');
       const presenter = loaded.scene ? restoreSceneCheckpoint(InkBridge.adapter, loaded.scene) : null;
       state = loaded.state;
       UI.enterGame(false, presenter); UI.toast(t('loadedToast')); return true;

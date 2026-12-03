@@ -855,3 +855,22 @@ MILO! Stop everything—I just had a genius idea! Wait—first, are we out of sn
   Fine, fine! I'll go raid the fridge while I wait!
 -
 -> END
+
+=== storylet_dusk_window ===
+# speaker: narrator
+The last strip of light slides off the living room wall.
+# speaker: lumi_light
+There it is again. Wait... the light isn’t leaving. It’s just getting thinner.
+* [Stay and watch with Lumi.]
+    # speaker: milo
+    Then let’s see how thin it can get.
+    # speaker: lumi_light
+    I like this. We don't have to say anything.
+    # effect:rel:lumi:comfort:2
+    -> END
+* [Leave Lumi to watch.]
+    # speaker: milo
+    I’ll leave you the window.
+    # speaker: lumi_light
+    Thanks. I think I want to watch the last bit on my own.
+    -> END

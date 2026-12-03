@@ -851,3 +851,22 @@ VAR mem_freelance_great = false
   حسنًا، حسنًا! سأذهب لتفقد الثلاجة بينما أنتظر!
 -
 -> END
+
+=== storylet_dusk_window ===
+# speaker: narrator
+آخر خيط نور بينزلق من على حيطة الصالة.
+# speaker: lumi_light
+أهو ظهر تاني. استنى... النور مش بيمشي. ده بس بيبقى أرفع.
+* [اقعد اتفرّج مع لومي.]
+    # speaker: milo
+    طب نشوف هيبقى رفيع قد إيه.
+    # speaker: lumi_light
+    أنا حابة كده. مش لازم نقول حاجة.
+    # effect:rel:lumi:comfort:2
+    -> END
+* [سيب لومي تتفرّج لوحدها.]
+    # speaker: milo
+    هسيب لك الشباك.
+    # speaker: lumi_light
+    شكرًا. أظن إني عايزة أتفرّج على آخر حتّة لوحدي.
+    -> END

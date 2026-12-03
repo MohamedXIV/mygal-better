@@ -7,7 +7,7 @@ test('authored effect tags have identical ordered sequences per knot in both lan
   const parse = lang => validateAuthoredTags(readFileSync(new URL('../story/' + lang + '/mygal.ink', import.meta.url),'utf8'));
   const en = parse('en');
   assert.deepEqual(parse('ar'), en);
-  assert.equal(Object.values(en).flat().length, 173);
+  assert.equal(Object.values(en).flat().length, 174);
 });
 
 test('effect contract rejects invalid commands, targets, values and immutable fact writes', () => {
