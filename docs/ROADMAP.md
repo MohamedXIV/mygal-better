@@ -1,6 +1,6 @@
 # Active engineering roadmap
 
-Status as of 2026-12-03: pre-pre-alpha, F0 remains in progress. [Save policy](SAVE_POLICY.md) supersedes historical compatibility requirements. This document supersedes the v2 roadmap as the active engineering plan; historical gameplay decisions are preserved.
+Status as of 2026-12-03: pre-pre-alpha. [F0 is accepted](https://github.com/MohamedXIV/mygal-better/issues/1); N1 starts at #9. [Save policy](SAVE_POLICY.md) supersedes historical compatibility requirements. This document supersedes the v2 roadmap as the active engineering plan; historical gameplay decisions are preserved.
 
 ## F0 — Solid engineering foundation ([#1](https://github.com/MohamedXIV/mygal-better/issues/1))
 
@@ -14,7 +14,7 @@ Status as of 2026-12-03: pre-pre-alpha, F0 remains in progress. [Save policy](SA
 | 6 | #8 Harden Ink adapter | Completed: #23/#24 compiled Ink, tag contract and stable-boundary save/resume |
 | 7 | #30 Branding and Lumi canon | Completed: #33 merged canonical MaxOS IDs, physical Lumi arrival and v3 saves |
 
-F0 exit: all above accepted, verified build/CI, current-schema save/load (historical saves not a gate), EN/AR parity, explicit state ownership and no known blocking regressions. Do not start N1 implementation while F0 remains unaccepted.
+F0 acceptance: #35 merged after 81 unit tests, the standalone build and Chromium smoke passed. Current-schema persistence, saved Ink continuation and MaxOS save/Continue are verified. Historical development saves remain optional.
 
 ## N1 — Contextual Narrative Engine ([#2](https://github.com/MohamedXIV/mygal-better/issues/2))
 
