@@ -21,6 +21,7 @@ import { createAppRenderer } from './computer/app-renderer.js';
 import { createDesktopShell } from './computer/desktop-shell.js';
 import { handleMessengerRollover } from './communication/legacy-messenger.js';
 import { deliverPendingKnockReplies } from './communication/contextual-knock.js';
+import { canOpenApartmentConversation, openApartmentConversation, leaveApartmentConversation, apartmentConversationOptions, viewApartmentConversation, chooseApartmentTurn } from './narrative/apartment-conversation.js';
 
 // =========================================================================
 // MYGAL v2 (Phase 1) — Core Game Engine
@@ -2466,7 +2467,7 @@ import { deliverPendingKnockReplies } from './communication/contextual-knock.js'
       clearTimeout(this._toastTimer); this._toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
     },
     openModal(modalId) { if (modalId === 'pc-modal') { AudioEngine.playSfx('ui'); MaxOS.open(); return; } AudioEngine.playSfx('ui'); this.activeModal = modalId; WorldManager.paused = true; this.renderModalContent(modalId); document.getElementById('modal-backdrop').classList.remove('hidden'); },
-    closeModal() { if (this._mgTimer) { clearInterval(this._mgTimer); this._mgTimer = null; } if (this._mgRaf) { cancelAnimationFrame(this._mgRaf); this._mgRaf = null; } this.activeModal = null; document.getElementById('modal-backdrop').classList.add('hidden'); document.getElementById('modal-panel')?.classList.remove('map-wide'); if (!VN.active && document.getElementById('title-screen').classList.contains('hidden')) WorldManager.paused = false; },
+    closeModal() { if (this.activeModal === 'group-chat-modal' && leaveApartmentConversation(state)) autoSave(); if (this._mgTimer) { clearInterval(this._mgTimer); this._mgTimer = null; } if (this._mgRaf) { cancelAnimationFrame(this._mgRaf); this._mgRaf = null; } this.activeModal = null; document.getElementById('modal-backdrop').classList.add('hidden'); document.getElementById('modal-panel')?.classList.remove('map-wide'); if (!VN.active && document.getElementById('title-screen').classList.contains('hidden')) WorldManager.paused = false; },
 
     renderModalContent(modalId) {
       const panel = document.getElementById('modal-panel'), lang = meta.settings.lang;
@@ -2845,6 +2846,31 @@ import { deliverPendingKnockReplies } from './communication/contextual-knock.js'
           }));
         };
         renderStep();
+      } else if (modalId === 'group-chat-modal') {
+        const ar = lang === 'ar', view = viewApartmentConversation(state);
+        panel.innerHTML = `<div class="modal-hdr"><h3>${ar ? 'عند شباك الشقة' : 'By the Apartment Window'}</h3><button class="icon-btn" id="m-close">✕</button></div>
+          <div id="group-transcript"></div><div id="group-choices" class="clerk-topics"></div>`;
+        const transcript = panel.querySelector('#group-transcript');
+        for (const row of view?.history ?? []) {
+          const line = document.createElement('p');
+          line.className = 'msg-bubble';
+          line.dataset.speaker = row.actor;
+          line.textContent = row.contentId === 'group.silent' ? (ar ? 'ميلو يفضّل يسمع.' : 'Milo keeps listening.')
+            : `${t('chars')[row.actor]}: ${ar ? row.ar : row.en}`;
+          transcript.append(line);
+        }
+        const choices = panel.querySelector('#group-choices');
+        for (const choice of apartmentConversationOptions(state, getNextStoryBeat())) {
+          const button = document.createElement('button');
+          button.className = 'clerk-topic-btn';
+          button.dataset.groupChoice = choice.id;
+          button.textContent = ar ? choice.ar : choice.en;
+          button.onclick = () => {
+            if (!chooseApartmentTurn(state, getNextStoryBeat(), choice.id)) { this.closeModal(); return; }
+            autoSave(); this.renderModalContent('group-chat-modal');
+          };
+          choices.append(button);
+        }
       } else if (modalId === 'main-chat-modal') {
         const cid = this._activeMainNpc || 'lumi';
         const def = CharacterSystem.getDef(cid);
@@ -2880,6 +2906,8 @@ import { deliverPendingKnockReplies } from './communication/contextual-knock.js'
               </div>
               <div style="display:flex;flex-direction:column;gap:5px;">
                 <button class="town-sub-btn" id="mc-gift">🎁 ${t('giveGiftBtn')}</button>
+                ${['roxy','lumi'].includes(cid) && canOpenApartmentConversation(state, getNextStoryBeat())
+                  ? `<button class="town-sub-btn" id="mc-group">${ar ? 'اقعدوا سوا عند الشباك' : 'Sit Together by the Window'}</button>` : ''}
                 ${this._activeMainKnot ? `<button class="town-sub-btn" id="mc-scene">📖 ${ar ? 'مشهد قصصي' : 'Story Chat'}</button>` : ''}
               </div>
             </div>
@@ -2887,6 +2915,10 @@ import { deliverPendingKnockReplies } from './communication/contextual-knock.js'
             <div class="clerk-topics">${topics.map((tp) => `<button class="clerk-topic-btn" data-mtopic="${tp.id}">${tp.label}</button>`).join('')}</div>`;
           panel.querySelector('#m-close').addEventListener('click', () => { this.closeModal(); checkVenueClosingKickout(); });
           panel.querySelector('#mc-gift').addEventListener('click', () => { this._giftTarget = cid; this.openModal('gift-modal'); });
+          panel.querySelector('#mc-group')?.addEventListener('click', () => {
+            if (!openApartmentConversation(state, getNextStoryBeat())) return;
+            autoSave(); this.openModal('group-chat-modal');
+          });
           const bSc = panel.querySelector('#mc-scene');
           if (bSc) bSc.addEventListener('click', () => { const k = this._activeMainKnot; this.closeModal(); if (k) VN.start(k); });
           panel.querySelectorAll('[data-mtopic]').forEach((b) => b.addEventListener('click', () => {
@@ -3253,5 +3285,13 @@ import { deliverPendingKnockReplies } from './communication/contextual-knock.js'
     }
     UI.init();
   });
-  window.MYGAL_TEST = { getState: () => state, getMeta: () => meta, startBeat: (id) => VN.start(id), advance: () => VN.advance(), toggleLang: () => UI.toggleLanguage(), openComputer: () => MaxOS.open(), tickPhoneInitiative: (dt) => NpcAI.tickPhoneInitiative(dt), advanceMinutes: (dt) => advanceMinutes(dt) };
+  window.MYGAL_TEST = { getState: () => state, getMeta: () => meta, startBeat: (id) => VN.start(id), advance: () => VN.advance(), toggleLang: () => UI.toggleLanguage(), openComputer: () => MaxOS.open(), tickPhoneInitiative: (dt) => NpcAI.tickPhoneInitiative(dt), advanceMinutes: (dt) => advanceMinutes(dt),
+    interactWithNpc: (id) => {
+      const room = state.world.room;
+      const npc = (NpcAI.roomId === room && NpcAI.agents.length ? NpcAI.agents : getActiveNPCsForRoom(room)).find(n => n.id === id);
+      if (!npc) return;
+      WorldManager.nearestTarget = WorldManager.findNearestInteraction(room, npc.x, npc.y);
+      WorldManager.triggerInteract();
+    },
+  };
 })();
