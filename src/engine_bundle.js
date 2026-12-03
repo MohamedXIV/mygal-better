@@ -3163,7 +3163,12 @@ import { dispatchStorylet, finishStorylet, validStoryletCheckpoint } from './nar
       } else if (modalId === 'backlog-modal') {
         panel.innerHTML = `<div class="modal-hdr"><h3>📜 ${t('backlog')}</h3><button class="icon-btn" id="m-close">✕</button></div><div class="backlog-list">${state.narrative.backlog.slice().reverse().map((b) => `<div class="msg-bubble"><strong>${b.speaker}:</strong> ${b.text}</div>`).join('')}</div>`;
       }
-      const closeBtn = panel.querySelector('#m-close'); if (closeBtn) closeBtn.addEventListener('click', () => this.closeModal());
+      const closeBtn = panel.querySelector('#m-close'); if (closeBtn) closeBtn.addEventListener('click', () => {
+        this.closeModal();
+        // Reconsider an optional scene at the explicit end of a conversation,
+        // not only after a renderer-dependent accumulation of frame deltas.
+        if (modalId === 'group-chat-modal') StoryDirector.poll();
+      });
     },
     startDinerMiniGame() {
       const panel = document.getElementById('modal-panel'), p2 = t('phase2');

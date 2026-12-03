@@ -214,7 +214,7 @@ def main():
                 const save=JSON.parse(localStorage.getItem(key));
                 Object.assign(save.state.facts,{lumi_sheltered:true,roxy_returned:true,mira_visiting:false});
                 Object.assign(save.state.world,{room:'apartment_living',activePov:'milo'});
-                save.state.clock.minutes=9*60; // Morning visit; the same cast returns at dusk.
+                save.state.clock.minutes=17*60; // Both Roxy and Lumi are physically present during the evening visit.
                 save.state.narrative.completedEvents=[
                     'a1_1_ordinary_day','a1_2_lumi_arrival','a1_3_house_rules','a2_1_mira_arrival',
                     'a2_2_mira_lumi_friendship','a2_3_luca_visit','a2_4_mira_leaves','mira_interlude_1',
@@ -245,12 +245,19 @@ def main():
             comfort = page.evaluate("window.MYGAL_TEST.getState().relationships.lumi.comfort")
             page.evaluate("""() => {
                 const {clock}=window.MYGAL_TEST.getState();
-                window.MYGAL_TEST.advanceMinutes(17*60-clock.minutes);
+                window.MYGAL_TEST.advanceMinutes(5);
             }""")
             expect(page.locator("#vn-overlay")).to_be_hidden()
             page.locator("#m-close").click()
+            assert page.evaluate("""() => {
+                const s=window.MYGAL_TEST.getState();
+                return s.storylets.active?.knot === 'storylet_dusk_window';
+            }"""), page.evaluate("""() => {
+                const s=window.MYGAL_TEST.getState();
+                return {clock:s.clock,facet:s.lumi.state,world:s.world,facts:s.facts,storylets:s.storylets,
+                    group:s.conversations.find(x=>x.channel==='in_person')};
+            }""")
             expect(page.locator("#vn-overlay")).to_be_visible()
-            assert page.evaluate("window.MYGAL_TEST.getState().storylets.active.knot === 'storylet_dusk_window'")
             page.evaluate("""() => {
                 for(let i=0;i<24&&!document.querySelector('.vn-choice-btn');i++) window.MYGAL_TEST.advance();
             }""")
