@@ -11,15 +11,19 @@ const OPTIONS=[
   {id:'group.help',en:'We can watch it together if you like.',ar:'لو تحبي، ممكن نتفرّج عليه سوا.'},
   {id:'group.silent',en:'Stay quiet and listen.',ar:'اسكت واسمع.'},
 ];
-const line=(id,speaker,after,act,en,ar)=>({
+const line=(id,speaker,after,act,en,ar,facet)=>({
   id,speakers:[speaker],channels:['in_person'],act,weight:1,
   continuity:after ? {topic:'window-light',after} : {topic:'window-light'},
-  lines:{en,ar},
+  lines:{en,ar}, ...(facet ? {facets:[facet]} : {}),
 });
 export const APARTMENT_INTENTS=[
   line('group.roxy.window','roxy',null,'ask','Lumi, you’ve been watching that patch of light. What are you looking for?','يا لومي، إنتِ بتبصي على حتّة النور دي من زمان. بتدوري على إيه؟'),
-  line('group.lumi.window','lumi','group.roxy.window','answer','It moves when nobody is looking. I want to see where it goes at dusk.','بيتحرّك لما محدش بيبصّ له. نفسي أشوف بيروح فين وقت الغروب.'),
-  line('group.lumi.accept','lumi','group.help','answer','Together sounds good. We can start before the room goes dark.','سوا أحسن. ممكن نبدأ قبل ما الأوضة تِضلم.'),
+  line('group.lumi.window','lumi','group.roxy.window','answer','Every time I look away, it’s somewhere else. I want to see where it goes at dusk.','كل ما أبصّ بعيد، ألاقيه في حتّة تانية. نفسي أشوف بيروح فين وقت الغروب.','light'),
+  line('group.lumi.window.fire','lumi','group.roxy.window','answer','It keeps slipping away. I’m going to watch it at dusk and catch the last bit.','كل شوية بيفلت مني. هراقبه وقت الغروب لحد ما أشوف آخر حتّة نور.','fire'),
+  line('group.lumi.window.flicker','lumi','group.roxy.window','answer','It was right here a moment ago. I... think I’d like to watch it at dusk.','كان هنا من لحظة. أنا... أظن إني عايزة أراقبه وقت الغروب.','flicker'),
+  line('group.lumi.accept','lumi','group.help','answer','Yes, please. I’d like to see it with you.','آه، ياريت. نفسي أشوفه معاك.','light'),
+  line('group.lumi.accept.fire','lumi','group.help','answer','Then don’t be late. I’m not asking the sun to wait for you.','يبقى ما تتأخرش. مش هطلب من الشمس تستنّاك.','fire'),
+  line('group.lumi.accept.flicker','lumi','group.help','answer','Stay, if you can. I think I’d like the company.','خليك لو تقدر. أظن إني حابة يكون فيه حد جنبي.','flicker'),
   line('group.roxy.give-space','roxy','group.silent','comfort','We can just sit for a minute. We don’t have to fill the quiet.','ممكن نقعد دقيقة بس. مش لازم نملا السكوت كلام.'),
 ];
 const getSession=state=>state.conversations.find(s=>s.id===GROUP_ID);
@@ -41,7 +45,8 @@ function speak(state,s,id,addressee,nextOwner) {
     previousId:s.history.at(-1)?.contentId, turn:s.history.length,
     history:s.history.map((turn,i)=>({id:turn.contentId,turn:i})),
   });
-  const {selected}=resolveIntent(APARTMENT_INTENTS.filter(c=>c.id===id),context,`${s.id}:${s.history.length}`);
+  // Choose among explicit variants for this beat; facet eligibility is a hard resolver rule.
+  const {selected}=resolveIntent(APARTMENT_INTENTS.filter(c=>c.id===id || c.id.startsWith(id+'.')),context,`${s.id}:${s.history.length}`);
   return !!selected && appendTurn(s,{id:`${s.id}:t${s.history.length}`,actor,addressee,contentId:selected.id,...selected.lines,at:atMinute(state)},nextOwner);
 }
 

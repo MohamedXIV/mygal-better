@@ -10,11 +10,11 @@ const apartmentFollowup = {...workFollowup, continuity:{topic:'afternoon',after:
 export const ROXY_SMS_INTENTS = [
   {...apartmentFollowup, id:'roxy.home.tease', act:'tease', lines:{
     en:'Aww, save a little of that energy for me 😘',
-    ar:'يا لطيف، خَلّي لي شوية من الحماس ده 😘',
+    ar:'يا حبيبي، سيب لي شوية من النشاط ده 😘',
   }},
   {...workFollowup, id:'roxy.work.tease', act:'tease', lines:{
     en:'Responsible Milo is surprisingly attractive. Don’t skip dinner!',
-    ar:'ميلو المسؤول جذاب بشكل مفاجئ. لا تنسَ العشاء!',
+    ar:'مين ده، ميلو المسؤول؟ عاجبني الكلام ده. بس اوعى تنسى تتعشّى!',
   }},
   {...workFollowup, id:'roxy.work.company', act:'invite', preferGoal:'seek-company', lines:{
     en:'Look at you being responsible. Got five minutes to text me before you get back to it?',

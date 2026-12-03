@@ -5,7 +5,8 @@ Read this file before modifying the project.
 ## Required context
 - [CONTRIBUTING.md](CONTRIBUTING.md): engineering rules, focused PRs, evidence and current save policy.
 - [docs/SAVE_POLICY.md](docs/SAVE_POLICY.md): pre-pre-alpha; historical save compatibility is optional, current-schema persistence is required.
-- [docs/ROADMAP.md](docs/ROADMAP.md): authoritative active phases and issue links. Finish F0 before N1 features.
+- [docs/ROADMAP.md](docs/ROADMAP.md): authoritative active phases and issue links. F0 and N1 accepted; N2 is active.
+- [docs/N2_LIVING_CHARACTERS.md](docs/N2_LIVING_CHARACTERS.md) and [docs/CHARACTER_VOICE_BIBLE.md](docs/CHARACTER_VOICE_BIBLE.md): active N2 plan and voice/content rules. English quality first; Arabic semantic parity and progressive polish.
 - [docs/DIGITAL_LIFE_DESIGN.md](docs/DIGITAL_LIFE_DESIGN.md): approved owner decisions on digital life, communications, naming, reference projects and Lumi. This governs conflicting legacy assumptions.
 - [docs/CONTEXTUAL_NARRATIVE_ENGINE.md](docs/CONTEXTUAL_NARRATIVE_ENGINE.md): broader CNE architecture; [docs/DIALOGUE_COMMUNICATION.md](docs/DIALOGUE_COMMUNICATION.md) describes the existing legacy boundary, not the target behavior.
 - Read relevant actual code and tests before implementation; historical v2 roadmaps/sync notes are not current implementation evidence.
@@ -19,4 +20,4 @@ Read this file before modifying the project.
 - OrionOS and Away Message are references to study, not dependencies to copy wholesale. See pinned source references in the design document.
 
 ## Work discipline
-Inspect current main and issue state, choose focused change, write tests and documentation, preserve authored assets and current-schema persistence and report actual CI/playtest evidence. Do not mark unimplemented design as shipped. Keep data-driven rules, clear domain boundaries and cohesive modules. Use stable IDs and deterministic simulation where appropriate. Do not bypass F0 gate or merge unverified changes.
+Inspect current main and issue state, choose focused change, write tests and documentation, preserve authored assets and current-schema persistence and report actual CI/playtest evidence. Do not mark unimplemented design as shipped. Keep data-driven rules, clear domain boundaries and cohesive modules. Use stable IDs and deterministic simulation where appropriate. Do not reopen accepted phases gratuitously or merge unverified changes.

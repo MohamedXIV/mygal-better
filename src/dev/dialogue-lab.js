@@ -55,7 +55,7 @@ function playInk(ink,state,knot,lang,ending){
   throw new Error('Unterminated storylet in Lab');
 }
 
-export function runDialogueSlice({ink,seed='window-light',groupChoice='group.help',ending=0,facet='light',dusk=1020,bystander=false}={}) {
+export function runDialogueSlice({ink,seed='window-light',groupChoice='group.help',ending=0,facet='light',groupFacet='light',dusk=1020,bystander=false}={}) {
   let s=createInitialState();
   const timeline=[];
   const note=(id,detail)=>timeline.push({id,detail,day:s.clock.day,minute:s.clock.minutes});
@@ -70,6 +70,7 @@ export function runDialogueSlice({ink,seed='window-light',groupChoice='group.hel
   check(deliverPendingKnockReplies(s)===1&&deliverPendingKnockReplies(s)===0,'final Knock reply, once');
   note('knock.complete','Second round ends without replay.');
   Object.assign(s.facts,{roxy_returned:true,roxy_away:false,lumi_sheltered:true,mira_visiting:false});
+  s.lumi.state=FACETS.includes(groupFacet)?groupFacet:'light';
   check(openApartmentConversation(s,null),'apartment conversation');note('group.open','Roxy asks Lumi; Lumi says she wants to see the dusk light.');
   check(leaveApartmentConversation(s),'group pause');s=roundTrip(s);note('group.paused','Close and reload while Milo’s choice is pending.');
   check(openApartmentConversation(s,null)&&chooseApartmentTurn(s,null,groupChoice),'group resume');

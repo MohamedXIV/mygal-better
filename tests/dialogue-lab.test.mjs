@@ -55,3 +55,14 @@ test('checks all authored catalogs and Ink references, including bilingual branc
   assert.deepEqual(validateLabContent(sources),[]);
   assert.ok(validateLabContent({...sources,ar:sources.ar.replace('=== storylet_dusk_window ===','=== renamed ===')}).some(e=>e.includes('storylet_dusk_window')));
 });
+
+test('Lab independently previews the group facet and the later storylet facet',()=>{
+  const fire=runDialogueSlice({ink,groupFacet:'fire',facet:'fire'});
+  assert.ok(fire.turns.some(t=>t.contentId==='group.lumi.window.fire'));
+  assert.ok(fire.turns.some(t=>t.contentId==='group.lumi.accept.fire'));
+  assert.equal(fire.ink,null);
+  const flicker=runDialogueSlice({ink,groupFacet:'flicker',facet:'light'});
+  assert.ok(flicker.turns.some(t=>t.contentId==='group.lumi.window.flicker'));
+  assert.ok(flicker.ink);
+  assert.equal(flicker.lumiSawPrivateClaim,false);
+});

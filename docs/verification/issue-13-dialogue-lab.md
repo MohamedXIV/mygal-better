@@ -13,3 +13,7 @@ Build checks validate the intent catalog, bilingual slots and required Ink refer
 3. Under **Dusk scene**, read both languages, change the **Ink choice**, and try **Mira enters the room** or the **Fire** facet. Note one line, transition or timing decision that felt wrong (or say the short slice reads naturally).
 
 Record the tester, commit/build, seed, language, path, and feedback on #13. CI is technical evidence only. Keep #13 and parent #2 open until a human playtest is recorded and any blocking feedback is addressed.
+
+## N2 voice preview
+
+The Lab now has separate selectors for Lumi’s facet during the group conversation and at dusk. Change the group facet to Fire or Flicker and read the transcript; the previously accepted Light-only dusk gate remains. A committed line survives a change of facet; a subsequent response uses the live facet. See the Character Voice Bible for English-first writing and Arabic polish rules.
