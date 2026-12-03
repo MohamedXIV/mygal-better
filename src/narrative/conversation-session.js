@@ -10,7 +10,7 @@ const audienceFor = (session, actor) => session.participants.filter(id=>id!==act
 export function createConversation({id, channel, topic, participants, owner}) {
   if (!stableId(id) || !stableId(topic) || !CHANNELS.includes(channel) ||
       !Array.isArray(participants) || participants.length < 2 || new Set(participants).size !== participants.length ||
-      !participants.includes(owner) || !participants.every(actor=>supportsCharacterChannel(actor,channel))) return null;
+      !participants.includes(owner) || !participants.every(actor=>stableId(actor) && supportsCharacterChannel(actor,channel))) return null;
   return {id,channel,topic,participants:[...participants],initialOwner:owner,owner,paused:false,history:[],pending:null};
 }
 

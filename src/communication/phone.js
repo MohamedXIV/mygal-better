@@ -67,10 +67,10 @@ export function replyToPhoneMessage(state, c, mid, rid) {
   const delayed = isContextualSms(c, mid);
   if (delayed && !startContextualSms(state, orig, rp)) return false;
   state.phone.replied[mid] = rid;
-  // The actual SMS exchange is private; being in the room is not evidence.
+  // For delayed texts, sending is not evidence that the recipient read it.
   recordEvent(state.socialMemory, {
-    id: `phone-reply:${mid}`, kind: 'sms_exchange', day: state.clock.day, minute: state.clock.minutes,
-    location: state.world.room, actor: 'milo', participants: ['milo', c], witnesses: ['milo', c], assertion: null,
+    id: `phone-reply:${mid}`, kind: delayed ? 'sms_sent' : 'sms_exchange', day: state.clock.day, minute: state.clock.minutes,
+    location: state.world.room, actor: 'milo', participants: ['milo', c], witnesses: delayed ? ['milo'] : ['milo', c], assertion: null,
   });
   state.phone.threads[c].push({ id: mid + '_m', from: 'milo', en: rp.en, ar: rp.ar });
   if (!delayed) state.phone.threads[c].push({ id: mid + '_r', from: c, en: rp.replyEn, ar: rp.replyAr });

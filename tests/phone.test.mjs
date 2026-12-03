@@ -103,7 +103,8 @@ test('Roxy reply stays pending across save while she is asleep, then delivers ex
   assert.equal(reloaded.phone.unread,unread+1);
   assert.equal(reloaded.conversations[0].pending,null);
   assert.equal(reloaded.conversations[0].history[2].id,'r_init1_r');
-  assert.equal(reloaded.socialMemory.events.filter(e=>e.id==='phone-delivery:r_init1_r').length,1);
+  const sends=reloaded.socialMemory.events.filter(e=>e.id==='phone-reply:r_init1' || e.id==='phone-delivery:r_init1_r');
+  assert.deepEqual(sends.map(e=>e.witnesses),[['milo'],['roxy']]);
   const resumed=migrateState(JSON.parse(JSON.stringify(reloaded)));
   assert.equal(deliverPendingPhoneReplies(resumed),0);
   assert.equal(replyToPhoneMessage(resumed,'roxy','r_init1','ri1_b'),false);
