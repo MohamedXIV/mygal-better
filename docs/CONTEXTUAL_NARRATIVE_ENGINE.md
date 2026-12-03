@@ -13,7 +13,7 @@ Characters decide why, what, when and to whom they speak based on private knowle
 - Directional relationship graph: A→B differs from B→A; track trust, affection, suspicion, rivalry or character-appropriate dimensions. NPCs may interact without player present.
 - Event ledger: stable event ID, type, in-game time, location, actor, participants, witnesses, data and tags. Store observation/disclosure separately; never grant knowledge from a global event by default.
 - Belief ledger: observer, proposition, value, source, confidence, observed time and revision. Distinguish truth, belief, uncertainty and deliberate claims. Roxy may believe Lumi is a cousin while Mira believes she is a girlfriend; Luca learns the truth only when the relevant event is experienced/disclosed. No omniscient retrieval.
-- Episodic, semantic, emotional, conversational and prospective memory are typed projections/retrieval views. Keep promises, unresolved topics and recent mentions. Migrate legacy tags without fabricating timestamps or witnesses.
+- Episodic, semantic, emotional, conversational and prospective memory are typed projections/retrieval views. Keep promises, unresolved topics and recent mentions. If importing legacy tags is useful, do not fabricate timestamps or witnesses. Historical save migration is optional under the [pre-pre-alpha save policy](SAVE_POLICY.md).
 
 ## Decision pipeline
 

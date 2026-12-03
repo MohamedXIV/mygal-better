@@ -1,6 +1,6 @@
 # Active engineering roadmap
 
-Status as of 2026-12-02: v8 source import and build integration; F0 remains in progress. This document supersedes the v2 roadmap as the active engineering plan; historical gameplay decisions are preserved.
+Status as of 2026-12-03: pre-pre-alpha, F0 remains in progress. [Save policy](SAVE_POLICY.md) supersedes historical compatibility requirements. This document supersedes the v2 roadmap as the active engineering plan; historical gameplay decisions are preserved.
 
 ## F0 — Solid engineering foundation ([#1](https://github.com/MohamedXIV/mygal-better/issues/1))
 
@@ -8,12 +8,13 @@ Status as of 2026-12-02: v8 source import and build integration; F0 remains in p
 |---|---|---|
 | 1 | #3 Reconcile source pack with main | Completed: #17 merged; 252/252 v8 source files imported |
 | 2 | #4 Reproducible build and CI | Completed: #17 merged with green locked build, audit and browser smoke |
-| 3 | #5 Characterization tests and migration | 68 tests passed on merged #28; computer and legacy messenger characterization follow-up |
+| 3 | #5 Characterization tests and current-schema persistence | 75 tests passed on merged #31; desktop UI and broader scenario coverage remain |
 | 4 | #6 State/knowledge schema fixes | Completed: #18 merged with canonical state/migration regression tests |
-| 5 | #7 Incremental modular extraction | State, persistence, effects, clock, needs, economy, narrative, NPC policy, navigation, dialogue and phone extracted through #28; computer and legacy messenger extraction follow-up; desktop shell and other boundaries remain |
+| 5 | #7 Incremental modular extraction | State, persistence, effects, clock, needs, economy, narrative, NPC policy, navigation, dialogue, phone, computer and legacy messenger extracted through #31; desktop shell and other boundaries remain |
 | 6 | #8 Harden Ink adapter | Completed: #23/#24 compiled Ink, tag contract and stable-boundary save/resume |
+| 7 | #30 Branding and Lumi canon | Open; apply approved identity and non-digital canon, with clean schema changes allowed |
 
-F0 exit: all above accepted, verified build/CI, save compatibility, EN/AR parity, explicit state ownership and no known blocking regressions. Do not start N1 implementation while F0 remains unaccepted.
+F0 exit: all above accepted, verified build/CI, current-schema save/load (historical saves not a gate), EN/AR parity, explicit state ownership and no known blocking regressions. Do not start N1 implementation while F0 remains unaccepted.
 
 ## N1 — Contextual Narrative Engine ([#2](https://github.com/MohamedXIV/mygal-better/issues/2))
 
@@ -29,7 +30,7 @@ Acceptance: Milo/Roxy/Lumi can sustain a coherent group conversation, remember w
 
 ## Approved digital-life design (2026-12-02)
 
-Read [DIGITAL_LIFE_DESIGN.md](DIGITAL_LIFE_DESIGN.md) before the next OS/communication work. MaxOS, Knock, PostDesk and Horizon are approved player-facing names; retain compatibility with existing IDs. Lumi has no initial phone/account or remote-communication literacy. Study OrionOS and Away Message without wholesale reuse. F0 extracts existing desktop and messaging boundaries; N1 replaces one-shot behavior with availability-driven multi-turn sessions and persistent replies. Branding and Lumi canon reconciliation require deliberate, tested changes; the design-only PR does not implement them.
+Read [DIGITAL_LIFE_DESIGN.md](DIGITAL_LIFE_DESIGN.md) before the next OS/communication work. MaxOS, Knock, PostDesk and Horizon are approved player-facing names; rename obsolete IDs where useful; historical save compatibility is optional. Lumi has no initial phone/account or remote-communication literacy. Study OrionOS and Away Message without wholesale reuse. F0 extracts existing desktop and messaging boundaries; N1 replaces one-shot behavior with availability-driven multi-turn sessions and persistent replies. Branding and Lumi canon reconciliation require deliberate, tested changes; the design-only PR does not implement them.
 
 ## Deferred
 

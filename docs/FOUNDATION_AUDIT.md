@@ -1,5 +1,7 @@
 # Foundation audit — 2026-12-02
 
+**Historical audit:** its compatibility recommendations reflect the original baseline. The [2026-12-03 save policy](SAVE_POLICY.md) supersedes historical save compatibility as an acceptance gate.
+
 ## Evidence and scope
 
 Read-only inspection of GitHub main at `1b3b3be8e751b469a7ecb887426118af86557000`, plus the supplied `mygal_repo_sync_pack_v8.zip` (SHA-256 `0bb77efe08b5c92be408317481938808d309250269a2883fc8efc2a8e4c138b1`). No browser playtest was performed.

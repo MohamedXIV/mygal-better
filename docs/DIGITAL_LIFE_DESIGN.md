@@ -13,7 +13,7 @@ Decision date: 2026-12-02. Status: owner-approved design direction, not implemen
 
 GigBoard may retain its existing name; no decision to rename other apps or hardware brands was made. Names are approved creative working names, not trademark clearance. Preserve the retro 2000s atmosphere; a specific release year, edition, logo, icon design and Knock's suggested two-knock notification sound are illustrative concepts, not fixed canon.
 
-Rename display strings, localized UI, app descriptions and relevant fictional references coherently. Separate stable internal identifiers from player-facing labels. Do not blindly replace every Orion/Pulse/Voyager token, saved key, executable path or app ID; legacy saves and existing internal identifiers (including `state.orion`) must continue to load. Explicit migration/aliases are required if persisted identities change.
+Rename display strings, localized UI, app descriptions and relevant fictional references coherently. Separate stable internal identifiers from player-facing labels. Use coherent names for internal IDs and persisted fields as appropriate. The [2026-12-03 pre-pre-alpha save policy](SAVE_POLICY.md) permits breaking development saves; `state.orion` and legacy app IDs may be renamed without compatibility aliases. Update current-schema persistence and tests, and document intentional breaks.
 
 The computer enriches a character/relationship game; it is not a separate full-scale operating-system simulator. Prefer a compact app platform with explicit state ownership: desktop/window management, virtual machine/resources, virtual files, messaging, mail, web/jobs and settings. Preserve the current useful experience; no new framework or native runtime merely to imitate a reference project.
 
@@ -56,7 +56,7 @@ Technology literacy is narrative-driven, not necessarily a visible meter. Sugges
 
 ### Known legacy conflict
 
-At the baseline before this design decision (main 0c2ab26), `src/communication/phone.js` sends `lu1` after `a1_2_lumi_arrival`, with Lumi claiming to have learned to press the glowing rectangle's letters. Legacy phone UI also includes a Lumi thread slot. These are not authorization for her to possess a phone. Audit Ink, phone UI, old saves and other content for similar contradictions. In the implementation task, replace inappropriate current/future digital contact with a fitting physical interaction/optional note or explicitly authored observed-device moment, preserving narrative intent and EN/AR parity. Do not silently erase old save history; define a backward-compatible migration or legacy handling. This documentation does not change the runtime yet.
+At the baseline before this design decision (main 0c2ab26), `src/communication/phone.js` sends `lu1` after `a1_2_lumi_arrival`, with Lumi claiming to have learned to press the glowing rectangle's letters. Legacy phone UI also includes a Lumi thread slot. These are not authorization for her to possess a phone. Audit Ink, phone UI, current state defaults and other content for similar contradictions. In the implementation task, replace inappropriate current/future digital contact with a fitting physical interaction/optional note or explicitly authored observed-device moment, preserving narrative intent and EN/AR parity. Old development save compatibility is optional; remove contradictory legacy state from the new schema as appropriate, following the save policy. This documentation does not change the runtime yet.
 
 ## 5. Multi-turn CNE conversations and cross-channel continuity
 
@@ -70,12 +70,12 @@ Architecture: channel adapter → conversation orchestration → scoped characte
 
 ## 6. Implementation order and acceptance
 
-F0 (#1/#5/#7): extract current desktop/app state, virtual machine/files/mail, legacy messenger and jobs/economy/UI boundaries without wholesale rewrite. Audit legacy identity keys and saves before changing names. Preserve existing runtime behavior apart from deliberately scoped, tested fixes. Complete F0 acceptance before N1.
+F0 (#1/#5/#7): extract current desktop/app state, virtual machine/files/mail, legacy messenger and jobs/economy/UI boundaries without wholesale rewrite. Rename legacy identity keys coherently under the save policy; do not retain them solely for old saves. Preserve existing runtime behavior apart from deliberately scoped, tested fixes. Complete F0 acceptance before N1.
 
 N1 (#2/#9–#13): establish scoped character mind, activity/device eligibility, persistent session and delivery contracts; build contextual intent and response selection; implement multi-turn and scheduled communication, NPC initiatives, channel-specific rendering and Ink storylets; test a small real gameplay slice before widening. Track branding and Lumi canon reconciliation explicitly so legacy names and contradictory messages are not forgotten. No new external libraries just because the references used them.
 
 Acceptance tests should include:
-- Correct player-facing MaxOS/Knock/PostDesk/Horizon identity in EN/AR; old app keys/saves still load.
+- Correct player-facing MaxOS/Knock/PostDesk/Horizon identity in EN/AR; current app IDs and save/load work; any breaking development-save revision is documented.
 - Lumi not listed as a digital buddy or recipient; no implicit phone/account ownership or new digital message from her; authorized physical alternatives work.
 - A busy/offline character receives an outbound message without immediate fake reply; becomes available and responds appropriately at the scheduled opportunity. Online but unwilling can defer/decline; channel/device differences work.
 - Typing reflects an actual turn, stops correctly on interruption, and does not mutate authoritative state. Closing/reopening windows, saving/loading pending replies and switching channels preserve continuity and prevent duplicate effects.
