@@ -16,6 +16,10 @@ const NEED_GOALS = {
 };
 const NEED_GOAL_TRIGGER = 45;
 
+export function supportsCharacterChannel(actor, channel) {
+  return Object.hasOwn(PROFILES, actor) && PROFILES[actor].channels.includes(channel);
+}
+
 // The profile lists supported channels, not whether a character is reachable now.
 // This view derives goals from live canonical needs instead of storing a second copy.
 export function readCharacterMind(state, actor) {

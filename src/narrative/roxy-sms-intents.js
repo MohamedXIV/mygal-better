@@ -7,8 +7,8 @@ const apartmentFollowup = {...workFollowup, continuity:{topic:'afternoon',after:
 // Bilingual complete turns; these only respond to something Milo just told her.
 export const ROXY_SMS_INTENTS = [
   {...apartmentFollowup, id:'roxy.home.tease', act:'tease', lines:{
-    en:'Aww, keep that energy for when I land 😘',
-    ar:'يا لطيف، احتفظ بهذا الحماس لعودتي 😘',
+    en:'Aww, save a little of that energy for me 😘',
+    ar:'يا لطيف، خَلّي لي شوية من الحماس ده 😘',
   }},
   {...workFollowup, id:'roxy.work.tease', act:'tease', lines:{
     en:'Responsible Milo is surprisingly attractive. Don’t skip dinner!',

@@ -141,6 +141,17 @@ def main():
             work_reply = page.locator('[data-phc="roxy"][data-phm="r_init1"][data-phr="ri1_b"]')
             expect(work_reply).to_have_count(1)
             work_reply.click()
+            assert page.evaluate("""() => {
+                const s = window.MYGAL_TEST.getState();
+                return s.conversations[0].pending.id === 'r_init1_r'
+                    && !s.phone.threads.roxy.some(m => m.id === 'r_init1_r');
+            }""")
+            page.reload(wait_until="load")
+            page.locator("#btn-continue").click()
+            expect(work_reply).to_have_count(0)
+            page.evaluate("window.MYGAL_TEST.advanceMinutes(5)")
+            assert page.evaluate("window.MYGAL_TEST.getState().phone.unread === 1")
+            page.locator("#hud-phone-btn").click()
             roxy = page.evaluate("""() => window.MYGAL_TEST.getState().phone.threads.roxy
                 .find(m => m.id === 'r_init1_r')""")
             assert roxy["intentId"].startswith("roxy.work.")
@@ -161,7 +172,7 @@ def main():
             expect(broken.locator("#btn-new-game")).to_be_disabled()
             broken.close()
             browser.close()
-        print("Browser smoke passed: bundled runtimes, five modular rooms, EN/AR precompiled stories, title, RTL, new game, canvas, choice/line reload, effect non-replay, completed-scene save, MaxOS/Knock/PostDesk desktop, bilingual Roxy contextual SMS and reloaded selection, no Lumi phone contact")
+        print("Browser smoke passed: bundled runtimes, five modular rooms, EN/AR precompiled stories, title, RTL, new game, canvas, choice/line reload, effect non-replay, completed-scene save, MaxOS/Knock/PostDesk desktop, bilingual Roxy SMS sent after pending save/reload with Phone closed, no Lumi phone contact")
     finally:
         server.shutdown()
         server.server_close()

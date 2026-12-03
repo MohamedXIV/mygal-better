@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createInitialState, migrateState } from '../src/simulation/state.js';
-import { syncStoryPhoneMessages, sendPhoneInitiative, replyToPhoneMessage } from '../src/communication/phone.js';
+import { createInitialState, migrateState, periodFromMinutes } from '../src/simulation/state.js';
+import { syncStoryPhoneMessages, sendPhoneInitiative, replyToPhoneMessage, deliverPendingPhoneReplies } from '../src/communication/phone.js';
 
 test('story phone messages are gated, deduplicated and do not rewrite historical variant',()=>{
   const s=createInitialState();
@@ -34,6 +34,7 @@ test('phone reply effects and bilingual transcript are applied exactly once even
   const s=createInitialState();sendPhoneInitiative(s,new Set());
   assert.equal(replyToPhoneMessage(s,'roxy','r_init1','ri1_a'),true);
   assert.equal(s.relationships.roxy.affection,71);assert.equal(s.needs.mood,81);
+  s.clock.minutes+=5; assert.equal(deliverPendingPhoneReplies(s),1);
   assert.equal(s.phone.threads.roxy.at(-2).from,'milo');
   assert.equal(s.phone.threads.roxy.at(-1).from,'roxy');
   assert.ok(s.phone.threads.roxy.at(-1).ar);
@@ -68,6 +69,7 @@ test('Roxy work follow-up uses the contextual bilingual pool and saves the selec
   const twin=migrateState(JSON.parse(JSON.stringify(s)));
   assert.equal(replyToPhoneMessage(s,'roxy','r_init1','ri1_b'),true);
   assert.equal(replyToPhoneMessage(twin,'roxy','r_init1','ri1_b'),true);
+  for (const game of [s,twin]) { game.clock.minutes+=5; assert.equal(deliverPendingPhoneReplies(game),1); }
   const response=s.phone.threads.roxy.at(-1);
   assert.match(response.intentId,/^roxy\.work\./);
   for (const field of ['en','ar']) assert.notEqual(response[field],stale[field==='en'?'replyEn':'replyAr']);
@@ -77,4 +79,35 @@ test('Roxy work follow-up uses the contextual bilingual pool and saves the selec
   assert.deepEqual(resumed.phone.threads.roxy.at(-1),response);
   assert.equal(replyToPhoneMessage(resumed,'roxy','r_init1','ri1_b'),false);
   assert.deepEqual(resumed.phone.threads.roxy.at(-1),response);
+});
+
+test('Roxy reply stays pending across save while she is asleep, then delivers exactly once',()=>{
+  const s=createInitialState();
+  s.clock.minutes=23*60;
+  assert.equal(sendPhoneInitiative(s,new Set()),true);
+  const unread=s.phone.unread;
+  const trust=s.relationships.roxy.trust;
+  assert.equal(replyToPhoneMessage(s,'roxy','r_init1','ri1_b'),true);
+  assert.equal(s.relationships.roxy.trust,trust+6);
+  assert.equal(s.phone.threads.roxy.at(-1).id,'r_init1_m');
+  assert.equal(s.phone.unread,unread);
+  assert.equal(s.conversations[0].pending.id,'r_init1_r');
+  // Deliberately retain an overdue pending turn while the contact is asleep.
+  const reloaded=migrateState(JSON.parse(JSON.stringify(s)));
+  reloaded.clock.minutes+=30;
+  assert.equal(deliverPendingPhoneReplies(reloaded),0);
+  reloaded.clock.day++;
+  reloaded.clock.minutes=8*60;
+  reloaded.clock.period=periodFromMinutes(reloaded.clock.minutes);
+  assert.equal(deliverPendingPhoneReplies(reloaded),1);
+  assert.equal(reloaded.phone.unread,unread+1);
+  assert.equal(reloaded.conversations[0].pending,null);
+  assert.equal(reloaded.conversations[0].history[2].id,'r_init1_r');
+  const sends=reloaded.socialMemory.events.filter(e=>e.id==='phone-reply:r_init1' || e.id==='phone-delivery:r_init1_r');
+  assert.deepEqual(sends.map(e=>e.witnesses),[['milo'],['roxy']]);
+  const resumed=migrateState(JSON.parse(JSON.stringify(reloaded)));
+  assert.equal(deliverPendingPhoneReplies(resumed),0);
+  assert.equal(replyToPhoneMessage(resumed,'roxy','r_init1','ri1_b'),false);
+  assert.equal(resumed.relationships.roxy.trust,trust+6);
+  assert.deepEqual(resumed,reloaded);
 });
