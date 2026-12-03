@@ -6,7 +6,7 @@ import { getNeedRefusal, decayNeeds } from './simulation/needs.js';
 import { spendMoney, earnMoney, payRent, extendRent } from './simulation/economy.js';
 import { createInkAdapter } from './narrative/ink-adapter.js';
 import { parseNarrativeTag } from './narrative/tag-contract.js';
-import { STORY_SEQUENCE } from './narrative/story-sequence.js';
+import { STORY_SEQUENCE, nextStoryBeat } from './narrative/story-sequence.js';
 import { makeSceneCheckpoint, restoreSceneCheckpoint } from './narrative/scene-checkpoint.js';
 import { getCharacterDefinition, getCharacterScale } from './characters/definitions.js';
 import { getRoomNPCs } from './characters/presence.js';
@@ -722,13 +722,15 @@ import { dispatchStorylet, finishStorylet, validStoryletCheckpoint } from './nar
 
   function advanceMinutes(deltaMins, opts = {}) {
     const prevLight = getLightingPeriod();
+    const prevRoster = getActiveNPCsForRoom(state.world.room).map(n=>n.id).join(',');
     const daysAdded = advanceClock(state, deltaMins);
     if (daysAdded > 0) handleDayRolloverMessages();
     state.clock.period = periodFromMinutes(state.clock.minutes);
     decayNeeds(state, deltaMins, opts);
     syncDynamicMessages();
     const nextLight = getLightingPeriod();
-    if (WorldManager.refreshScene && (prevLight !== nextLight || opts.forceRefresh)) WorldManager.refreshScene();
+    const nextRoster = getActiveNPCsForRoom(state.world.room).map(n=>n.id).join(',');
+    if (WorldManager.refreshScene && (prevLight !== nextLight || prevRoster !== nextRoster || opts.forceRefresh)) WorldManager.refreshScene();
     UI.updateHUD();
     if (!opts.skipClosingCheck) checkVenueClosingKickout();
   }
@@ -982,11 +984,7 @@ import { dispatchStorylet, finishStorylet, validStoryletCheckpoint } from './nar
   // 6. STORY SCHEDULER
   // -----------------------------------------------------------------------
 
-  function getNextStoryBeat() {
-    if (state.narrative.completedEvents.includes('a4_3_resolution')) return null;
-    for (const beat of STORY_SEQUENCE) if (!state.narrative.completedEvents.includes(beat.id)) return beat;
-    return null;
-  }
+  function getNextStoryBeat() { return nextStoryBeat(state); }
 
   // -----------------------------------------------------------------------
   // 7. EXPANDED 9-LOCATION WORLD DEFINITIONS

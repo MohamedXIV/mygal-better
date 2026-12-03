@@ -1,4 +1,5 @@
-import { isRoxyAtKnock, knockRoxyOptions, roxyKnockWaitMinutes, sendRoxyKnockChoice } from '../communication/contextual-knock.js';
+import { readChannelAvailability } from '../characters/presence.js';
+import { knockRoxyOptions, roxyKnockWaitMinutes, sendRoxyKnockChoice } from '../communication/contextual-knock.js';
 import { COMPUTER_APPS } from './apps.js';
 import { ensureComputerState, ensureVirtualMachine, readVirtualFile, writeVirtualFile, openMail, setWallpaper } from './state.js';
 import { GIG_CONTRACTS, completeGig, purchaseUpgrade } from './commerce.js';
@@ -106,10 +107,12 @@ export function createAppRenderer({ getState, getLanguage, getCharacterName, adv
       const wait = contextual ? roxyKnockWaitMinutes(state) : 0;
       if (b.unread > 0) acknowledgeMessengerThread(state, bid);
       const stMap = { online: '🟢 Online', away: '🌙 Away', busy: '🎧 Busy' };
+      const presenceLabels = {available:['Available','متاحة'],away:['Away','بعيدة'],busy:['Busy','مشغولة'],offline:['Offline','غير متصلة']};
+      const roxyStatus = presenceLabels[readChannelAvailability(state,'roxy','knock')] ?? presenceLabels.offline;
       body.innerHTML = `<div class="os-knock-grid">
         <div style="border-right:1px solid #c5bfb0;padding-right:6px;display:flex;flex-direction:column;gap:5px;">
           <button class="os-btn" id="pl-status">${stMap[or.status] || stMap.online}</button>
-          ${Object.entries(or.chats).map(([id, c]) => `<button class="os-btn" data-pbud="${id}" style="text-align:left;${id === bid ? 'background:#fff;border-color:#2b5c78;' : ''}" >${getCharacterName(id)}${id==='roxy' ? (isRoxyAtKnock(state) ? (ar?' · متاحة':' · Available') : (ar?' · غير متاحة':' · Away')) : ''}${c.unread > 0 ? ` (${c.unread})` : ''}<div style="font-size:10px;color:#555;font-weight:400;">${ar ? c.awayAr : c.awayEn}</div></button>`).join('')}
+          ${Object.entries(or.chats).map(([id, c]) => `<button class="os-btn" data-pbud="${id}" style="text-align:left;${id === bid ? 'background:#fff;border-color:#2b5c78;' : ''}" >${getCharacterName(id)}${id==='roxy' ? (' · '+roxyStatus[ar?1:0]) : ''}${c.unread > 0 ? ` (${c.unread})` : ''}<div style="font-size:10px;color:#555;font-weight:400;">${ar ? c.awayAr : c.awayEn}</div></button>`).join('')}
         </div>
         <div style="display:flex;flex-direction:column;height:100%;">
           <div style="flex:1;overflow-y:auto;background:#fff;border:1px solid #b5afa0;padding:8px;margin-bottom:6px;">
