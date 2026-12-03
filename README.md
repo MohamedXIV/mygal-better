@@ -2,9 +2,9 @@
 
 An in-development retro 2D life-sim / visual-novel hybrid in Alderbrook, with systemic relationships, secrets, autonomous characters and authored narrative. English and Arabic (RTL).
 
-## Current status — Foundation first
+## Current status — N2 Living Characters
 
-**F0 foundation in progress.** PR #17 reconciled all 252 non-generated v8 source files and established the portable build. Through merged PR #31 the baseline has 75 passing unit tests, an extended browser smoke test and extracted simulation, narrative, NPC, navigation, dialogue, phone and computer boundaries. See [baseline audit](docs/FOUNDATION_AUDIT.md) and [active roadmap](docs/ROADMAP.md).
+**F0 and N1 accepted.** PR #42 delivered the contextual narrative vertical slice, 111 passing tests, browser checks and owner Dialogue Lab acceptance. N2 expands character voice, activity and repeatable everyday conversations. See [baseline audit](docs/FOUNDATION_AUDIT.md) and [active roadmap](docs/ROADMAP.md).
 
 - Runtime today: JavaScript, Phaser, Ink/inkjs, DOM/CSS and Web Audio.
 - Asset/build tooling: Python, Aseprite Lua and, in the v8 pack, Blender scripts.
@@ -28,6 +28,8 @@ Open the printed Vite URL with /mygal.html. The standalone build is dist/mygal.h
 
 ## Documentation
 
+- [N2 Living Characters](docs/N2_LIVING_CHARACTERS.md)
+- [Character Voice Bible](docs/CHARACTER_VOICE_BIBLE.md)
 - [Active roadmap and engineering gates](docs/ROADMAP.md)
 - [Foundation audit and extraction plan](docs/FOUNDATION_AUDIT.md)
 - [Contextual Narrative Engine design](docs/CONTEXTUAL_NARRATIVE_ENGINE.md)
@@ -41,7 +43,7 @@ GitHub Issues are the authoritative backlog. Old issue numbers in historical doc
 
 ## Layout
 
-- `src/engine_bundle.js`: current legacy monolith; do not extend it with new systems before F0.
+- `src/engine_bundle.js`: current legacy monolith; prefer focused domain modules for new systems.
 - `story/{en,ar}/mygal.ink`: authored story and choices.
 - `tools/`: content validation, build and asset generation.
 - `assets/`: source/runtime asset inputs; preserve authored and modular assets.

@@ -1,6 +1,6 @@
 # Active engineering roadmap
 
-Status as of 2026-12-03: pre-pre-alpha. [F0 is accepted](https://github.com/MohamedXIV/mygal-better/issues/1); N1 starts at #9. [Save policy](SAVE_POLICY.md) supersedes historical compatibility requirements. This document supersedes the v2 roadmap as the active engineering plan; historical gameplay decisions are preserved.
+Status as of 2026-12-03: pre-pre-alpha. [F0 is accepted](https://github.com/MohamedXIV/mygal-better/issues/1); [N1 is accepted](https://github.com/MohamedXIV/mygal-better/issues/2) after PR #42 (111 tests and owner Dialogue Lab acceptance); N2 is active. [Save policy](SAVE_POLICY.md) supersedes historical compatibility requirements. This document supersedes the v2 roadmap as the active engineering plan; historical gameplay decisions are preserved.
 
 ## F0 — Solid engineering foundation ([#1](https://github.com/MohamedXIV/mygal-better/issues/1))
 
@@ -10,7 +10,7 @@ Status as of 2026-12-03: pre-pre-alpha. [F0 is accepted](https://github.com/Moha
 | 2 | #4 Reproducible build and CI | Completed: #17 merged with green locked build, audit and browser smoke |
 | 3 | #5 Characterization tests and current-schema persistence | Characterization covers current saves, core state/effects, EN/AR Ink and communication; new browser regression covers desktop lifecycle and Notepad reload |
 | 4 | #6 State/knowledge schema fixes | Completed: #18 merged with canonical state/migration regression tests |
-| 5 | #7 Incremental modular extraction | State, persistence, effects, clock, needs, economy, narrative, NPC policy, navigation, dialogue, phone, computer and legacy messenger extracted through #31; #34 extracted desktop shell and window manager; app presentation follows in the F0 acceptance candidate |
+| 5 | #7 Incremental modular extraction | State, persistence, effects, clock, needs, economy, narrative, NPC policy, navigation, dialogue, phone, computer and legacy messenger extracted through #31; #34 extracted desktop shell and window manager; app presentation extracted in #35 |
 | 6 | #8 Harden Ink adapter | Completed: #23/#24 compiled Ink, tag contract and stable-boundary save/resume |
 | 7 | #30 Branding and Lumi canon | Completed: #33 merged canonical MaxOS IDs, physical Lumi arrival and v3 saves |
 
@@ -28,13 +28,17 @@ F0 acceptance: #35 merged after 81 unit tests, the standalone build and Chromium
 
 Acceptance: Milo/Roxy/Lumi can sustain a coherent group conversation, remember witnessed events, preserve incompatible cover stories, continue across channels, and trigger an eligible authored scene. Explain decisions and repeat the session using a seed. Test both languages and playtest before widening scope.
 
+## N2 — Living Characters ([#43](https://github.com/MohamedXIV/mygal-better/issues/43))
+
+See [active N2 design](N2_LIVING_CHARACTERS.md) and [Character Voice Bible](CHARACTER_VOICE_BIBLE.md). #44 voice/facets first; #45 activity; #46 reusable sessions; #47 timing/typing/outreach; #48 physical/group dialogue; #49 ambient storylets; #50 playable-day acceptance. English natural writing first, Arabic semantic parity and progressive polish. N1 is a completed slice, not complete game-wide coverage.
+
 ## Approved digital-life design (2026-12-02)
 
-Read [DIGITAL_LIFE_DESIGN.md](DIGITAL_LIFE_DESIGN.md) before the next OS/communication work. MaxOS, Knock, PostDesk and Horizon are approved player-facing names; rename obsolete IDs where useful; historical save compatibility is optional. Lumi has no initial phone/account or remote-communication literacy. Study OrionOS and Away Message without wholesale reuse. F0 extracts existing desktop and messaging boundaries; N1 replaces one-shot behavior with availability-driven multi-turn sessions and persistent replies. Branding and Lumi canon reconciliation require deliberate, tested changes; the design-only PR does not implement them.
+Read [DIGITAL_LIFE_DESIGN.md](DIGITAL_LIFE_DESIGN.md) before the next OS/communication work. MaxOS, Knock, PostDesk and Horizon are approved player-facing names; rename obsolete IDs where useful; historical save compatibility is optional. Lumi has no initial phone/account or remote-communication literacy. Study OrionOS and Away Message without wholesale reuse. F0 completed desktop and branding/canon work; N1 demonstrated multi-turn sessions and persistent replies in a targeted slice. N2 expands that behavior into ordinary gameplay.
 
 ## Deferred
 
-New rooms, additional jobs, character creator, new endings, more assets and broader autonomous-world features are not F0 requirements. Preserve existing features; revisit after the N1 slice. Do not migrate Phaser, adopt a runtime LLM, or rewrite the game wholesale without a separate decision.
+New rooms, additional jobs, character creator, new endings and more assets are not N2 requirements. Preserve existing features and prioritize the playable-day slice. Do not migrate Phaser, adopt a runtime LLM, or rewrite the game wholesale without a separate decision.
 
 ## Tracking
 
