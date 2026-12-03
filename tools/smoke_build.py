@@ -124,6 +124,17 @@ def main():
             page.locator("#hud-phone-btn").click()
             assert not page.locator(".msg-sender").filter(has_text="Lumi").count()
             assert page.evaluate("!Object.hasOwn(window.MYGAL_TEST.getState().phone.threads,'lumi')")
+            reply = page.locator('[data-phc="luca"][data-phm="l1"][data-phr="l1_a"]')
+            expect(reply).to_have_count(1)
+            reply.click()
+            expect(reply).to_have_count(0)
+            page.reload(wait_until="load")
+            page.locator("#btn-continue").click()
+            events = page.evaluate("""() => window.MYGAL_TEST.getState().socialMemory.events
+                .filter(e => e.id === 'phone-reply:l1')""")
+            assert len(events) == 1
+            assert events[0]["kind"] == "sms_exchange"
+            assert events[0]["witnesses"] == ["milo", "luca"]
             assert not errors, errors
             broken = browser.new_page()
             broken.route("https://**/*", lambda route: route.abort())

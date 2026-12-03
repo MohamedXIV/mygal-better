@@ -1,3 +1,4 @@
+import { recordEvent } from '../narrative/social-memory.js';
 import { clampStat, addNeed } from '../simulation/effects.js';
 
 function addPhoneMsg(state, contact, id, en, ar) {
@@ -62,6 +63,11 @@ export function replyToPhoneMessage(state, c, mid, rid) {
   const rp = orig && orig.replies ? orig.replies.find((x) => x.id === rid) : null;
   if (!rp || Object.hasOwn(state.phone.replied, mid)) return false;
   state.phone.replied[mid] = rid;
+  // The actual SMS exchange is private; being in the room is not evidence.
+  recordEvent(state.socialMemory, {
+    id: `phone-reply:${mid}`, kind: 'sms_exchange', day: state.clock.day, minute: state.clock.minutes,
+    location: state.world.room, actor: 'milo', participants: ['milo', c], witnesses: ['milo', c], assertion: null,
+  });
   state.phone.threads[c].push({ id: mid + '_m', from: 'milo', en: rp.en, ar: rp.ar });
   state.phone.threads[c].push({ id: mid + '_r', from: c, en: rp.replyEn, ar: rp.replyAr });
   if (rp.eff === 'roxy_pos') { state.relationships.roxy.affection = clampStat(state.relationships.roxy.affection + 6); addNeed(state, 'mood', 6); }
