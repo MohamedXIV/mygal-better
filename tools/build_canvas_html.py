@@ -426,24 +426,24 @@ def main():
     }}
 
 
-    .orion-shell {{
+    .maxos-shell {{
       border: 2px solid #594b3e; border-radius: 12px; overflow: hidden; background: #1c1917;
       box-shadow: inset 0 0 18px rgba(0,0,0,0.45);
     }}
-    .orion-topbar {{
+    .maxos-topbar {{
       display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
       padding: 7px 12px; background: linear-gradient(90deg, #2b241e, #362c24); border-bottom: 1px solid #524438;
       font-size: 0.78rem; color: #fde68a; font-weight: 800;
     }}
-    .orion-tabs {{
+    .maxos-tabs {{
       display: flex; gap: 6px; padding: 8px 10px; background: #231d18; border-bottom: 1px solid #3f342a; flex-wrap: wrap;
     }}
-    .orion-tab {{
+    .maxos-tab {{
       padding: 6px 11px; border-radius: 8px; border: 1px solid #4c3e32; background: #2f2721;
       color: #e6dac8; font-size: 0.78rem; font-weight: 800; cursor: pointer;
     }}
-    .orion-tab.active {{ background: #f6b756; color: #1b140d; border-color: #fde68a; }}
-    .orion-body {{ padding: 12px; min-height: 290px; }}
+    .maxos-tab.active {{ background: #f6b756; color: #1b140d; border-color: #fde68a; }}
+    .maxos-body {{ padding: 12px; min-height: 290px; }}
     .away-layout {{ display: grid; grid-template-columns: 165px 1fr; gap: 10px; }}
     @media (max-width: 560px) {{ .away-layout {{ grid-template-columns: 1fr; }} }}
     .away-buddies {{ display: flex; flex-direction: column; gap: 6px; }}
@@ -473,75 +473,75 @@ def main():
     }}
 
 
-    /* === OrionOS 6.0 Full-Screen Diegetic Virtual Computer (Authentic Circa-2006 Chrome) === */
-    #orion-overlay {{
+    /* === MaxOS 6.0 Full-Screen Diegetic Virtual Computer (Authentic Circa-2006 Chrome) === */
+    #maxos-overlay {{
       position: fixed; inset: 0; z-index: 90; background: radial-gradient(circle at 50% 45%, #16181c 0%, #07080a 100%);
       display: flex; align-items: center; justify-content: center; padding: 10px;
       font-family: 'Tahoma', 'MS Sans Serif', 'Verdana', sans-serif; direction: ltr;
     }}
-    #orion-overlay.hidden {{ display: none !important; }}
-    #orion-monitor {{
+    #maxos-overlay.hidden {{ display: none !important; }}
+    #maxos-monitor {{
       position: relative; width: min(1060px, 98vw); height: min(668px, 95vh);
       border-radius: 10px 10px 14px 14px; border: 12px solid #c9c3b3; border-bottom-width: 28px;
       background: #0b0d10;
       box-shadow: 0 28px 70px rgba(0,0,0,0.88), inset 0 0 0 3px #423f38, 0 0 0 2px #7c776b;
       overflow: visible; display: flex; flex-direction: column;
     }}
-    #orion-monitor::after {{
+    #maxos-monitor::after {{
       content: "ORION  TRINITRON-17"; position: absolute; bottom: -22px; left: 50%; transform: translateX(-50%);
       font-size: 10px; font-weight: 900; letter-spacing: 0.24em; color: #5c574d;
       text-shadow: 0 1px 0 rgba(255,255,255,0.45); pointer-events: none;
     }}
-    .orion-led {{
+    .maxos-led {{
       position: absolute; bottom: -20px; right: 16px; width: 10px; height: 6px; border-radius: 2px;
       background: #4ade80; box-shadow: 0 0 8px #4ade80, inset 0 1px 1px #d9ffe6; border: 1px solid #2b4a36;
       z-index: 50; pointer-events: none;
     }}
-    .orion-screen-wrap {{
+    .maxos-screen-wrap {{
       position: relative; flex: 1; overflow: hidden; display: flex; flex-direction: column;
       border: 2px inset #222; background: #0a0c0e;
     }}
-    .orion-screen-wrap::after {{
+    .maxos-screen-wrap::after {{
       content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 45;
       background: repeating-linear-gradient(0deg, rgba(0,0,0,0.06) 0px, rgba(0,0,0,0.06) 1px, transparent 1px, transparent 3px);
     }}
-    #orion-boot {{
+    #maxos-boot {{
       position: absolute; inset: 0; z-index: 40; background: #05080a; color: #b8d8be;
       font-family: 'Courier New', monospace; font-size: 13px; padding: 24px 28px;
       display: flex; flex-direction: column; gap: 5px; line-height: 1.5;
       text-shadow: 0 0 6px rgba(126, 224, 129, 0.35);
     }}
-    #orion-boot.hidden {{ display: none; }}
-    #orion-desktop {{
+    #maxos-boot.hidden {{ display: none; }}
+    #maxos-desktop {{
       position: relative; flex: 1; overflow: hidden; user-select: none;
       background:
         radial-gradient(ellipse at 72% 82%, rgba(232, 184, 114, 0.20) 0%, transparent 52%),
         linear-gradient(172deg, #163b4d 0%, #1d546b 46%, #2a6c78 72%, #1a3d46 72.5%, #122930 100%);
     }}
-    #orion-desktop.wp-olive {{
+    #maxos-desktop.wp-olive {{
       background:
         radial-gradient(ellipse at 70% 78%, rgba(236, 206, 134, 0.22) 0%, transparent 50%),
         linear-gradient(172deg, #2d4234 0%, #44624c 52%, #293e2e 52.5%, #1c2b20 100%);
     }}
-    #orion-desktop.wp-slate {{
+    #maxos-desktop.wp-slate {{
       background:
         repeating-linear-gradient(45deg, rgba(255,255,255,0.02) 0px, rgba(255,255,255,0.02) 2px, transparent 2px, transparent 6px),
         linear-gradient(180deg, #323c48 0%, #242c36 100%);
     }}
-    .orion-icons {{
+    .maxos-icons {{
       position: absolute; top: 14px; left: 12px; display: flex; flex-direction: column;
       flex-wrap: wrap; max-height: calc(100% - 24px); gap: 8px; z-index: 2;
     }}
-    .orion-dicon {{
+    .maxos-dicon {{
       width: 78px; padding: 5px 3px; border: 1px dotted transparent;
       background: transparent; color: #f6f4ec; cursor: pointer;
       display: flex; flex-direction: column; align-items: center; gap: 4px;
       text-shadow: 1px 1px 1px rgba(0,0,0,0.95); font-size: 11px; font-weight: 400; text-align: center;
     }}
-    .orion-dicon:hover {{ background: rgba(255,255,255,0.10); }}
-    .orion-dicon.sel {{ background: rgba(27, 77, 99, 0.72); border-color: #e6dfd0; }}
-    .orion-dicon svg {{ width: 32px; height: 32px; image-rendering: pixelated; filter: drop-shadow(1px 2px 1px rgba(0,0,0,0.55)); }}
-    .orion-win {{
+    .maxos-dicon:hover {{ background: rgba(255,255,255,0.10); }}
+    .maxos-dicon.sel {{ background: rgba(27, 77, 99, 0.72); border-color: #e6dfd0; }}
+    .maxos-dicon svg {{ width: 32px; height: 32px; image-rendering: pixelated; filter: drop-shadow(1px 2px 1px rgba(0,0,0,0.55)); }}
+    .maxos-win {{
       position: absolute; min-width: 320px; min-height: 220px;
       background: #dbd6c8; color: #16181a;
       border-top: 2px solid #f7f4ec; border-left: 2px solid #f7f4ec;
@@ -549,76 +549,76 @@ def main():
       box-shadow: 3px 5px 14px rgba(0,0,0,0.58);
       display: flex; flex-direction: column; overflow: hidden;
     }}
-    .orion-win.inactive {{ box-shadow: 2px 3px 8px rgba(0,0,0,0.35); }}
-    .orion-win-bar {{
+    .maxos-win.inactive {{ box-shadow: 2px 3px 8px rgba(0,0,0,0.35); }}
+    .maxos-win-bar {{
       height: 24px; padding: 0 4px 0 6px; cursor: move; flex-shrink: 0;
       background: linear-gradient(90deg, #184a63 0%, #2b6f8a 65%, #4a8aa0 100%); color: #ffffff;
       display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 700;
       border-bottom: 1px solid #103242;
     }}
-    .orion-win.inactive .orion-win-bar {{ background: linear-gradient(90deg, #7c7a72 0%, #9b988e 100%); color: #e4e1d8; }}
-    .orion-win-title {{ display: flex; align-items: center; gap: 5px; }}
-    .orion-win-title svg {{ width: 14px; height: 14px; }}
-    .orion-win-btns {{ display: flex; gap: 3px; }}
-    .orion-wbtn {{
+    .maxos-win.inactive .maxos-win-bar {{ background: linear-gradient(90deg, #7c7a72 0%, #9b988e 100%); color: #e4e1d8; }}
+    .maxos-win-title {{ display: flex; align-items: center; gap: 5px; }}
+    .maxos-win-title svg {{ width: 14px; height: 14px; }}
+    .maxos-win-btns {{ display: flex; gap: 3px; }}
+    .maxos-wbtn {{
       width: 18px; height: 17px; border-top: 1px solid #fff; border-left: 1px solid #fff;
       border-right: 1px solid #4a473e; border-bottom: 1px solid #4a473e;
       background: #dbd6c8; color: #16181a; font-weight: 900; font-size: 10px; cursor: pointer; line-height: 1; padding: 0;
     }}
-    .orion-wbtn:active {{ border-top-color: #4a473e; border-left-color: #4a473e; border-right-color: #fff; border-bottom-color: #fff; }}
-    .orion-wbtn.cls {{ background: #c9584a; color: #fff; border-top-color: #f09b90; border-left-color: #f09b90; border-right-color: #632119; border-bottom-color: #632119; }}
-    .orion-menubar {{
+    .maxos-wbtn:active {{ border-top-color: #4a473e; border-left-color: #4a473e; border-right-color: #fff; border-bottom-color: #fff; }}
+    .maxos-wbtn.cls {{ background: #c9584a; color: #fff; border-top-color: #f09b90; border-left-color: #f09b90; border-right-color: #632119; border-bottom-color: #632119; }}
+    .maxos-menubar {{
       display: flex; gap: 10px; padding: 2px 8px; background: #dbd6c8; border-bottom: 1px solid #a8a293;
       font-size: 11px; color: #222; flex-shrink: 0;
     }}
-    .orion-win-body {{ flex: 1; overflow: auto; padding: 8px; font-size: 11.5px; background: #e6e2d6; }}
-    .orion-statusbar {{
+    .maxos-win-body {{ flex: 1; overflow: auto; padding: 8px; font-size: 11.5px; background: #e6e2d6; }}
+    .maxos-statusbar {{
       height: 20px; padding: 0 8px; background: #d4cfc0; border-top: 1px solid #a8a293;
       display: flex; align-items: center; justify-content: space-between; font-size: 10px; color: #3d3a33; flex-shrink: 0;
     }}
-    #orion-taskbar {{
+    #maxos-taskbar {{
       height: 30px; background: linear-gradient(180deg, #e4e0d3 0%, #c8c2b2 100%);
       border-top: 2px solid #f7f4ec; display: flex; align-items: center; gap: 5px;
       padding: 0 5px; flex-shrink: 0; z-index: 30; color: #16181a;
     }}
-    #orion-start-btn {{
+    #maxos-start-btn {{
       height: 23px; padding: 0 10px; border-top: 2px solid #6ab0c9; border-left: 2px solid #6ab0c9;
       border-right: 2px solid #103242; border-bottom: 2px solid #103242;
       background: linear-gradient(180deg, #2b6f8a, #194c63); color: #fff;
       font-weight: 800; font-size: 11px; cursor: pointer; letter-spacing: 0.02em;
     }}
-    #orion-task-list {{ display: flex; gap: 3px; flex: 1; overflow-x: auto; }}
-    .orion-tbtn {{
+    #maxos-task-list {{ display: flex; gap: 3px; flex: 1; overflow-x: auto; }}
+    .maxos-tbtn {{
       height: 22px; padding: 0 8px; border-top: 1px solid #fff; border-left: 1px solid #fff;
       border-right: 1px solid #59554a; border-bottom: 1px solid #59554a;
       background: #dbd6c8; color: #16181a; font-size: 11px; font-weight: 700; cursor: pointer;
       display: flex; align-items: center; gap: 4px; white-space: nowrap;
     }}
-    .orion-tbtn svg {{ width: 13px; height: 13px; }}
-    .orion-tbtn.active {{
+    .maxos-tbtn svg {{ width: 13px; height: 13px; }}
+    .maxos-tbtn.active {{
       background: #edeae0; border-top: 1px solid #59554a; border-left: 1px solid #59554a;
       border-right: 1px solid #fff; border-bottom: 1px solid #fff;
     }}
-    #orion-tray {{
+    #maxos-tray {{
       display: flex; align-items: center; gap: 8px; padding: 2px 8px; height: 22px;
       background: #cfc9b9; border-top: 1px solid #7d776a; border-left: 1px solid #7d776a;
       border-right: 1px solid #f7f4ec; border-bottom: 1px solid #f7f4ec; font-size: 10.5px; font-weight: 700;
     }}
-    #orion-start-menu {{
+    #maxos-start-menu {{
       position: absolute; bottom: 30px; left: 4px; width: 225px; z-index: 35;
       background: #dbd6c8; border-top: 2px solid #f7f4ec; border-left: 2px solid #f7f4ec;
       border-right: 2px solid #4a473e; border-bottom: 2px solid #4a473e;
       box-shadow: 4px 6px 18px rgba(0,0,0,0.6); overflow: hidden;
     }}
-    #orion-start-menu.hidden {{ display: none; }}
-    .orion-sm-hdr {{ background: linear-gradient(90deg, #184a63, #2b6f8a); color: #fff; padding: 7px 10px; font-weight: 800; font-size: 11.5px; }}
-    .orion-sm-item {{
+    #maxos-start-menu.hidden {{ display: none; }}
+    .maxos-sm-hdr {{ background: linear-gradient(90deg, #184a63, #2b6f8a); color: #fff; padding: 7px 10px; font-weight: 800; font-size: 11.5px; }}
+    .maxos-sm-item {{
       width: 100%; text-align: left; padding: 6px 10px; border: none; background: transparent;
       color: #16181a; font-size: 11.5px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 7px;
     }}
-    .orion-sm-item svg {{ width: 16px; height: 16px; }}
-    .orion-sm-item:hover {{ background: #1e5975; color: #fff; }}
-    .orion-sm-sep {{ height: 1px; background: #a8a293; border-bottom: 1px solid #f7f4ec; margin: 2px 6px; }}
+    .maxos-sm-item svg {{ width: 16px; height: 16px; }}
+    .maxos-sm-item:hover {{ background: #1e5975; color: #fff; }}
+    .maxos-sm-sep {{ height: 1px; background: #a8a293; border-bottom: 1px solid #f7f4ec; margin: 2px 6px; }}
     .os-btn {{
       padding: 3px 9px; border-top: 1px solid #fff; border-left: 1px solid #fff;
       border-right: 1px solid #59554a; border-bottom: 1px solid #59554a;
@@ -640,10 +640,10 @@ def main():
     .os-urlbar {{ display: flex; gap: 4px; margin-bottom: 6px; align-items: center; }}
     .os-urlbar input {{ flex: 1; padding: 3px 6px; border: 2px inset #7d776a; background: #fff; font-size: 11px; font-family: 'Courier New', monospace; }}
     .os-webpage {{ background: #fff; border: 2px inset #7d776a; padding: 10px; min-height: 220px; line-height: 1.45; font-family: 'Verdana', sans-serif; font-size: 11px; }}
-    .os-pulse-grid {{ display: grid; grid-template-columns: 148px 1fr; gap: 7px; height: 100%; }}
-    .os-pulse-msg {{ padding: 5px 7px; margin-bottom: 4px; font-size: 11px; line-height: 1.4; border-bottom: 1px dotted #d6d0c0; }}
-    .os-pulse-msg.them strong {{ color: #184a63; }}
-    .os-pulse-msg.me strong {{ color: #7a3e1a; }}
+    .os-knock-grid {{ display: grid; grid-template-columns: 148px 1fr; gap: 7px; height: 100%; }}
+    .os-knock-msg {{ padding: 5px 7px; margin-bottom: 4px; font-size: 11px; line-height: 1.4; border-bottom: 1px dotted #d6d0c0; }}
+    .os-knock-msg.them strong {{ color: #184a63; }}
+    .os-knock-msg.me strong {{ color: #7a3e1a; }}
 
     .highlight-box {{ background: #332a22; border-inline-start: 3px solid var(--amber); padding: 9px 12px; border-radius: 8px; font-size: 0.9rem; }}
     .clean-list {{ padding-inline-start: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 0.88rem; line-height: 1.5; }}
@@ -788,23 +788,23 @@ def main():
 
     <!-- Modal Backdrop -->
     
-    <div id="orion-overlay" class="hidden">
-      <div id="orion-monitor">
-        <div class="orion-led" title="Power ON"></div>
-        <div class="orion-screen-wrap">
-        <div id="orion-boot" class="hidden"></div>
-        <div id="orion-desktop">
-          <div class="orion-icons" id="orion-icons"></div>
-          <div id="orion-windows"></div>
-          <div id="orion-start-menu" class="hidden"></div>
+    <div id="maxos-overlay" class="hidden">
+      <div id="maxos-monitor">
+        <div class="maxos-led" title="Power ON"></div>
+        <div class="maxos-screen-wrap">
+        <div id="maxos-boot" class="hidden"></div>
+        <div id="maxos-desktop">
+          <div class="maxos-icons" id="maxos-icons"></div>
+          <div id="maxos-windows"></div>
+          <div id="maxos-start-menu" class="hidden"></div>
         </div>
-        <div id="orion-taskbar">
-          <button id="orion-start-btn">✦ Start</button>
-          <div id="orion-task-list"></div>
-          <div id="orion-tray">
+        <div id="maxos-taskbar">
+          <button id="maxos-start-btn">✦ Start</button>
+          <div id="maxos-task-list"></div>
+          <div id="maxos-tray">
             <span title="Alderbrook DSL 512 Kbps">DSL 512k</span>
-            <span id="orion-tray-ram">RAM</span>
-            <span id="orion-tray-clock">08:30 AM</span>
+            <span id="maxos-tray-ram">RAM</span>
+            <span id="maxos-tray-clock">08:30 AM</span>
           </div>
         </div>
         </div>

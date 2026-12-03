@@ -17,7 +17,7 @@ import { getTodayWeather as townWeather, getTodayNewspaper as townNews, getFeatu
 import { createDialogueEngine } from './narrative/dialogue-engine.js';
 import { syncStoryPhoneMessages, sendPhoneInitiative, replyToPhoneMessage } from './communication/phone.js';
 import { ensureComputerState, ensureVirtualMachine, readVirtualFile, writeVirtualFile, openMail, setWallpaper } from './computer/state.js';
-import { COMPUTER_APPS as ORION_APPS, getUsedRamMB, getCpuPct } from './computer/apps.js';
+import { COMPUTER_APPS, getUsedRamMB, getCpuPct } from './computer/apps.js';
 import { GIG_CONTRACTS, completeGig, purchaseUpgrade } from './computer/commerce.js';
 import { LEGACY_MESSENGER_REPLIES as AWAY_REPLIES, handleMessengerRollover, sendLegacyMessengerReply, acknowledgeMessengerThread, cycleMessengerStatus } from './communication/legacy-messenger.js';
 
@@ -904,19 +904,19 @@ import { LEGACY_MESSENGER_REPLIES as AWAY_REPLIES, handleMessengerRollover, send
   };
 
   // =========================================================================
-  // OrionOS Virtual Desktop + AwayMsg Live Chat (Reply Timing) + GigBoard
+  // MaxOS Virtual Desktop + Knock legacy chat + GigBoard
   // =========================================================================
-  function ensureOrionState() { return ensureComputerState(state); }
+  function ensureMaxOSState() { return ensureComputerState(state); }
 
   function handleDayRolloverMessages() { handleMessengerRollover(state); }
 
   // =========================================================================
-  // OrionOS 6.0 — True Full-Screen Diegetic Virtual Computer
+  // MaxOS 6.0 — True Full-Screen Diegetic Virtual Computer
   // BIOS POST -> Virtual Kernel (CPU/RAM/Disk/Processes/FS) -> Draggable WM -> 7 Apps
   // =========================================================================
-  function ensureOrionVM() { return ensureVirtualMachine(state); }
+  function ensureMaxOSVM() { return ensureVirtualMachine(state); }
 
-  const OrionOS = {
+  const MaxOS = {
     isOpen: false,
     nextPid: 104,
     nextZ: 10,
@@ -929,27 +929,27 @@ import { LEGACY_MESSENGER_REPLIES as AWAY_REPLIES, handleMessengerRollover, send
     getCpuPct() { return getCpuPct(this.windows); },
 
     open() {
-      const ov = document.getElementById('orion-overlay');
+      const ov = document.getElementById('maxos-overlay');
       if (!ov) return;
       this.isOpen = true;
       WorldManager.paused = true;
       ov.classList.remove('hidden');
       this.bindShellOnce();
-      const vm = ensureOrionVM();
+      const vm = ensureMaxOSVM();
       this.applyWallpaper(vm.wallpaper);
       if (!vm.booted) this.runBootSequence();
       else {
-        document.getElementById('orion-boot').classList.add('hidden');
+        document.getElementById('maxos-boot').classList.add('hidden');
         this.renderDesktop();
       }
     },
 
     close(shutdown = false) {
-      const ov = document.getElementById('orion-overlay');
+      const ov = document.getElementById('maxos-overlay');
       if (ov) ov.classList.add('hidden');
-      document.getElementById('orion-start-menu')?.classList.add('hidden');
+      document.getElementById('maxos-start-menu')?.classList.add('hidden');
       if (shutdown) {
-        ensureOrionVM().booted = false;
+        ensureMaxOSVM().booted = false;
         this.windows = [];
         this.activeWinId = null;
       }
@@ -959,18 +959,18 @@ import { LEGACY_MESSENGER_REPLIES as AWAY_REPLIES, handleMessengerRollover, send
     },
 
     runBootSequence() {
-      const bootEl = document.getElementById('orion-boot');
-      const vm = ensureOrionVM();
+      const bootEl = document.getElementById('maxos-boot');
+      const vm = ensureMaxOSVM();
       bootEl.classList.remove('hidden');
       bootEl.innerHTML = '';
       const lines = [
-        'OrionBIOS v2.64 (C) 2006 Orion Microsystems Inc.',
+        'System BIOS v2.64 (C) 2006 Orion Microsystems Inc.',
         `CPU: ${vm.hw.cpu} ... OK`,
         `Memory Test: ${vm.hw.ramMB} MB SDRAM ... OK`,
         `Primary Master: ORION-HDD ${vm.hw.diskGB}GB ATA/100 ... MOUNTED (C:/)`,
         'Network Adapter: Alderbrook DSL 512 Kbps ... LINK UP',
         `Booting ${vm.hw.os} Virtual Kernel...`,
-        '[  OK  ] Started orion.kernel (PID 1, 64 MB)',
+        '[  OK  ] Started maxos.kernel (PID 1, 64 MB)',
         '[  OK  ] Started explorer.shell (PID 2, 38 MB)',
         'Welcome, Milo Moretti. (Click anywhere to skip)',
       ];
@@ -981,7 +981,7 @@ import { LEGACY_MESSENGER_REPLIES as AWAY_REPLIES, handleMessengerRollover, send
         done = true;
         vm.booted = true;
         bootEl.classList.add('hidden');
-        if (this.windows.length === 0) this.launchApp('pulse');
+        if (this.windows.length === 0) this.launchApp('knock');
         this.renderDesktop();
       };
       bootEl.onclick = finish;
@@ -1001,7 +1001,7 @@ import { LEGACY_MESSENGER_REPLIES as AWAY_REPLIES, handleMessengerRollover, send
     },
 
     applyWallpaper(wp) {
-      const d = document.getElementById('orion-desktop');
+      const d = document.getElementById('maxos-desktop');
       if (!d) return;
       d.classList.remove('wp-olive', 'wp-slate');
       if (wp === 'olive') d.classList.add('wp-olive');
@@ -1011,14 +1011,14 @@ import { LEGACY_MESSENGER_REPLIES as AWAY_REPLIES, handleMessengerRollover, send
     bindShellOnce() {
       if (this._bound) return;
       this._bound = true;
-      document.getElementById('orion-start-btn').addEventListener('click', (e) => {
+      document.getElementById('maxos-start-btn').addEventListener('click', (e) => {
         e.stopPropagation();
-        document.getElementById('orion-start-menu').classList.toggle('hidden');
+        document.getElementById('maxos-start-menu').classList.toggle('hidden');
       });
-      document.getElementById('orion-desktop').addEventListener('mousedown', (e) => {
-        if (e.target.id === 'orion-desktop') {
+      document.getElementById('maxos-desktop').addEventListener('mousedown', (e) => {
+        if (e.target.id === 'maxos-desktop') {
           this.selectedIcon = null;
-          document.getElementById('orion-start-menu').classList.add('hidden');
+          document.getElementById('maxos-start-menu').classList.add('hidden');
           this.renderIcons();
         }
       });
@@ -1026,18 +1026,18 @@ import { LEGACY_MESSENGER_REPLIES as AWAY_REPLIES, handleMessengerRollover, send
         if (!this.drag) return;
         const win = this.windows.find((w) => w.pid === this.drag.pid);
         if (!win) return;
-        const desk = document.getElementById('orion-desktop').getBoundingClientRect();
+        const desk = document.getElementById('maxos-desktop').getBoundingClientRect();
         win.x = Math.max(0, Math.min(desk.width - 120, e.clientX - this.drag.ox));
         win.y = Math.max(0, Math.min(desk.height - 40, e.clientY - this.drag.oy));
-        const el = document.querySelector(`.orion-win[data-pid="${win.pid}"]`);
+        const el = document.querySelector(`.maxos-win[data-pid="${win.pid}"]`);
         if (el) { el.style.left = `${win.x}px`; el.style.top = `${win.y}px`; }
       });
       window.addEventListener('mouseup', () => { this.drag = null; });
     },
 
     launchApp(appId, initState = {}) {
-      document.getElementById('orion-start-menu')?.classList.add('hidden');
-      const spec = ORION_APPS[appId];
+      document.getElementById('maxos-start-menu')?.classList.add('hidden');
+      const spec = COMPUTER_APPS[appId];
       if (!spec) return;
       // Focus existing single-instance app (except notepad if opening a specific file)
       const existing = this.windows.find((w) => w.appId === appId && appId !== 'notepad');
@@ -1049,9 +1049,9 @@ import { LEGACY_MESSENGER_REPLIES as AWAY_REPLIES, handleMessengerRollover, send
         this.renderDesktop();
         return;
       }
-      const vm = ensureOrionVM();
+      const vm = ensureMaxOSVM();
       if (this.getUsedRamMB() + spec.ram > vm.hw.ramMB) {
-        UI.toast(`⚠️ OrionOS: Low Memory (${this.getUsedRamMB()}/${vm.hw.ramMB} MB). Close a window or End Task in Task Manager!`);
+        UI.toast(`⚠️ MaxOS: Low Memory (${this.getUsedRamMB()}/${vm.hw.ramMB} MB). Close a window or End Task in Task Manager!`);
         return;
       }
       const offset = (this.windows.length % 5) * 26;
@@ -1084,13 +1084,13 @@ import { LEGACY_MESSENGER_REPLIES as AWAY_REPLIES, handleMessengerRollover, send
     },
 
     renderIcons() {
-      const box = document.getElementById('orion-icons');
+      const box = document.getElementById('maxos-icons');
       if (!box) return;
-      box.innerHTML = Object.values(ORION_APPS).map((a) => `
-        <button class="orion-dicon ${this.selectedIcon === a.id ? 'sel' : ''}" data-app="${a.id}">
+      box.innerHTML = Object.values(COMPUTER_APPS).map((a) => `
+        <button class="maxos-dicon ${this.selectedIcon === a.id ? 'sel' : ''}" data-app="${a.id}">
           ${a.icon}<span>${a.title}</span>
         </button>`).join('');
-      box.querySelectorAll('.orion-dicon').forEach((btn) => {
+      box.querySelectorAll('.maxos-dicon').forEach((btn) => {
         btn.addEventListener('click', (e) => {
           e.stopPropagation();
           this.selectedIcon = btn.dataset.app;
@@ -1104,23 +1104,23 @@ import { LEGACY_MESSENGER_REPLIES as AWAY_REPLIES, handleMessengerRollover, send
     },
 
     renderStartMenu() {
-      const sm = document.getElementById('orion-start-menu');
+      const sm = document.getElementById('maxos-start-menu');
       if (!sm) return;
-      const vm = ensureOrionVM();
-      sm.innerHTML = `<div class="orion-sm-hdr">✦ ${vm.hw.os} — Milo</div>
-        ${Object.values(ORION_APPS).map((a) => `<button class="orion-sm-item" data-smapp="${a.id}"><span>${a.icon}</span><span>${a.title}</span></button>`).join('')}
-        <div class="orion-sm-sep"></div>
-        <button class="orion-sm-item" id="orion-stand-up"><span>🚶</span><span>Stand Up (Leave PC On)</span></button>
-        <button class="orion-sm-item" id="orion-shutdown"><span>⏻</span><span>Shut Down Computer</span></button>`;
+      const vm = ensureMaxOSVM();
+      sm.innerHTML = `<div class="maxos-sm-hdr">✦ ${vm.hw.os} — Milo</div>
+        ${Object.values(COMPUTER_APPS).map((a) => `<button class="maxos-sm-item" data-smapp="${a.id}"><span>${a.icon}</span><span>${a.title}</span></button>`).join('')}
+        <div class="maxos-sm-sep"></div>
+        <button class="maxos-sm-item" id="maxos-stand-up"><span>🚶</span><span>Stand Up (Leave PC On)</span></button>
+        <button class="maxos-sm-item" id="maxos-shutdown"><span>⏻</span><span>Shut Down Computer</span></button>`;
       sm.querySelectorAll('[data-smapp]').forEach((b) => b.addEventListener('click', () => this.launchApp(b.dataset.smapp)));
-      sm.querySelector('#orion-stand-up').addEventListener('click', () => this.close(false));
-      sm.querySelector('#orion-shutdown').addEventListener('click', () => this.close(true));
+      sm.querySelector('#maxos-stand-up').addEventListener('click', () => this.close(false));
+      sm.querySelector('#maxos-shutdown').addEventListener('click', () => this.close(true));
     },
 
     renderTaskbar() {
-      const list = document.getElementById('orion-task-list');
+      const list = document.getElementById('maxos-task-list');
       if (list) {
-        list.innerHTML = this.windows.map((w) => `<button class="orion-tbtn ${this.activeWinId === w.pid && !w.minimized ? 'active' : ''}" data-tpid="${w.pid}">${w.icon} ${w.title}</button>`).join('');
+        list.innerHTML = this.windows.map((w) => `<button class="maxos-tbtn ${this.activeWinId === w.pid && !w.minimized ? 'active' : ''}" data-tpid="${w.pid}">${w.icon} ${w.title}</button>`).join('');
         list.querySelectorAll('[data-tpid]').forEach((b) => b.addEventListener('click', () => {
           const w = this.windows.find((x) => x.pid === Number(b.dataset.tpid));
           if (!w) return;
@@ -1129,43 +1129,43 @@ import { LEGACY_MESSENGER_REPLIES as AWAY_REPLIES, handleMessengerRollover, send
           this.renderDesktop();
         }));
       }
-      const vm = ensureOrionVM();
-      const ramEl = document.getElementById('orion-tray-ram');
+      const vm = ensureMaxOSVM();
+      const ramEl = document.getElementById('maxos-tray-ram');
       if (ramEl) ramEl.textContent = `RAM ${this.getUsedRamMB()}/${vm.hw.ramMB}M`;
-      const clkEl = document.getElementById('orion-tray-clock');
+      const clkEl = document.getElementById('maxos-tray-clock');
       if (clkEl) clkEl.textContent = formatClockTime(ensureClockMinutes(), 'en');
     },
 
     renderWindows() {
-      const host = document.getElementById('orion-windows');
+      const host = document.getElementById('maxos-windows');
       if (!host) return;
       host.innerHTML = '';
       for (const w of this.windows) {
         if (w.minimized) continue;
         const el = document.createElement('div');
-        el.className = `orion-win ${this.activeWinId === w.pid ? '' : 'inactive'}`;
+        el.className = `maxos-win ${this.activeWinId === w.pid ? '' : 'inactive'}`;
         el.dataset.pid = w.pid;
         el.style.cssText = `left:${w.x}px;top:${w.y}px;width:${w.w}px;height:${w.h}px;z-index:${w.z};`;
-        const spec = ORION_APPS[w.appId] || {};
-        el.innerHTML = `<div class="orion-win-bar"><span class="orion-win-title">${w.icon}<span>${w.title}</span></span><div class="orion-win-btns"><button class="orion-wbtn min" title="Minimize">_</button><button class="orion-wbtn cls" title="Close">×</button></div></div><div class="orion-menubar">${(spec.menu || 'File  Edit  Help').split('  ').map((m) => `<span>${m}</span>`).join('')}</div><div class="orion-win-body"></div><div class="orion-statusbar"><span>${spec.proc || 'app.exe'} (PID ${w.pid})</span><span>RAM ${spec.ram || 24} MB</span></div>`;
+        const spec = COMPUTER_APPS[w.appId] || {};
+        el.innerHTML = `<div class="maxos-win-bar"><span class="maxos-win-title">${w.icon}<span>${w.title}</span></span><div class="maxos-win-btns"><button class="maxos-wbtn min" title="Minimize">_</button><button class="maxos-wbtn cls" title="Close">×</button></div></div><div class="maxos-menubar">${(spec.menu || 'File  Edit  Help').split('  ').map((m) => `<span>${m}</span>`).join('')}</div><div class="maxos-win-body"></div><div class="maxos-statusbar"><span>${spec.proc || 'app.exe'} (PID ${w.pid})</span><span>RAM ${spec.ram || 24} MB</span></div>`;
         el.addEventListener('mousedown', () => {
           if (this.activeWinId !== w.pid) { w.z = ++this.nextZ; this.activeWinId = w.pid; this.renderDesktop(); }
         });
-        el.querySelector('.orion-win-bar').addEventListener('mousedown', (e) => {
-          if (e.target.closest('.orion-wbtn')) return;
+        el.querySelector('.maxos-win-bar').addEventListener('mousedown', (e) => {
+          if (e.target.closest('.maxos-wbtn')) return;
           w.z = ++this.nextZ; this.activeWinId = w.pid;
           this.drag = { pid: w.pid, ox: e.clientX - w.x, oy: e.clientY - w.y };
         });
         el.querySelector('.min').addEventListener('click', (e) => { e.stopPropagation(); w.minimized = true; this.activeWinId = null; this.renderDesktop(); });
         el.querySelector('.cls').addEventListener('click', (e) => { e.stopPropagation(); this.killProcess(w.pid); });
-        this.renderAppBody(w, el.querySelector('.orion-win-body'));
+        this.renderAppBody(w, el.querySelector('.maxos-win-body'));
         host.appendChild(el);
       }
     },
 
     renderAppBody(w, body) {
-      const vm = ensureOrionVM();
-      const or = ensureOrionState();
+      const vm = ensureMaxOSVM();
+      const or = ensureMaxOSState();
       const ar = meta.settings.lang === 'ar';
 
       if (w.appId === 'files') {
@@ -1192,9 +1192,9 @@ import { LEGACY_MESSENGER_REPLIES as AWAY_REPLIES, handleMessengerRollover, send
       } else if (w.appId === 'taskmgr') {
         const used = this.getUsedRamMB(), maxR = vm.hw.ramMB, pctR = Math.round((used / maxR) * 100), cpu = this.getCpuPct();
         const rows = [
-          { pid: 1, proc: 'orion.kernel', ram: 64, cpu: 2, sys: true },
+          { pid: 1, proc: 'maxos.kernel', ram: 64, cpu: 2, sys: true },
           { pid: 2, proc: 'explorer.shell', ram: 38, cpu: 4, sys: true },
-          ...this.windows.map((win) => ({ pid: win.pid, proc: ORION_APPS[win.appId].proc, ram: ORION_APPS[win.appId].ram, cpu: ORION_APPS[win.appId].cpu, sys: false })),
+          ...this.windows.map((win) => ({ pid: win.pid, proc: COMPUTER_APPS[win.appId].proc, ram: COMPUTER_APPS[win.appId].ram, cpu: COMPUTER_APPS[win.appId].cpu, sys: false })),
         ];
         body.innerHTML = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
             <div><strong>CPU Load: ${cpu}%</strong><div class="os-bar"><div class="os-bar-fill ${cpu > 75 ? 'warn' : ''}" style="width:${cpu}%"></div></div></div>
@@ -1239,7 +1239,7 @@ import { LEGACY_MESSENGER_REPLIES as AWAY_REPLIES, handleMessengerRollover, send
         body.querySelectorAll('[data-wp]').forEach((b) => b.addEventListener('click', () => {
           if (setWallpaper(vm, b.dataset.wp)) { this.applyWallpaper(vm.wallpaper); autoSave(); }
         }));
-      } else if (w.appId === 'mail') {
+      } else if (w.appId === 'postdesk') {
         const curM = openMail(vm, w.state.mailId);
         if (!curM) { body.textContent = ar ? 'لا توجد رسائل' : 'No mail'; return; }
         body.innerHTML = `<div style="display:grid;grid-template-columns:165px 1fr;gap:8px;height:100%;">
@@ -1251,19 +1251,19 @@ import { LEGACY_MESSENGER_REPLIES as AWAY_REPLIES, handleMessengerRollover, send
 <hr style="margin:6px 0;"/>${curM.body}</div>
         </div>`;
         body.querySelectorAll('[data-mid]').forEach((b) => b.addEventListener('click', () => { w.state.mailId = b.dataset.mid; this.renderDesktop(); }));
-      } else if (w.appId === 'pulse') {
+      } else if (w.appId === 'knock') {
         const bid = w.state.buddy || 'roxy';
         const b = or.chats[bid] || or.chats.roxy;
         if (b.unread > 0) acknowledgeMessengerThread(state, bid);
         const stMap = { online: '🟢 Online', away: '🌙 Away', busy: '🎧 Busy' };
-        body.innerHTML = `<div class="os-pulse-grid">
+        body.innerHTML = `<div class="os-knock-grid">
           <div style="border-right:1px solid #c5bfb0;padding-right:6px;display:flex;flex-direction:column;gap:5px;">
             <button class="os-btn" id="pl-status">${stMap[or.status] || stMap.online}</button>
             ${Object.entries(or.chats).map(([id, c]) => `<button class="os-btn" data-pbud="${id}" style="text-align:left;${id === bid ? 'background:#fff;border-color:#2b5c78;' : ''}">🟢 ${CharacterSystem.getDef(id).name}${c.unread > 0 ? ` (${c.unread})` : ''}<div style="font-size:10px;color:#555;font-weight:400;">${ar ? c.awayAr : c.awayEn}</div></button>`).join('')}
           </div>
           <div style="display:flex;flex-direction:column;height:100%;">
             <div style="flex:1;overflow-y:auto;background:#fff;border:1px solid #b5afa0;padding:8px;margin-bottom:6px;">
-              ${b.msgs.map((m) => `<div class="os-pulse-msg ${m.from}"><span style="font-size:9.5px;color:#666;font-family:monospace;">[${m.time}]</span> <strong>${m.from === 'me' ? 'Milo' : CharacterSystem.getDef(bid).name}:</strong> ${ar ? m.ar : m.en}</div>`).join('')}
+              ${b.msgs.map((m) => `<div class="os-knock-msg ${m.from}"><span style="font-size:9.5px;color:#666;font-family:monospace;">[${m.time}]</span> <strong>${m.from === 'me' ? 'Milo' : CharacterSystem.getDef(bid).name}:</strong> ${ar ? m.ar : m.en}</div>`).join('')}
             </div>
             <div style="display:flex;flex-direction:column;gap:4px;">
               ${(AWAY_REPLIES[bid] || []).map((r, i) => `<button class="os-btn" data-preply="${i}" style="text-align:left;">↩ ${ar ? r.ar : r.en}</button>`).join('')}
@@ -1281,7 +1281,7 @@ import { LEGACY_MESSENGER_REPLIES as AWAY_REPLIES, handleMessengerRollover, send
           autoSave();
           this.renderDesktop();
         }));
-      } else if (w.appId === 'voyager') {
+      } else if (w.appId === 'horizon') {
         const url = w.state.url || 'http://alderbrook-chronicle.local';
         const weather = getTodayWeather(), news = getTodayNewspaper(), tv = getFeaturedTvChannel();
         let pageHtml = '';
@@ -1301,7 +1301,7 @@ import { LEGACY_MESSENGER_REPLIES as AWAY_REPLIES, handleMessengerRollover, send
           pageHtml = `<h3 style="margin:0 0 6px;color:#1d4e63;">Orion Hardware Direct — Parts & Upgrades</h3>
             <div style="font-size:11px;margin-bottom:8px;">Current Rig: ${vm.hw.cpu} • ${vm.hw.ramMB} MB RAM • Balance: <strong>$${state.economy.money}</strong></div>
             <div style="display:flex;justify-content:space-between;align-items:center;padding:8px;border:1px solid #d0cabd;margin-bottom:6px;background:#faf8f2;">
-              <div><strong>💾 1024 MB DDR2 RAM Upgrade</strong><div style="font-size:10.5px;color:#555;">Run all OrionOS apps simultaneously with zero memory warnings.</div></div>
+              <div><strong>💾 1024 MB DDR2 RAM Upgrade</strong><div style="font-size:10.5px;color:#555;">Run all MaxOS apps simultaneously with zero memory warnings.</div></div>
               <button class="os-btn" id="buy-ram" ${(!canRam || state.economy.money < 65) ? 'disabled' : ''}>${canRam ? 'Buy ($65)' : 'Installed ✓'}</button>
             </div>
             <div style="display:flex;justify-content:space-between;align-items:center;padding:8px;border:1px solid #d0cabd;background:#faf8f2;">
@@ -1340,7 +1340,7 @@ import { LEGACY_MESSENGER_REPLIES as AWAY_REPLIES, handleMessengerRollover, send
             <input id="v-url" value="${url}" readonly />
             <button class="os-btn" data-nav="http://alderbrook-chronicle.local">📰 News</button>
             <button class="os-btn" data-nav="http://gigboard.local">💼 GigBoard</button>
-            <button class="os-btn" data-nav="http://orion-hardware.local">🔧 Parts</button>
+            <button class="os-btn" data-nav="http://maxos-hardware.local">🔧 Parts</button>
           </div>
           <div class="os-webpage">${pageHtml}</div>`;
         body.querySelectorAll('[data-nav]').forEach((b) => b.addEventListener('click', () => { w.state.url = b.dataset.nav; this.renderDesktop(); }));
@@ -2887,7 +2887,7 @@ import { LEGACY_MESSENGER_REPLIES as AWAY_REPLIES, handleMessengerRollover, send
       const el = document.getElementById('toast'); el.textContent = msg; el.classList.remove('hidden');
       clearTimeout(this._toastTimer); this._toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
     },
-    openModal(modalId) { if (modalId === 'pc-modal') { AudioEngine.playSfx('ui'); OrionOS.open(); return; } AudioEngine.playSfx('ui'); this.activeModal = modalId; WorldManager.paused = true; this.renderModalContent(modalId); document.getElementById('modal-backdrop').classList.remove('hidden'); },
+    openModal(modalId) { if (modalId === 'pc-modal') { AudioEngine.playSfx('ui'); MaxOS.open(); return; } AudioEngine.playSfx('ui'); this.activeModal = modalId; WorldManager.paused = true; this.renderModalContent(modalId); document.getElementById('modal-backdrop').classList.remove('hidden'); },
     closeModal() { if (this._mgTimer) { clearInterval(this._mgTimer); this._mgTimer = null; } if (this._mgRaf) { cancelAnimationFrame(this._mgRaf); this._mgRaf = null; } this.activeModal = null; document.getElementById('modal-backdrop').classList.add('hidden'); document.getElementById('modal-panel')?.classList.remove('map-wide'); if (!VN.active && document.getElementById('title-screen').classList.contains('hidden')) WorldManager.paused = false; },
 
     renderModalContent(modalId) {
@@ -3419,7 +3419,7 @@ import { LEGACY_MESSENGER_REPLIES as AWAY_REPLIES, handleMessengerRollover, send
         }));
       } else if (modalId === 'pc-modal') {
         this.closeModal();
-        OrionOS.open();
+        MaxOS.open();
       } else if (modalId === 'cafe-modal') {
         const p2 = t('phase2'), sh = t('shops');
         panel.innerHTML = `<div class="modal-hdr"><h3>☕ ${p2.cafeTitle} ($${state.economy.money})</h3><button class="icon-btn" id="m-close">✕</button></div>
@@ -3493,7 +3493,7 @@ import { LEGACY_MESSENGER_REPLIES as AWAY_REPLIES, handleMessengerRollover, send
         }
       } else if (modalId === 'phone-modal') {
         state.phone.unread = 0; this.updateHUD();
-        panel.innerHTML = `<div class="modal-hdr"><h3>📱 ${t('phoneTitle')}</h3><button class="icon-btn" id="m-close">✕</button></div><div class="phone-section"><h4>${t('phoneMessages')}</h4>${['roxy', 'mira', 'luca', 'lumi'].map((c) => { const msgs = state.phone.threads[c] || []; if (!msgs.length) return ''; return `<div class="msg-group"><div class="msg-sender">${t('chars')[c === 'lumi' ? 'lumi_light' : c]}</div>${msgs.map((m) => `<div class="msg-bubble">${m.from === 'milo' ? '<b>' + t('chars').milo + ':</b> ' : ''}${lang === 'ar' ? m.ar : m.en}${m.replies && !state.phone.replied[m.id] ? `<div style="display:flex;flex-direction:column;gap:5px;margin-top:7px;">${m.replies.map((rp) => `<button class="sm-btn primary" style="text-align:start;" data-phc="${c}" data-phm="${m.id}" data-phr="${rp.id}">↩ ${lang === 'ar' ? rp.ar : rp.en}</button>`).join('')}</div>` : ''}</div>`).join('')}</div>`; }).join('')}<h4>${t('phonePromises')}</h4>${state.promises.length ? state.promises.map((p) => `<div class="msg-bubble"><strong>${p.status === 'kept' ? '✓ ' + t('promiseKept') : '• ' + t('promiseActive')}:</strong> ${lang === 'ar' ? p.ar : p.en}</div>`).join('') : `<p class="muted">${t('noPromises')}</p>`}</div>`;
+        panel.innerHTML = `<div class="modal-hdr"><h3>📱 ${t('phoneTitle')}</h3><button class="icon-btn" id="m-close">✕</button></div><div class="phone-section"><h4>${t('phoneMessages')}</h4>${['roxy', 'mira', 'luca'].map((c) => { const msgs = state.phone.threads[c] || []; if (!msgs.length) return ''; return `<div class="msg-group"><div class="msg-sender">${t('chars')[c]}</div>${msgs.map((m) => `<div class="msg-bubble">${m.from === 'milo' ? '<b>' + t('chars').milo + ':</b> ' : ''}${lang === 'ar' ? m.ar : m.en}${m.replies && !state.phone.replied[m.id] ? `<div style="display:flex;flex-direction:column;gap:5px;margin-top:7px;">${m.replies.map((rp) => `<button class="sm-btn primary" style="text-align:start;" data-phc="${c}" data-phm="${m.id}" data-phr="${rp.id}">↩ ${lang === 'ar' ? rp.ar : rp.en}</button>`).join('')}</div>` : ''}</div>`).join('')}</div>`; }).join('')}<h4>${t('phonePromises')}</h4>${state.promises.length ? state.promises.map((p) => `<div class="msg-bubble"><strong>${p.status === 'kept' ? '✓ ' + t('promiseKept') : '• ' + t('promiseActive')}:</strong> ${lang === 'ar' ? p.ar : p.en}</div>`).join('') : `<p class="muted">${t('noPromises')}</p>`}</div>`;
         panel.querySelectorAll('[data-phr]').forEach((b) => b.addEventListener('click', () => {
           const c = b.dataset.phc, mid = b.dataset.phm, rid = b.dataset.phr;
           if (!replyToPhoneMessage(state, c, mid, rid)) return;
@@ -3675,5 +3675,5 @@ import { LEGACY_MESSENGER_REPLIES as AWAY_REPLIES, handleMessengerRollover, send
     }
     UI.init();
   });
-  window.MYGAL_TEST = { getState: () => state, getMeta: () => meta, startBeat: (id) => VN.start(id), advance: () => VN.advance(), toggleLang: () => UI.toggleLanguage() };
+  window.MYGAL_TEST = { getState: () => state, getMeta: () => meta, startBeat: (id) => VN.start(id), advance: () => VN.advance(), toggleLang: () => UI.toggleLanguage(), openComputer: () => MaxOS.open() };
 })();

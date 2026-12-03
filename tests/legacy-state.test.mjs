@@ -28,7 +28,7 @@ import { createDialogueEngine } from '../src/narrative/dialogue-engine.js';
 import { syncStoryPhoneMessages, sendPhoneInitiative, replyToPhoneMessage } from '../src/communication/phone.js';
 
 import { ensureComputerState, ensureVirtualMachine, readVirtualFile, writeVirtualFile, openMail, setWallpaper } from '../src/computer/state.js';
-import { COMPUTER_APPS as ORION_APPS, getUsedRamMB, getCpuPct } from '../src/computer/apps.js';
+import { COMPUTER_APPS, getUsedRamMB, getCpuPct } from '../src/computer/apps.js';
 import { GIG_CONTRACTS, completeGig, purchaseUpgrade } from '../src/computer/commerce.js';
 import { LEGACY_MESSENGER_REPLIES as AWAY_REPLIES, handleMessengerRollover, sendLegacyMessengerReply, acknowledgeMessengerThread, cycleMessengerStatus } from '../src/communication/legacy-messenger.js';
 
@@ -40,7 +40,7 @@ assert.ok(source.startsWith(stateImport + '\n'), 'legacy state import changed');
 const persistenceImport = "import { createSaveRepository, SAVE_SLOTS } from './persistence/save-repository.js';";
 const effectsImport = "import { clampStat, addNeed as mutateNeed, addMemory as remember, applyStoryEffect } from './simulation/effects.js';";
 const extraImports = ["import { ensureClockMinutes as normalizeClock, formatClockTime as formatTime, getLightingPeriod as lightingPeriod, advanceClock } from './simulation/clock.js';","import { getNeedRefusal, decayNeeds } from './simulation/needs.js';","import { spendMoney, earnMoney, payRent, extendRent } from './simulation/economy.js';"];
-const imports = [stateImport, persistenceImport, effectsImport, ...extraImports, "import { createInkAdapter } from './narrative/ink-adapter.js';", "import { parseNarrativeTag } from './narrative/tag-contract.js';", "import { STORY_SEQUENCE } from './narrative/story-sequence.js';", "import { makeSceneCheckpoint, restoreSceneCheckpoint } from './narrative/scene-checkpoint.js';", "import { getCharacterDefinition, getCharacterScale } from './characters/definitions.js';", "import { getRoomNPCs } from './characters/presence.js';", "import { wantsInitiative, selectSmartObject, initiativeResponse, decayNpcNeeds, satisfyNpcNeed, rewardNpcSocial } from './characters/npc-policy.js';", "import { createNavigationGrid } from './world/navigation-grid.js';", "import { SHOPKEEPERS, ensureClerkState as clerkState, getClerkTier as clerkTier } from './characters/clerk-social.js';", "import { getTodayWeather as townWeather, getTodayNewspaper as townNews, getFeaturedTvChannel as townTv } from './world/town-context.js';", "import { createDialogueEngine } from './narrative/dialogue-engine.js';", "import { syncStoryPhoneMessages, sendPhoneInitiative, replyToPhoneMessage } from './communication/phone.js';", "import { ensureComputerState, ensureVirtualMachine, readVirtualFile, writeVirtualFile, openMail, setWallpaper } from './computer/state.js';", "import { COMPUTER_APPS as ORION_APPS, getUsedRamMB, getCpuPct } from './computer/apps.js';", "import { GIG_CONTRACTS, completeGig, purchaseUpgrade } from './computer/commerce.js';", "import { LEGACY_MESSENGER_REPLIES as AWAY_REPLIES, handleMessengerRollover, sendLegacyMessengerReply, acknowledgeMessengerThread, cycleMessengerStatus } from './communication/legacy-messenger.js';"].join('\n');
+const imports = [stateImport, persistenceImport, effectsImport, ...extraImports, "import { createInkAdapter } from './narrative/ink-adapter.js';", "import { parseNarrativeTag } from './narrative/tag-contract.js';", "import { STORY_SEQUENCE } from './narrative/story-sequence.js';", "import { makeSceneCheckpoint, restoreSceneCheckpoint } from './narrative/scene-checkpoint.js';", "import { getCharacterDefinition, getCharacterScale } from './characters/definitions.js';", "import { getRoomNPCs } from './characters/presence.js';", "import { wantsInitiative, selectSmartObject, initiativeResponse, decayNpcNeeds, satisfyNpcNeed, rewardNpcSocial } from './characters/npc-policy.js';", "import { createNavigationGrid } from './world/navigation-grid.js';", "import { SHOPKEEPERS, ensureClerkState as clerkState, getClerkTier as clerkTier } from './characters/clerk-social.js';", "import { getTodayWeather as townWeather, getTodayNewspaper as townNews, getFeaturedTvChannel as townTv } from './world/town-context.js';", "import { createDialogueEngine } from './narrative/dialogue-engine.js';", "import { syncStoryPhoneMessages, sendPhoneInitiative, replyToPhoneMessage } from './communication/phone.js';", "import { ensureComputerState, ensureVirtualMachine, readVirtualFile, writeVirtualFile, openMail, setWallpaper } from './computer/state.js';", "import { COMPUTER_APPS, getUsedRamMB, getCpuPct } from './computer/apps.js';", "import { GIG_CONTRACTS, completeGig, purchaseUpgrade } from './computer/commerce.js';", "import { LEGACY_MESSENGER_REPLIES as AWAY_REPLIES, handleMessengerRollover, sendLegacyMessengerReply, acknowledgeMessengerThread, cycleMessengerStatus } from './communication/legacy-messenger.js';"].join('\n');
 assert.ok(source.startsWith(imports + '\n'), 'legacy persistence import changed');
 const legacySource = source.slice(imports.length);
 const seam = '  window.MYGAL_TEST =';
@@ -61,7 +61,7 @@ function setup() {
   const localStorage = { getItem: (key) => storage.get(key) ?? null, setItem: (key, val) => storage.set(key, val) };
   const math = Object.create(Math);
   math.random = () => 0;
-  runInNewContext(instrumented, { window, localStorage, console, Math: math, createInitialState, migrateState, periodFromMinutes, createSaveRepository, SAVE_SLOTS, clampStat, mutateNeed, remember, applyStoryEffect, normalizeClock, formatTime, lightingPeriod, advanceClock, getNeedRefusal, decayNeeds, spendMoney, earnMoney, payRent, extendRent, createInkAdapter, parseNarrativeTag, STORY_SEQUENCE, makeSceneCheckpoint, restoreSceneCheckpoint, getCharacterDefinition, getCharacterScale, getRoomNPCs, wantsInitiative, selectSmartObject, initiativeResponse, decayNpcNeeds, satisfyNpcNeed, rewardNpcSocial, createNavigationGrid, SHOPKEEPERS, clerkState, clerkTier, townWeather, townNews, townTv, createDialogueEngine, syncStoryPhoneMessages, sendPhoneInitiative, replyToPhoneMessage, ensureComputerState, ensureVirtualMachine, readVirtualFile, writeVirtualFile, openMail, setWallpaper, ORION_APPS, getUsedRamMB, getCpuPct, GIG_CONTRACTS, completeGig, purchaseUpgrade, AWAY_REPLIES, handleMessengerRollover, sendLegacyMessengerReply, acknowledgeMessengerThread, cycleMessengerStatus }, { filename: 'engine_bundle.js' });
+  runInNewContext(instrumented, { window, localStorage, console, Math: math, createInitialState, migrateState, periodFromMinutes, createSaveRepository, SAVE_SLOTS, clampStat, mutateNeed, remember, applyStoryEffect, normalizeClock, formatTime, lightingPeriod, advanceClock, getNeedRefusal, decayNeeds, spendMoney, earnMoney, payRent, extendRent, createInkAdapter, parseNarrativeTag, STORY_SEQUENCE, makeSceneCheckpoint, restoreSceneCheckpoint, getCharacterDefinition, getCharacterScale, getRoomNPCs, wantsInitiative, selectSmartObject, initiativeResponse, decayNpcNeeds, satisfyNpcNeed, rewardNpcSocial, createNavigationGrid, SHOPKEEPERS, clerkState, clerkTier, townWeather, townNews, townTv, createDialogueEngine, syncStoryPhoneMessages, sendPhoneInitiative, replyToPhoneMessage, ensureComputerState, ensureVirtualMachine, readVirtualFile, writeVirtualFile, openMail, setWallpaper, COMPUTER_APPS, getUsedRamMB, getCpuPct, GIG_CONTRACTS, completeGig, purchaseUpgrade, AWAY_REPLIES, handleMessengerRollover, sendLegacyMessengerReply, acknowledgeMessengerThread, cycleMessengerStatus }, { filename: 'engine_bundle.js' });
   return { ...window.__baseline, storage };
 }
 
@@ -70,7 +70,7 @@ const plain = (value) => JSON.parse(JSON.stringify(value));
 test('new game has independent state, canonical facts and private beliefs', () => {
   const h = setup();
   const a = h.createInitialState(), b = h.createInitialState();
-  assert.equal(a.schema, 'mygal.save.v2');
+  assert.equal(a.schema, 'mygal.save.v3');
   assert.equal(a.facts.lumi_species, 'alien');
   assert.equal(a.facts.lumi_relation_to_milo, 'none');
   assert.equal(a.lumi.state, 'light');
@@ -112,7 +112,7 @@ test('phone messages follow completed events, scoped knowledge and deduplication
     const h = setup();
     h.state().beliefs.mira.knows_alien = knows;
     h.syncDynamicMessages();
-    assert.equal(h.state().phone.threads.lumi.length, 0);
+    assert.equal(Object.hasOwn(h.state().phone.threads,'lumi'), false);
     h.state().narrative.completedEvents.push('a1_2_lumi_arrival', 'a2_4_mira_leaves');
     h.syncDynamicMessages();
     const expected = knows ? 'm2_alien' : 'm2_norm';
@@ -136,7 +136,7 @@ test('story progression uses incomplete beats and stops at the resolution', () =
 test('legacy partial save fills existing supported defaults and preserves values', () => {
   const h = setup();
   const migrated = h.migrateState({ schema: 'mygal.save.v1', needs: { hunger: 35 }, economy: { money: 18 }, memories: ['worked_diner'], lumi: { state: 'fire' } });
-  assert.equal(migrated.schema, 'mygal.save.v2');
+  assert.equal(migrated.schema, 'mygal.save.v3');
   assert.equal(migrated.needs.hunger, 35);
   assert.equal(migrated.needs.hydration, h.createInitialState().needs.hydration);
   assert.equal(migrated.economy.money, 18);
@@ -151,7 +151,7 @@ test('save payload round-trips through the existing slot and migration', () => {
   h.applyEffect('set_belief:luca:knows_alien:true');
   h.addMemory('worked_diner');
   assert.equal(h.saveToSlot('1'), true);
-  const payload = JSON.parse(h.storage.get('mygal_save_v1_1'));
+  const payload = JSON.parse(h.storage.get('mygal_save_v2_1'));
   assert.ok(payload.savedAt);
   assert.deepEqual(plain(h.migrateState(payload.state)), plain(h.state()));
 });
@@ -162,7 +162,7 @@ test('partial nested save restores independent defaults and preserves valid data
     world: { room: 'park', miloX: 0 }, beliefs: { roxy: { lumi_relation: 'cousin', knows_alien: false }, luca: { knows_alien: true } },
     relationships: { roxy: { trust: 0 } }, npcNeeds: { lumi: { energy: 20 } },
     phone: { unread: 0, threads: { roxy: [] } }, narrative: { completedEvents: ['a1_1_ordinary_day'] },
-    orion: { status: 'away', custom: [1, 2] } };
+    maxos: { status: 'away', custom: [1, 2] } };
   const s = h.migrateState(input), base = h.createInitialState();
   assert.equal(s.clock.minutes, 1080);
   assert.equal(s.clock.period, 'evening');
@@ -182,9 +182,9 @@ test('partial nested save restores independent defaults and preserves valid data
   assert.deepEqual(plain(s.phone.threads.luca), plain(base.phone.threads.luca));
   assert.deepEqual(plain(s.narrative.completedEvents), ['a1_1_ordinary_day']);
   assert.deepEqual(plain(s.narrative.backlog), []);
-  assert.deepEqual(plain(s.orion), input.orion);
-  s.orion.custom.push(3);
-  assert.deepEqual(input.orion.custom, [1, 2]);
+  assert.deepEqual(plain(s.maxos), input.maxos);
+  s.maxos.custom.push(3);
+  assert.deepEqual(input.maxos.custom, [1, 2]);
   assert.deepEqual(plain(h.migrateState(s)), plain(s));
 });
 
@@ -243,11 +243,11 @@ test('runtime rollover preserves legacy message sync, time period and skipped de
   assert.equal(s.clock.minutes, 10);
   assert.equal(s.clock.period, 'night');
   assert.deepEqual(plain(s.needs), before);
-  assert.equal(s.orion.chats.roxy.unread, 2);
-  assert.equal(s.orion.chats.roxy.msgs.at(-1).time, '12:10 AM');
+  assert.equal(s.maxos.chats.roxy.unread, 2);
+  assert.equal(s.maxos.chats.roxy.msgs.at(-1).time, '12:10 AM');
   assert.equal(s.relationships.roxy.suspicion, 20);
   h.advanceMinutes(10, { skipDecay: true, skipClosingCheck: true });
-  assert.equal(s.orion.chats.roxy.unread, 2);
+  assert.equal(s.maxos.chats.roxy.unread, 2);
 });
 
 test('paused runtime does not decay NPC needs or advance timers', () => {
