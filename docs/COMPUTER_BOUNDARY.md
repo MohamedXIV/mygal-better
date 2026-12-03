@@ -13,3 +13,7 @@ Issue #30 implementation: MaxOS, Knock, PostDesk and Horizon are now runtime lab
 ## Desktop shell and transient window manager
 
 The shell now owns the overlay, boot, desktop icons, Start menu, window rendering and taskbar in `src/computer/desktop-shell.js`. It delegates process identity, stacking, minimization, RAM limits and drag geometry to the DOM-free `window-manager.js`. The runtime still owns game pause/HUD/audio, current VM state and app contents. Stand Up retains open windows; Shut Down clears them. Neither window state nor the save schema is changed by this extraction. F0 still requires acceptance before any N1 conversation behavior.
+
+## App presentation and end-to-end save evidence
+
+`app-renderer.js` presents the seven existing apps through injected game services; the existing computer and messenger domain services still own mutations. Notepad sets the textarea value directly so bilingual text and literal entities round-trip as text. The browser acceptance path covers Stand Up, Shutdown and saved Notepad content after reloading and choosing Continue. No scheduling, narrative, dependency or save-schema changes.
