@@ -8,11 +8,11 @@ Status as of 2026-12-03: pre-pre-alpha, F0 remains in progress. [Save policy](SA
 |---|---|---|
 | 1 | #3 Reconcile source pack with main | Completed: #17 merged; 252/252 v8 source files imported |
 | 2 | #4 Reproducible build and CI | Completed: #17 merged with green locked build, audit and browser smoke |
-| 3 | #5 Characterization tests and current-schema persistence | 75 tests passed on merged #31; desktop UI and broader scenario coverage remain |
+| 3 | #5 Characterization tests and current-schema persistence | Characterization covers current saves, core state/effects, EN/AR Ink and communication; new browser regression covers desktop lifecycle and Notepad reload |
 | 4 | #6 State/knowledge schema fixes | Completed: #18 merged with canonical state/migration regression tests |
-| 5 | #7 Incremental modular extraction | State, persistence, effects, clock, needs, economy, narrative, NPC policy, navigation, dialogue, phone, computer and legacy messenger extracted through #31; desktop shell and other boundaries remain |
+| 5 | #7 Incremental modular extraction | State, persistence, effects, clock, needs, economy, narrative, NPC policy, navigation, dialogue, phone, computer and legacy messenger extracted through #31; #34 extracted desktop shell and window manager; app presentation follows in the F0 acceptance candidate |
 | 6 | #8 Harden Ink adapter | Completed: #23/#24 compiled Ink, tag contract and stable-boundary save/resume |
-| 7 | #30 Branding and Lumi canon | Implementation under review: canonical MaxOS IDs, Lumi arrival/phone contact correction, new current save schema |
+| 7 | #30 Branding and Lumi canon | Completed: #33 merged canonical MaxOS IDs, physical Lumi arrival and v3 saves |
 
 F0 exit: all above accepted, verified build/CI, current-schema save/load (historical saves not a gate), EN/AR parity, explicit state ownership and no known blocking regressions. Do not start N1 implementation while F0 remains unaccepted.
 
