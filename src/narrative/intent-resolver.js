@@ -6,6 +6,7 @@ export const SPEECH_ACTS = Object.freeze([
 ]);
 const CHANNELS = ['in_person', 'sms', 'knock'];
 const LOCALES = ['en', 'ar'];
+const LUMI_FACETS = ['light','flicker','fire'];
 const CLAIM_ACTS = ['ask', 'express_doubt'];
 const RANK = Object.freeze({ context: 3, addressed: 1, voice: 1, urgency: 2, memory: 1, novelty: 1, repetition: 2, nearTop: 2, goalScale: 45, confidenceScale: 100 });
 const slotPattern = /\{([a-z][a-z0-9_]*)\}/g;
@@ -30,6 +31,8 @@ export function validateIntentCatalog(candidates) {
         (c.audience !== undefined && !idList(c.audience)) ||
         (c.cooldown !== undefined && !nat(c.cooldown)) ||
         (c.preferGoal !== undefined && !validId(c.preferGoal)) || (c.preferVoice !== undefined && !validId(c.preferVoice))) fail('intent-metadata');
+    if (c.facets !== undefined && (!idList(c.facets) || !c.facets.every(f=>LUMI_FACETS.includes(f)) ||
+        c.speakers?.length!==1 || c.speakers[0]!=='lumi')) fail('facet-metadata');
     if (c.continuity !== undefined && (!record(c.continuity) || !Object.keys(c.continuity).length ||
         Object.entries(c.continuity).some(([k,v]) => !['topic','after'].includes(k) || !validId(v)))) fail('continuity-metadata');
     if (c.knowledge !== undefined && (!exactKeys(c.knowledge,['key','value','mode']) || !validId(c.knowledge.key) ||
@@ -61,7 +64,7 @@ export function buildDialogueContext(state, {speaker, listeners, channel, topic,
   const beliefs = mind?.memory.beliefs ?? [];
   return Object.freeze({
     speaker, listeners:Object.freeze(validAudience ? [...listeners] : []), channel, topic, previousId, turn,
-    voice:mind?.profile.voice, goals:Object.freeze((mind?.goals ?? []).map(g=>Object.freeze({...g}))),
+    voice:mind?.profile.voice, facet:mind?.facet ?? null, goals:Object.freeze((mind?.goals ?? []).map(g=>Object.freeze({...g}))),
     validParticipants:!!mind && !!audience.length && audience.every(Boolean),
     validChannel:CHANNELS.includes(channel) && !!mind?.profile.channels.includes(channel) &&
       audience.every(listener=>listener?.profile.channels.includes(channel)),
@@ -102,6 +105,7 @@ export function resolveIntent(candidates, context, seed) {
     const reasons = [];
     if (!context.validParticipants || !c.speakers.includes(context.speaker)) reasons.push('participants');
     if (!context.validChannel || !c.channels.includes(context.channel)) reasons.push('channel');
+    if (c.facets && !c.facets.includes(context.facet)) reasons.push('facet');
     if (c.audience && context.listeners.some(id=>!c.audience.includes(id))) reasons.push('audience');
     if (!context.validTurn || (c.continuity?.topic && c.continuity.topic!==context.topic) ||
         (c.continuity?.after && c.continuity.after!==context.previousId)) reasons.push('continuity');
