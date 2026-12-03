@@ -15,7 +15,7 @@ import { createNavigationGrid } from './world/navigation-grid.js';
 import { SHOPKEEPERS, ensureClerkState as clerkState, getClerkTier as clerkTier } from './characters/clerk-social.js';
 import { getTodayWeather as townWeather, getTodayNewspaper as townNews, getFeaturedTvChannel as townTv } from './world/town-context.js';
 import { createDialogueEngine } from './narrative/dialogue-engine.js';
-import { syncStoryPhoneMessages, sendPhoneInitiative, replyToPhoneMessage } from './communication/phone.js';
+import { syncStoryPhoneMessages, sendPhoneInitiative, replyToPhoneMessage, deliverPendingPhoneReplies } from './communication/phone.js';
 import { ensureVirtualMachine } from './computer/state.js';
 import { createAppRenderer } from './computer/app-renderer.js';
 import { createDesktopShell } from './computer/desktop-shell.js';
@@ -951,8 +951,13 @@ import { handleMessengerRollover } from './communication/legacy-messenger.js';
   }
 
   function syncDynamicMessages() {
-    const added = syncStoryPhoneMessages(state);
+    const delivered = deliverPendingPhoneReplies(state);
+    const added = syncStoryPhoneMessages(state) + delivered;
     for (let i = 0; i < added; i++) AudioEngine.playSfx('phone');
+    if (delivered) {
+      if (UI.activeModal === 'phone-modal') UI.renderModalContent('phone-modal');
+      autoSave();
+    }
   }
 
   // -----------------------------------------------------------------------
@@ -3244,5 +3249,5 @@ import { handleMessengerRollover } from './communication/legacy-messenger.js';
     }
     UI.init();
   });
-  window.MYGAL_TEST = { getState: () => state, getMeta: () => meta, startBeat: (id) => VN.start(id), advance: () => VN.advance(), toggleLang: () => UI.toggleLanguage(), openComputer: () => MaxOS.open(), tickPhoneInitiative: (dt) => NpcAI.tickPhoneInitiative(dt) };
+  window.MYGAL_TEST = { getState: () => state, getMeta: () => meta, startBeat: (id) => VN.start(id), advance: () => VN.advance(), toggleLang: () => UI.toggleLanguage(), openComputer: () => MaxOS.open(), tickPhoneInitiative: (dt) => NpcAI.tickPhoneInitiative(dt), advanceMinutes: (dt) => advanceMinutes(dt) };
 })();
