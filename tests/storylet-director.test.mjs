@@ -38,6 +38,7 @@ test('drops a queued storylet on changed audience, gone witness or expired time'
     [s=>{}, {...present,audience:['milo','roxy','lumi','mira']},'audience'],
     [s=>{s.socialMemory.events=[];},present,'prerequisite'],
     [s=>{s.clock.minutes=1140;},present,'window'],
+    [s=>{s.lumi.state='fire';},present,'prerequisite'],
     [s=>{s.world.room='campus_courtyard';},present,'location'],
   ]) {
     const copy=structuredClone(s),[mutate,ctx,reason]=changed;
