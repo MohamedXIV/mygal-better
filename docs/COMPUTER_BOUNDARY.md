@@ -9,3 +9,7 @@ Tests cover independent initialization, save migration, resource accounting, vir
 ## MaxOS identity and current save contract
 
 Issue #30 implementation: MaxOS, Knock, PostDesk and Horizon are now runtime labels and canonical IDs. The computer lives at state.maxos; CSS/DOM selectors use maxos and knock. Orion remains a fictional hardware brand, not an operating-system name. The development save schema is mygal.save.v3, with slot namespace mygal_save_v2_; previous slots are ignored, not deleted. Meta settings retain their independent key. Lumi has no mobile or messenger contact; arrival now includes a bilingual physical phone-discovery exchange. No new conversation scheduling or typing behavior in this change. The existing desktop shell is still in the runtime. See SAVE_POLICY.md.
+
+## Desktop shell and transient window manager
+
+The shell now owns the overlay, boot, desktop icons, Start menu, window rendering and taskbar in `src/computer/desktop-shell.js`. It delegates process identity, stacking, minimization, RAM limits and drag geometry to the DOM-free `window-manager.js`. The runtime still owns game pause/HUD/audio, current VM state and app contents. Stand Up retains open windows; Shut Down clears them. Neither window state nor the save schema is changed by this extraction. F0 still requires acceptance before any N1 conversation behavior.
