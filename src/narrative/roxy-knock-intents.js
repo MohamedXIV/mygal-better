@@ -2,7 +2,7 @@ import { RENT_WORK_CLAIM } from './roxy-sms-intents.js';
 export const ROXY_KNOCK_CHOICES = {
   opening: [
     {id:'knock.hello',en:'Hey, got a minute?',ar:'هاي، عندك دقيقة؟'},
-    {id:'knock.checkin',en:'Didn't get to chat much earlier. Free now?',ar:'ملحقناش نتكلم من شوية. فاضية دلوقتي؟',knowledge:RENT_WORK_CLAIM},
+    {id:'knock.checkin',en:'Didn’t get to chat much earlier. Free now?',ar:'ملحقناش نتكلم من شوية. فاضية دلوقتي؟',knowledge:RENT_WORK_CLAIM},
   ],
   followup: [
     {id:'knock.stay',en:'Yeah, I can stay a bit.',ar:'آه، أقدر أقعد شوية.'},
