@@ -102,6 +102,12 @@ I am an adult traveler from... somewhere quite far from here. My kind normally f
   # speaker:lumi_light # expr:neutral
   Ground rules sound very reasonable. Lumi promises not to break your furniture or your local physics.
 -
+# speaker:lumi_light # expr:reflective
+Lumi notices the glowing rectangle on the table. "When you asked if I needed to call someone... is that what this is for?"
+# speaker:milo # expr:neutral
+It's a phone. I can talk to someone who isn't here.
+# speaker:lumi_light # expr:shy
+Even when they are far away? But... how do they fit inside it? Oh. Lumi has a lot to learn.
 # speaker:narrator # effect:complete:a1_2_lumi_arrival # effect:advance_time
 While your actual girlfriend Roxy is out of town, you are sheltering an extraterrestrial houseguest. She is not your cousin and not your girlfriend—just Lumi.
 -> END

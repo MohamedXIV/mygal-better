@@ -1,7 +1,7 @@
 // Pure state domain: no browser, renderer, storage, or global mutable state.
 export function createInitialState() {
   return {
-    schema: 'mygal.save.v2',
+    schema: 'mygal.save.v3',
     clock: { day: 1, period: 'morning', minutes: 510, act: 1 },
     world: { room: 'apartment_living', miloX: 372, miloY: 225, miloFacing: 'down', activePov: 'milo' },
     needs: { hunger: 82, hydration: 84, rest: 88, mood: 75 },
@@ -43,7 +43,6 @@ export function createInitialState() {
         roxy: [{ id: 'r1', from: 'roxy', en: "Don't live on cold pizza while I'm away on my trip, okay? Miss you already.", ar: 'لا تعش على البيتزا الباردة أثناء رحلتي، حسنًا؟ اشتقت إليك بالفعل.' }],
         luca: [{ id: 'l1', from: 'luca', en: "Coffee at the café or courtyard later? And yes, I know you haven't started the reading.", ar: 'قهوة في المقهى أم في ساحة الجامعة لاحقًا؟ ونعم، أعرف أنك لم تبدأ القراءة بعد.', replies: [{ id: 'l1_a', en: 'On my way soon—save me a seat!', ar: 'قادم قريبًا—احجز لي مقعدًا!', replyEn: 'Deal. Espresso is on standby.', replyAr: 'اتفقنا. الإسبريسو جاهز.', eff: 'luca_pos' }, { id: 'l1_b', en: 'Swamped with errands, catch you tonight?', ar: 'مشغول بمشاوير، نتقابل مساءً؟', replyEn: 'No worries, text me when you are free.', replyAr: 'لا مشكلة، راسلني حين تفرغ.', eff: 'luca_neu' }] }],
         mira: [{ id: 'm1', from: 'mira', en: 'Graduated!! Might crash at your place this week if your fridge has actual food!', ar: 'تخرجت!! قد أزورك هذا الأسبوع إن كانت ثلاجتك تحتوي طعامًا حقيقيًا!', replies: [{ id: 'm1_a', en: 'Congrats sis! Stocking the fridge for you!', ar: 'مبروك يا أختي! سأملأ الثلاجة لكِ!', replyEn: 'YESS! Best big bro!!', replyAr: 'ياااس! أفضل أخ كبير!!', eff: 'mira_pos' }, { id: 'm1_b', en: 'Only if you bring Mom’s lasagna!', ar: 'فقط لو أحضرتِ لازانيا أمي!', replyEn: 'Haha, no promises, I might eat it on the way!', replyAr: 'هاها، لا أعدك، قد آكلها في الطريق!', eff: 'mira_pos' }] }],
-        lumi: [],
       },
     },
     narrative: { completedEvents: [], backlog: [] },
@@ -77,6 +76,10 @@ export function migrateState(loaded) {
   const base = createInitialState();
   const s = mergeSaveDefaults(base, loaded);
   s.schema = base.schema;
+  // Phone threads belong only to registered human contacts in this schema.
+  for (const id of Object.keys(s.phone.threads)) if (!Object.hasOwn(base.phone.threads,id)) delete s.phone.threads[id];
+  delete s.orion;
+  if (s.maxos?.chats && typeof s.maxos.chats === 'object') delete s.maxos.chats.lumi;
   // Old saves used a day period rather than minutes. Preserve their time of day.
   if (!Number.isFinite(loaded.clock?.minutes)) {
     const minutesByPeriod = { morning: 510, afternoon: 810, evening: 1080, night: 1290 };
