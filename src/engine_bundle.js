@@ -17,7 +17,8 @@ import { getTodayWeather as townWeather, getTodayNewspaper as townNews, getFeatu
 import { createDialogueEngine } from './narrative/dialogue-engine.js';
 import { syncStoryPhoneMessages, sendPhoneInitiative, replyToPhoneMessage } from './communication/phone.js';
 import { ensureComputerState, ensureVirtualMachine, readVirtualFile, writeVirtualFile, openMail, setWallpaper } from './computer/state.js';
-import { COMPUTER_APPS, getUsedRamMB, getCpuPct } from './computer/apps.js';
+import { COMPUTER_APPS } from './computer/apps.js';
+import { createDesktopShell } from './computer/desktop-shell.js';
 import { GIG_CONTRACTS, completeGig, purchaseUpgrade } from './computer/commerce.js';
 import { LEGACY_MESSENGER_REPLIES as AWAY_REPLIES, handleMessengerRollover, sendLegacyMessengerReply, acknowledgeMessengerThread, cycleMessengerStatus } from './communication/legacy-messenger.js';
 
@@ -916,252 +917,16 @@ import { LEGACY_MESSENGER_REPLIES as AWAY_REPLIES, handleMessengerRollover, send
   // =========================================================================
   function ensureMaxOSVM() { return ensureVirtualMachine(state); }
 
-  const MaxOS = {
-    isOpen: false,
-    nextPid: 104,
-    nextZ: 10,
-    selectedIcon: null,
-    activeWinId: null,
-    windows: [], // { pid, appId, title, icon, x, y, w, h, z, minimized, state }
-    drag: null,
-
-    getUsedRamMB() { return getUsedRamMB(this.windows); },
-    getCpuPct() { return getCpuPct(this.windows); },
-
-    open() {
-      const ov = document.getElementById('maxos-overlay');
-      if (!ov) return;
-      this.isOpen = true;
-      WorldManager.paused = true;
-      ov.classList.remove('hidden');
-      this.bindShellOnce();
-      const vm = ensureMaxOSVM();
-      this.applyWallpaper(vm.wallpaper);
-      if (!vm.booted) this.runBootSequence();
-      else {
-        document.getElementById('maxos-boot').classList.add('hidden');
-        this.renderDesktop();
-      }
-    },
-
-    close(shutdown = false) {
-      const ov = document.getElementById('maxos-overlay');
-      if (ov) ov.classList.add('hidden');
-      document.getElementById('maxos-start-menu')?.classList.add('hidden');
-      if (shutdown) {
-        ensureMaxOSVM().booted = false;
-        this.windows = [];
-        this.activeWinId = null;
-      }
-      this.isOpen = false;
-      WorldManager.paused = false;
-      UI.updateHUD();
-    },
-
-    runBootSequence() {
-      const bootEl = document.getElementById('maxos-boot');
-      const vm = ensureMaxOSVM();
-      bootEl.classList.remove('hidden');
-      bootEl.innerHTML = '';
-      const lines = [
-        'System BIOS v2.64 (C) 2006 Orion Microsystems Inc.',
-        `CPU: ${vm.hw.cpu} ... OK`,
-        `Memory Test: ${vm.hw.ramMB} MB SDRAM ... OK`,
-        `Primary Master: ORION-HDD ${vm.hw.diskGB}GB ATA/100 ... MOUNTED (C:/)`,
-        'Network Adapter: Alderbrook DSL 512 Kbps ... LINK UP',
-        `Booting ${vm.hw.os} Virtual Kernel...`,
-        '[  OK  ] Started maxos.kernel (PID 1, 64 MB)',
-        '[  OK  ] Started explorer.shell (PID 2, 38 MB)',
-        'Welcome, Milo Moretti. (Click anywhere to skip)',
-      ];
-      let idx = 0;
-      let done = false;
-      const finish = () => {
-        if (done) return;
-        done = true;
-        vm.booted = true;
-        bootEl.classList.add('hidden');
-        if (this.windows.length === 0) this.launchApp('knock');
-        this.renderDesktop();
-      };
-      bootEl.onclick = finish;
-      const tick = () => {
-        if (done || !this.isOpen) return;
-        if (idx < lines.length) {
-          const row = document.createElement('div');
-          row.textContent = lines[idx++];
-          if (idx === lines.length) row.style.color = '#7ee081';
-          bootEl.appendChild(row);
-          setTimeout(tick, 175);
-        } else {
-          setTimeout(finish, 320);
-        }
-      };
-      tick();
-    },
-
-    applyWallpaper(wp) {
-      const d = document.getElementById('maxos-desktop');
-      if (!d) return;
-      d.classList.remove('wp-olive', 'wp-slate');
-      if (wp === 'olive') d.classList.add('wp-olive');
-      else if (wp === 'slate') d.classList.add('wp-slate');
-    },
-
-    bindShellOnce() {
-      if (this._bound) return;
-      this._bound = true;
-      document.getElementById('maxos-start-btn').addEventListener('click', (e) => {
-        e.stopPropagation();
-        document.getElementById('maxos-start-menu').classList.toggle('hidden');
-      });
-      document.getElementById('maxos-desktop').addEventListener('mousedown', (e) => {
-        if (e.target.id === 'maxos-desktop') {
-          this.selectedIcon = null;
-          document.getElementById('maxos-start-menu').classList.add('hidden');
-          this.renderIcons();
-        }
-      });
-      window.addEventListener('mousemove', (e) => {
-        if (!this.drag) return;
-        const win = this.windows.find((w) => w.pid === this.drag.pid);
-        if (!win) return;
-        const desk = document.getElementById('maxos-desktop').getBoundingClientRect();
-        win.x = Math.max(0, Math.min(desk.width - 120, e.clientX - this.drag.ox));
-        win.y = Math.max(0, Math.min(desk.height - 40, e.clientY - this.drag.oy));
-        const el = document.querySelector(`.maxos-win[data-pid="${win.pid}"]`);
-        if (el) { el.style.left = `${win.x}px`; el.style.top = `${win.y}px`; }
-      });
-      window.addEventListener('mouseup', () => { this.drag = null; });
-    },
-
-    launchApp(appId, initState = {}) {
-      document.getElementById('maxos-start-menu')?.classList.add('hidden');
-      const spec = COMPUTER_APPS[appId];
-      if (!spec) return;
-      // Focus existing single-instance app (except notepad if opening a specific file)
-      const existing = this.windows.find((w) => w.appId === appId && appId !== 'notepad');
-      if (existing) {
-        existing.minimized = false;
-        existing.z = ++this.nextZ;
-        this.activeWinId = existing.pid;
-        if (initState.url) existing.state.url = initState.url;
-        this.renderDesktop();
-        return;
-      }
-      const vm = ensureMaxOSVM();
-      if (this.getUsedRamMB() + spec.ram > vm.hw.ramMB) {
-        UI.toast(`⚠️ MaxOS: Low Memory (${this.getUsedRamMB()}/${vm.hw.ramMB} MB). Close a window or End Task in Task Manager!`);
-        return;
-      }
-      const offset = (this.windows.length % 5) * 26;
-      const pid = this.nextPid++;
-      this.windows.push({
-        pid, appId, title: spec.title, icon: spec.icon,
-        x: 112 + offset, y: 22 + offset, w: spec.w, h: spec.h,
-        z: ++this.nextZ, minimized: false,
-        state: Object.assign({ url: 'http://alderbrook-chronicle.local', buddy: 'roxy', mailId: 'm1', filePath: 'C:/Users/Milo/Desktop/rent_note.txt' }, initState),
-      });
-      this.activeWinId = pid;
-      AudioEngine.playSfx('ui');
-      this.renderDesktop();
-    },
-
-    killProcess(pid) {
-      this.windows = this.windows.filter((w) => w.pid !== pid);
-      if (this.activeWinId === pid) {
-        const top = [...this.windows].filter((w) => !w.minimized).sort((a, b) => b.z - a.z)[0];
-        this.activeWinId = top ? top.pid : null;
-      }
-      this.renderDesktop();
-    },
-
-    renderDesktop() {
-      this.renderIcons();
-      this.renderStartMenu();
-      this.renderWindows();
-      this.renderTaskbar();
-    },
-
-    renderIcons() {
-      const box = document.getElementById('maxos-icons');
-      if (!box) return;
-      box.innerHTML = Object.values(COMPUTER_APPS).map((a) => `
-        <button class="maxos-dicon ${this.selectedIcon === a.id ? 'sel' : ''}" data-app="${a.id}">
-          ${a.icon}<span>${a.title}</span>
-        </button>`).join('');
-      box.querySelectorAll('.maxos-dicon').forEach((btn) => {
-        btn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          this.selectedIcon = btn.dataset.app;
-          this.renderIcons();
-        });
-        btn.addEventListener('dblclick', (e) => {
-          e.stopPropagation();
-          this.launchApp(btn.dataset.app);
-        });
-      });
-    },
-
-    renderStartMenu() {
-      const sm = document.getElementById('maxos-start-menu');
-      if (!sm) return;
-      const vm = ensureMaxOSVM();
-      sm.innerHTML = `<div class="maxos-sm-hdr">✦ ${vm.hw.os} — Milo</div>
-        ${Object.values(COMPUTER_APPS).map((a) => `<button class="maxos-sm-item" data-smapp="${a.id}"><span>${a.icon}</span><span>${a.title}</span></button>`).join('')}
-        <div class="maxos-sm-sep"></div>
-        <button class="maxos-sm-item" id="maxos-stand-up"><span>🚶</span><span>Stand Up (Leave PC On)</span></button>
-        <button class="maxos-sm-item" id="maxos-shutdown"><span>⏻</span><span>Shut Down Computer</span></button>`;
-      sm.querySelectorAll('[data-smapp]').forEach((b) => b.addEventListener('click', () => this.launchApp(b.dataset.smapp)));
-      sm.querySelector('#maxos-stand-up').addEventListener('click', () => this.close(false));
-      sm.querySelector('#maxos-shutdown').addEventListener('click', () => this.close(true));
-    },
-
-    renderTaskbar() {
-      const list = document.getElementById('maxos-task-list');
-      if (list) {
-        list.innerHTML = this.windows.map((w) => `<button class="maxos-tbtn ${this.activeWinId === w.pid && !w.minimized ? 'active' : ''}" data-tpid="${w.pid}">${w.icon} ${w.title}</button>`).join('');
-        list.querySelectorAll('[data-tpid]').forEach((b) => b.addEventListener('click', () => {
-          const w = this.windows.find((x) => x.pid === Number(b.dataset.tpid));
-          if (!w) return;
-          if (w.minimized || this.activeWinId !== w.pid) { w.minimized = false; w.z = ++this.nextZ; this.activeWinId = w.pid; }
-          else { w.minimized = true; this.activeWinId = null; }
-          this.renderDesktop();
-        }));
-      }
-      const vm = ensureMaxOSVM();
-      const ramEl = document.getElementById('maxos-tray-ram');
-      if (ramEl) ramEl.textContent = `RAM ${this.getUsedRamMB()}/${vm.hw.ramMB}M`;
-      const clkEl = document.getElementById('maxos-tray-clock');
-      if (clkEl) clkEl.textContent = formatClockTime(ensureClockMinutes(), 'en');
-    },
-
-    renderWindows() {
-      const host = document.getElementById('maxos-windows');
-      if (!host) return;
-      host.innerHTML = '';
-      for (const w of this.windows) {
-        if (w.minimized) continue;
-        const el = document.createElement('div');
-        el.className = `maxos-win ${this.activeWinId === w.pid ? '' : 'inactive'}`;
-        el.dataset.pid = w.pid;
-        el.style.cssText = `left:${w.x}px;top:${w.y}px;width:${w.w}px;height:${w.h}px;z-index:${w.z};`;
-        const spec = COMPUTER_APPS[w.appId] || {};
-        el.innerHTML = `<div class="maxos-win-bar"><span class="maxos-win-title">${w.icon}<span>${w.title}</span></span><div class="maxos-win-btns"><button class="maxos-wbtn min" title="Minimize">_</button><button class="maxos-wbtn cls" title="Close">×</button></div></div><div class="maxos-menubar">${(spec.menu || 'File  Edit  Help').split('  ').map((m) => `<span>${m}</span>`).join('')}</div><div class="maxos-win-body"></div><div class="maxos-statusbar"><span>${spec.proc || 'app.exe'} (PID ${w.pid})</span><span>RAM ${spec.ram || 24} MB</span></div>`;
-        el.addEventListener('mousedown', () => {
-          if (this.activeWinId !== w.pid) { w.z = ++this.nextZ; this.activeWinId = w.pid; this.renderDesktop(); }
-        });
-        el.querySelector('.maxos-win-bar').addEventListener('mousedown', (e) => {
-          if (e.target.closest('.maxos-wbtn')) return;
-          w.z = ++this.nextZ; this.activeWinId = w.pid;
-          this.drag = { pid: w.pid, ox: e.clientX - w.x, oy: e.clientY - w.y };
-        });
-        el.querySelector('.min').addEventListener('click', (e) => { e.stopPropagation(); w.minimized = true; this.activeWinId = null; this.renderDesktop(); });
-        el.querySelector('.cls').addEventListener('click', (e) => { e.stopPropagation(); this.killProcess(w.pid); });
-        this.renderAppBody(w, el.querySelector('.maxos-win-body'));
-        host.appendChild(el);
-      }
-    },
+  const MaxOS = createDesktopShell({
+    document: window.document,
+    window,
+    setTimeout: (...args) => setTimeout(...args),
+    getVM: ensureMaxOSVM,
+    setPaused: (paused) => { WorldManager.paused = paused; },
+    updateHUD: () => UI.updateHUD(),
+    getClockLabel: () => formatClockTime(ensureClockMinutes(), 'en'),
+    playSound: (id) => AudioEngine.playSfx(id),
+    toast: (message) => UI.toast(message),
 
     renderAppBody(w, body) {
       const vm = ensureMaxOSVM();
@@ -1365,7 +1130,7 @@ import { LEGACY_MESSENGER_REPLIES as AWAY_REPLIES, handleMessengerRollover, send
         });
       }
     },
-  };
+  });
 
   function applyEffect(raw) {
     const followup = applyStoryEffect(state, meta, raw);
