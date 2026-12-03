@@ -58,3 +58,31 @@ test('offering help changes the ending and does not repeat the witnessed memory'
   assert.equal(s.socialMemory.events.filter(e=>e.id==='apartment:window-light:interest').length,1);
   assert.equal(openApartmentConversation(s,null),null);
 });
+
+test('all three Lumi facets have distinct bilingual opening and follow-up lines without invented memory',()=>{
+  const texts=new Set();
+  for (const facet of ['light','fire','flicker']) {
+    const s=setup();s.lumi.state=facet;
+    const g=openApartmentConversation(s,null);
+    const suffix=facet==='light'?'':'.'+facet;
+    assert.equal(g.history.at(-1).contentId,'group.lumi.window'+suffix);
+    assert.ok(g.history.at(-1).ar);
+    assert.ok(chooseApartmentTurn(s,null,'group.help'));
+    const final=s.conversations[0].history.at(-1);
+    assert.equal(final.contentId,'group.lumi.accept'+suffix);
+    texts.add(final.en);
+    assert.ok(final.ar);
+    assert.equal(s.socialMemory.events.filter(e=>e.id==='apartment:window-light:interest').length,1);
+  }
+  assert.equal(texts.size,3);
+});
+test('facet change during a paused conversation preserves committed words and selects the live follow-up',()=>{
+  const s=setup();const first=openApartmentConversation(s,null);
+  leaveApartmentConversation(s);
+  const loaded=migrateState(JSON.parse(JSON.stringify(s)));
+  loaded.lumi.state='fire';
+  const resumed=openApartmentConversation(loaded,null);
+  assert.deepEqual(resumed.history,first.history);
+  assert.equal(chooseApartmentTurn(loaded,null,'group.help'),true);
+  assert.equal(loaded.conversations[0].history.at(-1).contentId,'group.lumi.accept.fire');
+});

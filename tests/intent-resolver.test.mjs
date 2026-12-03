@@ -90,3 +90,18 @@ test('future events cannot inform a turn during replay or rollback', () => {
   s.clock={day:3,minutes:3};
   assert.equal(choice([make('fact',{knowledge:fact})],ctx(s)).selected.id,'fact');
 });
+
+test('Lumi facets are validated and enforced before ranking, not just a score preference', () => {
+  const s=state(); s.lumi.state='fire';
+  const c=make('lumi.light',{speakers:['lumi'],channels:['in_person'],facets:['light'],weight:1000});
+  const f=make('lumi.fire',{speakers:['lumi'],channels:['in_person'],facets:['fire']});
+  const context=ctx(s,{speaker:'lumi',channel:'in_person'});
+  const r=choice([c,f],context);
+  reject(r,c.id,'facet'); assert.equal(r.selected.id,f.id);
+  assert.ok(validateIntentCatalog([make('wrong',{facets:['fire']})]).some(e=>e.code==='facet-metadata'));
+  assert.ok(validateIntentCatalog([{...f,facets:['unknown']}]).some(e=>e.code==='facet-metadata'));
+  assert.ok(validateIntentCatalog([{...f,facets:[]}]).some(e=>e.code==='facet-metadata'));
+  s.lumi.state='light';
+  assert.equal(choice([c,f],ctx(s,{speaker:'lumi',channel:'in_person'})).selected.id,c.id);
+  assert.equal(context.facet,'fire'); // prior immutable snapshot
+});
