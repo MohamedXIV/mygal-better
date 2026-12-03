@@ -1,7 +1,10 @@
+import { createSocialMemory, restoreSocialMemory } from '../narrative/social-memory.js';
+
 // Pure state domain: no browser, renderer, storage, or global mutable state.
 export function createInitialState() {
   return {
     schema: 'mygal.save.v3',
+      socialMemory: createSocialMemory(),
     clock: { day: 1, period: 'morning', minutes: 510, act: 1 },
     world: { room: 'apartment_living', miloX: 372, miloY: 225, miloFacing: 'down', activePov: 'milo' },
     needs: { hunger: 82, hydration: 84, rest: 88, mood: 75 },
@@ -76,6 +79,7 @@ export function migrateState(loaded) {
   const base = createInitialState();
   const s = mergeSaveDefaults(base, loaded);
   s.schema = base.schema;
+  s.socialMemory = restoreSocialMemory(loaded.socialMemory);
   // Phone threads belong only to registered human contacts in this schema.
   for (const id of Object.keys(s.phone.threads)) if (!Object.hasOwn(base.phone.threads,id)) delete s.phone.threads[id];
   delete s.orion;
