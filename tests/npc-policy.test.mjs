@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createInitialState, migrateState } from '../src/simulation/state.js';
 import { getCharacterDefinition, getCharacterScale } from '../src/characters/definitions.js';
-import { getRoomNPCs } from '../src/characters/presence.js';
+import { getRoomNPCs, readCharacterActivity, readChannelAvailability } from '../src/characters/presence.js';
+import { STORY_SEQUENCE } from '../src/narrative/story-sequence.js';
 import { wantsInitiative, selectSmartObject, initiativeResponse, decayNpcNeeds, satisfyNpcNeed, rewardNpcSocial } from '../src/characters/npc-policy.js';
 
 test('character identity and projection preserve Light/Flicker/Fire and canon scale', () => {
@@ -85,4 +86,46 @@ test('fractional social rewards and old integer saves keep precision', () => {
   const snapshot=structuredClone(n);
   decayNpcNeeds(n,-1);decayNpcNeeds(n,NaN);satisfyNpcNeed(n,{advertises:'energy'},Infinity);
   assert.deepEqual(n,snapshot);
+});
+
+test('canonical activity gives each NPC one location, across every story appointment and time',()=>{
+  const s=createInitialState(); Object.assign(s.facts,{lumi_sheltered:true,mira_visiting:true,roxy_returned:true});
+  const rooms=['apartment_living','park','cafe','campus_courtyard'];
+  for (const beat of [null,...STORY_SEQUENCE]) for(const m of [0,479,480,510,660,720,840,960,1020,1259,1380,1439]){
+    s.clock.minutes=m;
+    const ids=rooms.flatMap(room=>getRoomNPCs(s,beat,room).map(n=>n.id));
+    assert.equal(ids.length,new Set(ids).size);
+    if(beat?.triggerNpc) assert.ok(getRoomNPCs(s,beat,beat.room).some(n=>n.id===beat.triggerNpc),beat.id);
+  }
+});
+test('activities follow time and canon, not the player room or save/reload',()=>{
+  const s=createInitialState();
+  assert.equal(readCharacterActivity(s,'luca',null).location,'cafe');
+  s.clock.minutes=11*60;
+  assert.equal(readCharacterActivity(s,'luca',null).location,'campus_courtyard');
+  assert.equal(getRoomNPCs(s,null,'cafe').some(n=>n.id==='luca'),false);
+  assert.equal(getRoomNPCs(s,null,'campus_courtyard').some(n=>n.id==='luca'),true);
+  s.world.room='park';
+  assert.deepEqual(readCharacterActivity(migrateState(s),'luca',null),readCharacterActivity(s,'luca',null));
+  s.facts.mira_visiting=true;s.clock.minutes=13*60;
+  assert.equal(readCharacterActivity(s,'mira',null).location,'park');
+  s.facts.mira_voluntarily_left=true;
+  assert.equal(readCharacterActivity(s,'mira',null).location,'mira_away');
+  s.facts.roxy_returned=true;s.clock.minutes=17*60;
+  assert.equal(readCharacterActivity(s,'roxy',null).location,'apartment_living');
+  assert.equal(readChannelAvailability(s,'roxy','knock',null),'away');
+});
+test('device reachability distinguishes sleep, busy, away and unsupported Lumi channels',()=>{
+  const s=createInitialState();
+  for(const [m,sms,knock] of [[479,'offline','offline'],[480,'available','away'],[540,'available','available'],[720,'busy','offline'],[840,'available','offline'],[1020,'available','available'],[1320,'available','away'],[1380,'offline','offline']]){
+    s.clock.minutes=m;
+    assert.equal(readChannelAvailability(s,'roxy','sms'),sms);
+    assert.equal(readChannelAvailability(s,'roxy','knock'),knock);
+    assert.equal(readChannelAvailability(s,'lumi','sms'),'unsupported');
+    assert.equal(readChannelAvailability(s,'lumi','knock'),'unsupported');
+  }
+  s.clock.minutes=17*60;
+  const staged={id:'a3_5_breathing_room'};
+  assert.equal(readChannelAvailability(s,'roxy','sms',staged),'busy');
+  assert.equal(readCharacterActivity(s,'roxy',staged).location,'cafe');
 });

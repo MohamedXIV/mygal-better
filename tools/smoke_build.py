@@ -195,12 +195,26 @@ def main():
                 const knock=window.MYGAL_TEST.getState().conversations.find(s=>s.channel==='knock');
                 return knock.history.length===4 && knock.owner===null;
             }""")
+            # Presence changes even within a single day. This is Roxy's travel schedule.
+            page.evaluate("""() => {
+                const now=window.MYGAL_TEST.getState().clock.minutes;
+                window.MYGAL_TEST.advanceMinutes(12*60-now);
+            }""")
+            open_knock()
+            expect(page.locator('[data-pbud="roxy"]')).to_contain_text("غير متصلة")
+            page.evaluate("""() => {
+                const now=window.MYGAL_TEST.getState().clock.minutes;
+                window.MYGAL_TEST.advanceMinutes(17*60-now);
+            }""")
+            open_knock()
+            expect(page.locator('[data-pbud="roxy"]')).to_contain_text("متاحة")
             # Set up the authored post-reunion apartment state without replaying every Ink chapter.
             page.evaluate("""() => {
                 const key='mygal_save_v2_auto';
                 const save=JSON.parse(localStorage.getItem(key));
                 Object.assign(save.state.facts,{lumi_sheltered:true,roxy_returned:true,mira_visiting:false});
                 Object.assign(save.state.world,{room:'apartment_living',activePov:'milo'});
+                save.state.clock.minutes=9*60; // Morning visit; the same cast returns at dusk.
                 save.state.narrative.completedEvents=[
                     'a1_1_ordinary_day','a1_2_lumi_arrival','a1_3_house_rules','a2_1_mira_arrival',
                     'a2_2_mira_lumi_friendship','a2_3_luca_visit','a2_4_mira_leaves','mira_interlude_1',
