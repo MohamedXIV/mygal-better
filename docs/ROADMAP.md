@@ -30,7 +30,7 @@ Acceptance: Milo/Roxy/Lumi can sustain a coherent group conversation, remember w
 
 ## N2 — Living Characters ([#43](https://github.com/MohamedXIV/mygal-better/issues/43))
 
-See [active N2 design](N2_LIVING_CHARACTERS.md) and [Character Voice Bible](CHARACTER_VOICE_BIBLE.md). #44 voice/facets first; #45 activity; #46 reusable sessions; #47 timing/typing/outreach; #48 physical/group dialogue; #49 ambient storylets; #50 playable-day acceptance. English natural writing first, Arabic semantic parity and progressive polish. N1 is a completed slice, not complete game-wide coverage.
+See [active N2 design](N2_LIVING_CHARACTERS.md) and [Character Voice Bible](CHARACTER_VOICE_BIBLE.md). #44 voice/facets merged in #51 (115 tests); #45 activity in progress; #46 reusable sessions; #47 timing/typing/outreach; #48 physical/group dialogue; #49 ambient storylets; #50 playable-day acceptance. English natural writing first, Arabic semantic parity and progressive polish. N1 is a completed slice, not complete game-wide coverage.
 
 ## Approved digital-life design (2026-12-02)
 

@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { getRoomNPCs } from '../src/characters/presence.js';
+import { STORY_SEQUENCE, nextStoryBeat } from '../src/narrative/story-sequence.js';
 import { createInitialState, migrateState } from '../src/simulation/state.js';
 import { openApartmentConversation, chooseApartmentTurn } from '../src/narrative/apartment-conversation.js';
 import { queueStorylets, dispatchStorylet, finishStorylet, storyletChecks, validStoryletCheckpoint } from '../src/narrative/storylet-director.js';
@@ -62,4 +64,17 @@ test('urgency and salience order candidates, competing scenes cannot both dispat
   s.clock.minutes=1060;
   const later=catalog.map(c=>({...c,window:[1000,1100]}));
   assert.equal(dispatchStorylet(s,present,later).id,'other');
+});
+
+test('the evening visit supplies the real eligible dusk audience after a morning conversation',()=>{
+  const s=fixture();
+  s.narrative.completedEvents=STORY_SEQUENCE.slice(0,12).map(b=>b.id);
+  const beat=nextStoryBeat(s);
+  assert.equal(beat.id,'mira_interlude_2');
+  const ctx=()=>({...present,audience:['milo',...getRoomNPCs(s,beat,s.world.room).map(n=>n.id)]});
+  s.clock.minutes=16*60+59;
+  assert.equal(dispatchStorylet(s,ctx()),null);
+  s.clock.minutes=17*60;
+  assert.deepEqual(new Set(ctx().audience),new Set(present.audience));
+  assert.equal(dispatchStorylet(s,ctx()).knot,'storylet_dusk_window');
 });

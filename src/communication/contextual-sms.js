@@ -1,3 +1,4 @@
+import { readChannelAvailability } from '../characters/presence.js';
 import { buildDialogueContext, resolveIntent } from '../narrative/intent-resolver.js';
 import { ROXY_SMS_INTENTS, RENT_WORK_CLAIM } from '../narrative/roxy-sms-intents.js';
 import { appendTurn, createConversation, queueTurn, readyTurn } from '../narrative/conversation-session.js';
@@ -6,7 +7,7 @@ import { recordEvent, rememberAssertion } from '../narrative/social-memory.js';
 const MINUTES_PER_DAY=24*60;
 const ROXY_SMS=Object.freeze({
   sessionId:'sms:roxy:afternoon', initiative:'r_init1', player:'r_init1_m', response:'r_init1_r',
-  delay:5, awakeFrom:8*60, awakeUntil:23*60,
+  delay:5,
 });
 const replyIds=new Set(['ri1_a','ri1_b']);
 const worldMinute=({clock:{day,minutes}})=>(day-1)*MINUTES_PER_DAY+minutes;
@@ -27,14 +28,14 @@ export function startContextualSms(state, original, choice) {
 }
 
 // A world-clock command; no UI, real-time timer, or captured character state.
-// The availability policy is local to this first Roxy SMS route, not a universal NPC presence rule.
+// The activity projection is shared with Knock and physical presence.
 export function deliverPendingPhoneReplies(state) {
   const s=state.conversations.find(s=>s.id===ROXY_SMS.sessionId);
   const at=worldMinute(state);
   const minute=state.clock.minutes;
   const thread=state.phone.threads.roxy;
   if (!s || s.owner!=='roxy' || s.channel!=='sms' || s.topic!=='afternoon' || !Array.isArray(thread)) return 0;
-  const pending=readyTurn(s,{at,audience:['milo'],available:minute>=ROXY_SMS.awakeFrom && minute<ROXY_SMS.awakeUntil});
+  const pending=readyTurn(s,{at,audience:['milo'],available:readChannelAvailability(state,'roxy','sms')==='available'});
   const previous=s.history.at(-1);
   if (pending?.id!==ROXY_SMS.response || previous?.id!==ROXY_SMS.player ||
       !replyIds.has(previous.contentId) || state.phone.replied[ROXY_SMS.initiative]!==previous.contentId ||

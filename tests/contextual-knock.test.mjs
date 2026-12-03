@@ -49,3 +49,13 @@ test('two Knock rounds persist, wait on world time, reject duplicate clicks and 
   assert.equal(resumed.conversations[0].history.length,4);
   assert.deepEqual(ids(resumed),[]);
 });
+
+test('a pending Knock response survives an entire off-computer activity and a clock jump',()=>{
+  const s=createInitialState();s.clock.minutes=11*60+58;
+  assert.equal(sendRoxyKnockChoice(s,'knock.hello'),true);
+  s.clock.minutes=12*60+10;assert.equal(deliverPendingKnockReplies(s),0);
+  const saved=migrateState(JSON.parse(JSON.stringify(s)));
+  saved.clock.minutes=16*60+59;assert.equal(deliverPendingKnockReplies(saved),0);
+  saved.clock.minutes++;assert.equal(deliverPendingKnockReplies(saved),1);
+  assert.equal(deliverPendingKnockReplies(saved),0);
+});

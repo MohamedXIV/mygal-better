@@ -1,3 +1,4 @@
+import { readChannelAvailability } from '../characters/presence.js';
 import { ensureComputerState } from '../computer/state.js';
 import { formatClockTime } from '../simulation/clock.js';
 import { appendTurn, createConversation, queueTurn, readyTurn } from '../narrative/conversation-session.js';
@@ -7,7 +8,7 @@ import { ROXY_KNOCK_CHOICES, ROXY_KNOCK_INTENTS } from '../narrative/roxy-knock-
 import { RENT_WORK_CLAIM } from '../narrative/roxy-sms-intents.js';
 
 const SESSION='knock:roxy:catch-up';
-const POLICY=Object.freeze({laptopFrom:9*60,laptopUntil:22*60,replyDelay:5});
+const POLICY=Object.freeze({replyDelay:5});
 const findSession = state => state.conversations.find(s=>s.id===SESSION);
 const atMinute = state => (state.clock.day-1)*24*60+state.clock.minutes;
 const getContext = (state, history) => buildDialogueContext(state,{
@@ -15,7 +16,7 @@ const getContext = (state, history) => buildDialogueContext(state,{
   turn:history.length,history:history.map((turn,i)=>({id:turn.contentId,turn:i})),
 });
 
-export const isRoxyAtKnock = state => state.clock.minutes>=POLICY.laptopFrom && state.clock.minutes<POLICY.laptopUntil;
+export const isRoxyAtKnock = state => readChannelAvailability(state,'roxy','knock')==='available';
 export const roxyKnockWaitMinutes = state => findSession(state)?.pending ? POLICY.replyDelay : 0;
 export const hasRoxyKnockSession = state => !!findSession(state);
 

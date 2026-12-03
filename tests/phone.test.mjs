@@ -111,3 +111,12 @@ test('Roxy reply stays pending across save while she is asleep, then delivers ex
   assert.equal(resumed.relationships.roxy.trust,trust+6);
   assert.deepEqual(resumed,reloaded);
 });
+
+test('Roxy SMS defers during a busy activity, then delivers when the phone becomes reachable',()=>{
+  const s=createInitialState();s.clock.minutes=11*60+58;
+  sendPhoneInitiative(s,new Set());assert.equal(replyToPhoneMessage(s,'roxy','r_init1','ri1_b'),true);
+  s.clock.minutes=12*60+10;assert.equal(deliverPendingPhoneReplies(s),0);
+  const loaded=migrateState(JSON.parse(JSON.stringify(s)));
+  loaded.clock.minutes=14*60;assert.equal(deliverPendingPhoneReplies(loaded),1);
+  assert.equal(deliverPendingPhoneReplies(loaded),0);
+});
