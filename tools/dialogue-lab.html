@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MYGAL Dialogue Lab</title>
+<style>
+:root {color-scheme:dark;font:16px/1.55 system-ui,sans-serif;background:#101917;color:#eef2e8}
+body{max-width:68rem;margin:0 auto;padding:1.5rem}
+h1,h2,h3{line-height:1.2;color:#f5db9f}
+h1{font-size:clamp(2rem,6vw,3.2rem);margin:.4rem 0}
+small{color:#c8d9cc;letter-spacing:.1em}
+form,details,section{background:#1b2924;border:1px solid #476055;border-radius:.6rem;padding:1rem}
+form,.columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));gap:.75rem}
+label{display:grid;align-content:start;gap:.3rem}
+input,select,button{min-width:0;font:inherit;color:inherit;background:#293c33;border:1px solid #6a8273;border-radius:.35rem;padding:.4rem}
+button{color:#13251b;background:#f5db9f;border-color:#f5db9f;font-weight:700;cursor:pointer;align-self:end}
+:focus-visible{outline:3px solid #77d8bd;outline-offset:2px}
+table{width:100%;border-collapse:collapse;overflow-wrap:anywhere}
+td,th{border-bottom:1px solid #476055;padding:.45rem;text-align:left;vertical-align:top}
+p[dir=rtl]{text-align:right}
+</style>
+</head>
+<body>
+<main>
+<small>MYGAL / DEVELOPER BUILD · OFFLINE · SAMPLE DATA</small>
+<h1>Dialogue Lab</h1>
+<p>Inspect an authored reply, then replay the same apartment scene from SMS to Knock to Ink. The Lab never opens or changes your game saves.</p>
+<form>
+<label>Replay seed <input name="seed" value="window-light" maxlength="96"></label>
+<label>Candidate set <select name="mode"><option value="sms">Roxy’s SMS reply</option><option value="recall">Knock’s private recall</option></select></label>
+<label>Evidence <select name="evidence"><option value="read">SMS read and answered</option><option value="unread">SMS sent, not read</option><option value="none">No SMS</option></select></label>
+<label>Candidate audience <select name="presence"><option value="pair">Milo only</option><option value="mira">Milo and Mira</option><option value="lumi">Milo and Lumi</option></select></label>
+<label>Roxy’s social need (0–100) <input type="number" name="social" value="30" min="0" max="100"></label>
+<label>Memory observer <select name="observer"><option value="lumi">Lumi</option><option value="roxy">Roxy</option><option value="milo">Milo</option><option value="mira">Mira</option></select></label>
+<label>Milo’s group choice <select name="groupChoice"><option value="group.help">Offer company</option><option value="group.silent">Stay quiet</option></select></label>
+<label>Lumi’s facet at dusk <select name="facet"><option value="light">Light</option><option value="flicker">Flicker</option><option value="fire">Fire</option></select></label>
+<label>Storylet time <select name="dusk"><option value="1020">17:00</option><option value="960">16:00</option><option value="1140">19:00</option></select></label>
+<label>Storylet audience <select name="bystander"><option value="no">Same group</option><option value="yes">Mira enters the room</option></select></label>
+<label>Ink choice <select name="ending"><option value="0">Stay and watch</option><option value="1">Leave Lumi to watch</option></select></label>
+<button type="submit">Replay from scratch</button>
+</form>
+<p id="status" role="status"></p>
+<div id="output"></div>
+</main>
+<!-- DIALOGUE_LAB_BUNDLE -->
+</body>
+</html>

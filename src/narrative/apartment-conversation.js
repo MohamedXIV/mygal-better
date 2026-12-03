@@ -16,7 +16,7 @@ const line=(id,speaker,after,act,en,ar)=>({
   continuity:after ? {topic:'window-light',after} : {topic:'window-light'},
   lines:{en,ar},
 });
-const INTENTS=[
+export const APARTMENT_INTENTS=[
   line('group.roxy.window','roxy',null,'ask','Lumi, you’ve been watching that patch of light. What are you looking for?','يا لومي، إنتِ بتبصي على حتّة النور دي من زمان. بتدوري على إيه؟'),
   line('group.lumi.window','lumi','group.roxy.window','answer','It moves when nobody is looking. I want to see where it goes at dusk.','بيتحرّك لما محدش بيبصّ له. نفسي أشوف بيروح فين وقت الغروب.'),
   line('group.lumi.accept','lumi','group.help','answer','Together sounds good. We can start before the room goes dark.','سوا أحسن. ممكن نبدأ قبل ما الأوضة تِضلم.'),
@@ -41,7 +41,7 @@ function speak(state,s,id,addressee,nextOwner) {
     previousId:s.history.at(-1)?.contentId, turn:s.history.length,
     history:s.history.map((turn,i)=>({id:turn.contentId,turn:i})),
   });
-  const {selected}=resolveIntent(INTENTS.filter(c=>c.id===id),context,`${s.id}:${s.history.length}`);
+  const {selected}=resolveIntent(APARTMENT_INTENTS.filter(c=>c.id===id),context,`${s.id}:${s.history.length}`);
   return !!selected && appendTurn(s,{id:`${s.id}:t${s.history.length}`,actor,addressee,contentId:selected.id,...selected.lines,at:atMinute(state)},nextOwner);
 }
 
