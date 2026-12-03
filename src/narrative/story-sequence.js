@@ -16,3 +16,8 @@ export const STORY_SEQUENCE = [
   { id: 'a4_1_definitions_of_love', objKey: 'a4_1', room: 'apartment_living', triggerNpc: 'lumi' },
   { id: 'a4_2_decision_about_truth', objKey: 'a4_2', room: 'apartment_living', triggerNpc: 'roxy' },
 ];
+
+export function nextStoryBeat(state) {
+  if (state.narrative.completedEvents.includes('a4_3_resolution')) return null;
+  return STORY_SEQUENCE.find(beat=>!state.narrative.completedEvents.includes(beat.id)) ?? null;
+}

@@ -1,25 +1,112 @@
-export function getRoomNPCs(state, beat, roomId) {
-  const npcs = [], lumiSprite = state.lumi.state === 'fire' ? 'lumi_fire' : 'lumi_light';
-  if (roomId === 'apartment_living') {
-    if (state.facts.lumi_sheltered) npcs.push({ id: 'lumi', sprite: lumiSprite, x: 284, y: 196, casualKnot: 'talk_lumi_casual' });
-    if ((beat && beat.id === 'a2_1_mira_arrival') || (state.facts.mira_visiting && !state.facts.mira_voluntarily_left)) npcs.push({ id: 'mira', sprite: 'mira', x: 392, y: 238, casualKnot: 'talk_mira_casual' });
-    if ((beat && beat.id === 'a3_1_roxy_returns') || state.facts.roxy_returned) npcs.push({ id: 'roxy', sprite: 'roxy', x: 224, y: 266, casualKnot: 'talk_roxy_casual' });
-  } else if (roomId === 'park') {
-    if (beat && beat.id === 'mira_interlude_2') { npcs.push({ id: 'luca', sprite: 'luca', x: 244, y: 222, casualKnot: 'talk_luca_casual' }); }
-    else if (beat && beat.id === 'a2_2_mira_lumi_friendship') {
-      npcs.push({ id: 'mira', sprite: 'mira', x: 204, y: 220, casualKnot: 'talk_mira_casual' });
-      npcs.push({ id: 'lumi', sprite: lumiSprite, x: 244, y: 222, casualKnot: 'talk_lumi_casual' });
-    }
-  } else if (roomId === 'cafe') {
-    if (beat && beat.id === 'a2_3_luca_visit') npcs.push({ id: 'luca', sprite: 'luca', x: 310, y: 238, casualKnot: 'talk_luca_casual' });
-    else if (beat && beat.id === 'a3_5_breathing_room') {
-      npcs.push({ id: 'roxy', sprite: 'roxy', x: 156, y: 238, casualKnot: 'talk_roxy_casual' });
-      npcs.push({ id: 'luca', sprite: 'luca', x: 310, y: 238, casualKnot: 'talk_luca_casual' });
-      npcs.push({ id: 'mira', sprite: 'mira', x: 344, y: 238, casualKnot: 'talk_mira_casual' });
-    } else npcs.push({ id: 'luca', sprite: 'luca', x: 310, y: 238, casualKnot: 'talk_luca_casual' });
-  } else if (roomId === 'campus_courtyard') {
-    if (!beat || beat.id !== 'a2_3_luca_visit') npcs.push({ id: 'luca', sprite: 'luca', x: 458, y: 292, casualKnot: 'talk_luca_casual' });
+import { nextStoryBeat } from '../narrative/story-sequence.js';
+
+// Coarse, deterministic daily activity. Off-map locations are logical only.
+// A single activity owns location and communication reachability.
+const CAST=['lumi','mira','roxy','luca'];
+const minute=(h,m=0)=>h*60+m;
+const row=(until,location,activity,sms='away',knock='away')=>({until,location,activity,sms,knock});
+const schedules={
+  roxyTravel:[
+    row(minute(8),'roxy_trip','sleep','offline','offline'),
+    row(minute(9),'roxy_trip','breakfast','available'),
+    row(minute(12),'roxy_trip','computer','available','available'),
+    row(minute(14),'roxy_trip','engaged','busy','offline'),
+    row(minute(17),'roxy_trip','out','available','offline'),
+    row(minute(22),'roxy_trip','computer','available','available'),
+    row(minute(23),'roxy_trip','unwind','available'),
+    row(minute(24),'roxy_trip','sleep','offline','offline'),
+  ],
+  roxyLocal:[
+    row(minute(8),'roxy_home','sleep','offline','offline'),
+    row(minute(12),'apartment_living','visit','available','away'),
+    row(minute(14),'roxy_home','engaged','busy','offline'),
+    row(minute(17),'roxy_home','computer','available','available'),
+    row(minute(21),'apartment_living','visit','available','away'),
+    row(minute(22),'roxy_home','computer','available','available'),
+    row(minute(23),'roxy_home','unwind','available'),
+    row(minute(24),'roxy_home','sleep','offline','offline'),
+  ],
+  miraLocal:[
+    row(minute(8),'apartment_living','rest','offline','offline'),
+    row(minute(12),'apartment_living','visit','available'),
+    row(minute(16),'park','photography','available','offline'),
+    row(minute(23),'apartment_living','visit','available'),
+    row(minute(24),'apartment_living','rest','offline','offline'),
+  ],
+  miraAway:[
+    row(minute(8),'mira_home','sleep','offline','offline'),
+    row(minute(10),'mira_home','computer','available','available'),
+    row(minute(16),'mira_away','out','available','offline'),
+    row(minute(20),'mira_home','computer','available','available'),
+    row(minute(23),'mira_home','unwind','available'),
+    row(minute(24),'mira_home','sleep','offline','offline'),
+  ],
+  luca:[
+    row(minute(7),'luca_home','sleep','offline','offline'),
+    row(minute(11),'cafe','coffee','available','away'),
+    row(minute(16),'campus_courtyard','study','busy','offline'),
+    row(minute(20),'cafe','coffee','available','away'),
+    row(minute(23),'luca_home','computer','available','available'),
+    row(minute(24),'luca_home','sleep','offline','offline'),
+  ],
+};
+const STAGED={
+  a2_1_mira_arrival:{mira:'apartment_living'},
+  a2_2_mira_lumi_friendship:{mira:'park',lumi:'park'},
+  a2_3_luca_visit:{luca:'cafe'},
+  a2_4_mira_leaves:{mira:'apartment_living'},
+  mira_interlude_1:{luca:'cafe'},
+  a3_1_roxy_returns:{roxy:'apartment_living'},
+  a3_2_same_couch:{roxy:'apartment_living',lumi:'apartment_living'},
+  a3_3_fire_in_living_room:{roxy:'apartment_living',lumi:'apartment_living'},
+  a3_4_conflicting_claims:{roxy:'apartment_living',lumi:'apartment_living'},
+  mira_interlude_2:{luca:'park'},
+  a3_5_breathing_room:{roxy:'cafe',luca:'cafe',mira:'cafe'},
+  a1_3_house_rules:{lumi:'apartment_living'},
+  a4_1_definitions_of_love:{lumi:'apartment_living'},
+  a4_2_decision_about_truth:{roxy:'apartment_living',lumi:'apartment_living'},
+};
+const point=(x,y)=>({x,y});
+const POSITIONS={
+  apartment_living:{lumi:point(284,196),mira:point(392,238),roxy:point(224,266)},
+  park:{mira:point(204,220),lumi:point(244,222),luca:point(244,222)},
+  cafe:{roxy:point(156,238),luca:point(310,238),mira:point(344,238)},
+  campus_courtyard:{luca:point(458,292)},
+};
+
+export function readCharacterActivity(state,actor,beat=nextStoryBeat(state)) {
+  if (!CAST.includes(actor)) return null;
+  const m=state.clock.minutes;
+  let result;
+  if (actor==='lumi') result={location:state.facts.lumi_sheltered?'apartment_living':'unknown',activity:state.facts.lumi_sheltered?'explore':'unintroduced',sms:'unsupported',knock:'unsupported'};
+  else {
+    const key=actor==='roxy'?(state.facts.roxy_returned?'roxyLocal':'roxyTravel'):
+      actor==='mira'?(state.facts.mira_visiting&&!state.facts.mira_voluntarily_left?'miraLocal':'miraAway'):'luca';
+    const {until,...current}=schedules[key].find(s=>m<s.until)??schedules[key].at(-1);
+    result=current;
   }
-  return npcs;
+  const override=STAGED[beat?.id]?.[actor];
+  if (override) result={...result,location:override,activity:'story-appointment',
+    sms:actor==='lumi'?'unsupported':'busy',knock:actor==='lumi'?'unsupported':'away'};
+  return {actor,...result};
 }
 
+export function readChannelAvailability(state,actor,channel,beat=nextStoryBeat(state)) {
+  if (!['sms','knock'].includes(channel)) return 'unsupported';
+  return readCharacterActivity(state,actor,beat)?.[channel]??'unsupported';
+}
+
+export function getRoomNPCs(state,beat,roomId) {
+  const npcs=[];
+  // Preserve the original authored café cast order.
+  const cast=beat?.id==='a3_5_breathing_room'?['roxy','luca','mira','lumi']:CAST;
+  for (const id of cast) {
+    const activity=readCharacterActivity(state,id,beat);
+    const pos=POSITIONS[roomId]?.[id];
+    if (activity.location!==roomId || !pos) continue;
+    npcs.push({id,sprite:id==='lumi'?(state.lumi.state==='fire'?'lumi_fire':'lumi_light'):id,...pos,casualKnot:'talk_'+id+'_casual'});
+  }
+  // Original friendship scene order, for stable presentation.
+  if (beat?.id==='a2_2_mira_lumi_friendship' && roomId==='park') npcs.sort((a,b)=>a.id==='mira'?-1:b.id==='mira'?1:0);
+  return npcs;
+}
