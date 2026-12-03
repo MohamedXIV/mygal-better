@@ -57,3 +57,24 @@ test('Lumi has no mobile contact even after arrival or loading malformed current
   assert.equal(replyToPhoneMessage(s,'lumi','fake','x'),false);
   assert.equal(Object.hasOwn(migrateState(s).phone.threads,'lumi'),false);
 });
+
+test('Roxy work follow-up uses the contextual bilingual pool and saves the selected line once',()=>{
+  const s=createInitialState();
+  assert.equal(sendPhoneInitiative(s,new Set()),true);
+  const saved=s.phone.threads.roxy.at(-1);
+  // Current v3 saves can still contain a legacy preselected response.
+  const stale=saved.replies.find(r=>r.id==='ri1_b');
+  stale.replyEn='Legacy stub'; stale.replyAr='نص قديم';
+  const twin=migrateState(JSON.parse(JSON.stringify(s)));
+  assert.equal(replyToPhoneMessage(s,'roxy','r_init1','ri1_b'),true);
+  assert.equal(replyToPhoneMessage(twin,'roxy','r_init1','ri1_b'),true);
+  const response=s.phone.threads.roxy.at(-1);
+  assert.match(response.intentId,/^roxy\.work\./);
+  for (const field of ['en','ar']) assert.notEqual(response[field],stale[field==='en'?'replyEn':'replyAr']);
+  assert.match(response.ar,/[\u0600-\u06ff]/u);
+  assert.deepEqual(response,twin.phone.threads.roxy.at(-1));
+  const resumed=migrateState(JSON.parse(JSON.stringify(s)));
+  assert.deepEqual(resumed.phone.threads.roxy.at(-1),response);
+  assert.equal(replyToPhoneMessage(resumed,'roxy','r_init1','ri1_b'),false);
+  assert.deepEqual(resumed.phone.threads.roxy.at(-1),response);
+});

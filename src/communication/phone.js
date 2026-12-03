@@ -1,3 +1,5 @@
+import { buildDialogueContext, resolveIntent } from '../narrative/intent-resolver.js';
+import { ROXY_SMS_INTENTS } from '../narrative/roxy-sms-intents.js';
 import { recordEvent } from '../narrative/social-memory.js';
 import { clampStat, addNeed } from '../simulation/effects.js';
 
@@ -37,8 +39,8 @@ export function sendPhoneInitiative(state, present) {
       en: 'Just finished my afternoon plans on the trip. Tell me honestly—what are you up to right now, Milo?',
       ar: 'أنهيت مشاويري اليوم في الرحلة. قل لي بصدق—ماذا تفعل الآن يا Milo؟',
       replies: [
-        { id: 'ri1_a', en: 'Thinking of you & keeping the apartment tidy!', ar: 'أفكر فيكِ وأحافظ على ترتيب الشقة!', replyEn: 'Aww, keep that energy for when I land 😘', replyAr: 'يا لطيف، احتفظ بهذا الحماس لعودتي 😘', eff: 'roxy_pos' },
-        { id: 'ri1_b', en: 'Working hard for rent money!', ar: 'أعمل بجد لجمع مال الإيجار!', replyEn: 'Responsible Milo is surprisingly attractive. Don’t skip dinner!', replyAr: 'ميلو المسؤول جذاب بشكل مفاجئ. لا تنسَ العشاء!', eff: 'roxy_trust' },
+        { id: 'ri1_a', en: 'Thinking of you & keeping the apartment tidy!', ar: 'أفكر فيكِ وأحافظ على ترتيب الشقة!', eff: 'roxy_pos' },
+        { id: 'ri1_b', en: 'Working hard for rent money!', ar: 'أعمل بجد لجمع مال الإيجار!', eff: 'roxy_trust' },
       ],
     });
     state.phone.unread += 1; return true;
@@ -62,6 +64,20 @@ export function replyToPhoneMessage(state, c, mid, rid) {
   const orig = state.phone.threads[c].find((x) => x.id === mid);
   const rp = orig && orig.replies ? orig.replies.find((x) => x.id === rid) : null;
   if (!rp || Object.hasOwn(state.phone.replied, mid)) return false;
+  let response;
+  if (c === 'roxy' && mid === 'r_init1') {
+    const thread = state.phone.threads[c];
+    const context = buildDialogueContext(state, {
+      speaker:c, listeners:['milo'], channel:'sms', topic:'afternoon', previousId:rid, turn:thread.length,
+      history:thread.flatMap((message,turn)=>typeof message.intentId === 'string' ? [{id:message.intentId,turn}] : []),
+    });
+    const {selected} = resolveIntent(ROXY_SMS_INTENTS,context,`sms:${mid}:${rid}:${state.clock.day}`);
+    if (!selected) return false;
+    response = {...selected.lines,intentId:selected.id};
+  } else {
+    response = {en:rp.replyEn,ar:rp.replyAr};
+  }
+  // Selection is complete before committing the transcript, memory, and effects.
   state.phone.replied[mid] = rid;
   // The actual SMS exchange is private; being in the room is not evidence.
   recordEvent(state.socialMemory, {
@@ -69,7 +85,7 @@ export function replyToPhoneMessage(state, c, mid, rid) {
     location: state.world.room, actor: 'milo', participants: ['milo', c], witnesses: ['milo', c], assertion: null,
   });
   state.phone.threads[c].push({ id: mid + '_m', from: 'milo', en: rp.en, ar: rp.ar });
-  state.phone.threads[c].push({ id: mid + '_r', from: c, en: rp.replyEn, ar: rp.replyAr });
+  state.phone.threads[c].push({ id: mid + '_r', from: c, ...response });
   if (rp.eff === 'roxy_pos') { state.relationships.roxy.affection = clampStat(state.relationships.roxy.affection + 6); addNeed(state, 'mood', 6); }
   else if (rp.eff === 'roxy_trust') { state.relationships.roxy.trust = clampStat(state.relationships.roxy.trust + 6); addNeed(state, 'mood', 5); }
   else if (rp.eff === 'luca_pos') { state.relationships.luca.loyalty = clampStat(state.relationships.luca.loyalty + 6); addNeed(state, 'mood', 5); }
