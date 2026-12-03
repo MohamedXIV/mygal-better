@@ -7,20 +7,25 @@ import { COMPUTER_APPS, getUsedRamMB, getCpuPct } from '../src/computer/apps.js'
 import { completeGig, purchaseUpgrade } from '../src/computer/commerce.js';
 import { sendLegacyMessengerReply, handleMessengerRollover, acknowledgeMessengerThread, cycleMessengerStatus } from '../src/communication/legacy-messenger.js';
 
-test('computer remains lazy and independent; legacy app IDs and resources are stable',()=>{
+test('computer remains lazy and independent; canonical app IDs and resources are stable',()=>{
   const a=createInitialState(),b=createInitialState();
-  assert.equal(a.orion,undefined);
+  assert.equal(a.maxos,undefined);
   const vm=ensureVirtualMachine(a);
   assert.equal(vm.hw.ramMB,512);assert.equal(vm.mail.length,3);
   assert.deepEqual(Object.keys(ensureComputerState(a).chats),['roxy','luca','mira']);
   vm.hw.ramMB=1024;
   assert.equal(ensureVirtualMachine(b).hw.ramMB,512);
-  assert.equal(COMPUTER_APPS.pulse.id,'pulse');
-  assert.equal(getUsedRamMB([{appId:'pulse'},{appId:'mail',minimized:true}]),192);
-  assert.equal(getCpuPct([{appId:'pulse'},{appId:'mail'}]),17);
+  assert.equal(COMPUTER_APPS.knock.id,'knock');
+  assert.equal(COMPUTER_APPS.knock.title,'Knock Messenger');
+  assert.equal(COMPUTER_APPS.horizon.title,'Horizon 6.0');
+  assert.equal(COMPUTER_APPS.postdesk.title,'PostDesk');
+  assert.equal(Object.hasOwn(COMPUTER_APPS,'pulse'),false);
+  assert.match(vm.hw.os,/^MaxOS/);
+  assert.equal(getUsedRamMB([{appId:'knock'},{appId:'postdesk',minimized:true}]),192);
+  assert.equal(getCpuPct([{appId:'knock'},{appId:'postdesk'}]),17);
 });
-test('partial legacy computer save fills missing fields and preserves history and extensions',()=>{
-  const s=migrateState({orion:{rep:19,status:'away',chats:{roxy:{msgs:[],unread:0}},vm:{hw:{ramMB:1024},fs:{'C:/custom.txt':'saved'},mail:[],wallpaper:'olive'},custom:42}});
+test('partial current computer save fills missing fields and preserves history and extensions',()=>{
+  const s=migrateState({maxos:{rep:19,status:'away',chats:{roxy:{msgs:[],unread:0}},vm:{hw:{ramMB:1024},fs:{'C:/custom.txt':'saved'},mail:[],wallpaper:'olive'},custom:42}});
   const vm=ensureVirtualMachine(s),or=ensureComputerState(s);
   assert.equal(or.rep,19);assert.equal(or.custom,42);assert.equal(or.status,'away');
   assert.deepEqual(or.chats.roxy.msgs,[]);assert.equal(or.chats.roxy.unread,0);
@@ -30,7 +35,7 @@ test('partial legacy computer save fills missing fields and preserves history an
   assert.equal(vm.wallpaper,'olive');
   assert.equal(ensureVirtualMachine(s),vm);
 });
-test('virtual files, mail read state and wallpaper persist across legacy save round trip',()=>{
+test('virtual files, mail read state and wallpaper persist across current save round trip',()=>{
   const s=createInitialState(),vm=ensureVirtualMachine(s);
   assert.equal(writeVirtualFile(vm,'C:/custom.txt','hello'),true);
   assert.equal(writeVirtualFile(vm,'__proto__','bad'),false);
@@ -55,7 +60,7 @@ test('gig eligibility enforced in domain and reward/time costs unchanged',()=>{
   assert.equal(completeGig(s,'gig_video',(...args)=>adv.push(args)),null);
   assert.equal(s.economy.money,before);
   assert.equal(completeGig(s,'gig_flyer',(...args)=>adv.push(args)).id,'gig_flyer');
-  assert.equal(s.economy.money,before+24);assert.equal(s.orion.rep,8);assert.equal(s.orion.gigsDone,1);
+  assert.equal(s.economy.money,before+24);assert.equal(s.maxos.rep,8);assert.equal(s.maxos.gigsDone,1);
   assert.deepEqual(adv,[[60,{skipDecay:true,skipClosingCheck:true,forceRefresh:true}]]);
 });
 test('legacy messenger preserves bilingual transcript, time, relationship and read state',()=>{

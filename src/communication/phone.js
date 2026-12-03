@@ -12,11 +12,10 @@ export function syncStoryPhoneMessages(state) {
   let added = 0;
   const send = (...args) => { if (addPhoneMsg(state, ...args)) added++; };
   const done = (id) => state.narrative.completedEvents.includes(id);
-  if (done('a1_2_lumi_arrival')) send('lumi', 'lu1', 'Milo!! Lumi learned how to press the glowing rectangle letters!! ☀', 'ميلو!! تعلمت لومي الضغط على حروف المستطيل المضيء!! ☀');
   if (done('a2_4_mira_leaves')) {
     const alreadySent = state.phone.threads.mira.some(m => m.id === 'm2_alien' || m.id === 'm2_norm');
     if (!alreadySent && state.beliefs.mira.knows_alien) send('mira', 'm2_alien', "Made it to Mom's! Lasagna smells incredible. Tell my favorite secret alien I miss her already!", 'وصلت لبيت أمي! رائحة اللازانيا مذهلة. أخبر فضائيتي السرية المفضلة أنني أشتاق لها بالفعل!');
-    else if (!alreadySent) send('mira', 'm2_norm', "Made it to Mom's! Tell Lumi I'm sending her that waffle recipe tonight!", 'وصلت لبيت أمي! أخبر لومي أنني سأرسل لها وصفة الوافل الليلة!');
+    else if (!alreadySent) send('mira', 'm2_norm', "Made it to Mom's! Tell Lumi I'll send you that waffle recipe for her tonight!", 'وصلت لبيت أمي! أخبر لومي أنني سأرسل لك وصفة الوافل من أجلها الليلة!');
     send('roxy', 'r2', 'Flight landed early! Heading to your apartment soon. Hope the couch is free 😘', 'وصلت طائرتي مبكرًا! قادمة إلى شقتك قريبًا. أتمنى أن تكون الأريكة فارغة 😘');
   }
   if (done('a3_1_roxy_returns')) {
@@ -58,7 +57,7 @@ export function sendPhoneInitiative(state, present) {
 }
 
 export function replyToPhoneMessage(state, c, mid, rid) {
-  if (!Object.hasOwn(state.phone.threads,c) || !Array.isArray(state.phone.threads[c])) return false;
+  if (!['roxy','mira','luca'].includes(c) || !Object.hasOwn(state.phone.threads,c) || !Array.isArray(state.phone.threads[c])) return false;
   const orig = state.phone.threads[c].find((x) => x.id === mid);
   const rp = orig && orig.replies ? orig.replies.find((x) => x.id === rid) : null;
   if (!rp || Object.hasOwn(state.phone.replied, mid)) return false;

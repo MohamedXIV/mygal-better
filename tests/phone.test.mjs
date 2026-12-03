@@ -7,7 +7,8 @@ test('story phone messages are gated, deduplicated and do not rewrite historical
   const s=createInitialState();
   assert.equal(syncStoryPhoneMessages(s),0);
   s.narrative.completedEvents.push('a1_2_lumi_arrival','a2_4_mira_leaves');
-  assert.equal(syncStoryPhoneMessages(s),3);
+  assert.equal(syncStoryPhoneMessages(s),2);
+  assert.equal(Object.hasOwn(s.phone.threads,'lumi'),false);
   const initial=structuredClone(s.phone);
   s.beliefs.mira.knows_alien=true;
   assert.equal(syncStoryPhoneMessages(s),0);
@@ -46,4 +47,13 @@ test('invalid phone reply does not mutate world or transcript',()=>{
   const s=createInitialState(),before=structuredClone(s);
   for(const args of [['missing','x','y'],['constructor','x','y'],['luca','l1','missing'],['roxy','l1','l1_a']]) assert.equal(replyToPhoneMessage(s,...args),false);
   assert.deepEqual(s,before);
+});
+
+test('Lumi has no mobile contact even after arrival or loading malformed current state',()=>{
+  const s=createInitialState();s.narrative.completedEvents.push('a1_2_lumi_arrival');
+  assert.equal(syncStoryPhoneMessages(s),0);
+  assert.equal(Object.hasOwn(s.phone.threads,'lumi'),false);
+  s.phone.threads.lumi=[{id:'fake',replies:[{id:'x'}]}];
+  assert.equal(replyToPhoneMessage(s,'lumi','fake','x'),false);
+  assert.equal(Object.hasOwn(migrateState(s).phone.threads,'lumi'),false);
 });

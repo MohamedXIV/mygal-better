@@ -31,12 +31,12 @@ test('optional scene is saved in one envelope with migrated state and old slots 
   const step=adapter.nextStep();
   const scene=makeSceneCheckpoint(adapter,{currentSpeaker:'narrator',currentExpr:'neutral',fullText:step.text,pendingChoices:[]});
   assert.equal(repo.saveSlot('auto',state,scene),true);
-  assert.deepEqual(JSON.parse(map.get('mygal_save_v1_auto')),{savedAt:'fixed',state,scene});
+  assert.deepEqual(JSON.parse(map.get('mygal_save_v2_auto')),{savedAt:'fixed',state,scene});
   assert.deepEqual(repo.readGame('auto'),{state,scene});
   assert.equal(repo.saveSlot('1',state),true);
   assert.equal(repo.readGame('1').scene,null);
   assert.equal(repo.saveSlot('auto',state),true);
-  assert.equal(Object.hasOwn(JSON.parse(map.get('mygal_save_v1_auto')),'scene'),false);
+  assert.equal(Object.hasOwn(JSON.parse(map.get('mygal_save_v2_auto')),'scene'),false);
 });
 
 test('both languages restore choices and already-consumed relationship effects without replay', () => {

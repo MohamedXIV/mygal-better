@@ -99,6 +99,12 @@ VAR mem_freelance_great = false
   # speaker:lumi_light # expr:neutral
   قواعد المنزل تبدو منطقية جدًا. تعدكِ لومي ألّا تكسر أثاثك أو قوانين الفيزياء المحلية.
 -
+# speaker:lumi_light # expr:reflective
+تلاحظ لومي المستطيل المضيء على الطاولة. «عندما سألتني إن كنت بحاجة إلى الاتصال بأحد... هل هذا ما تستخدمه لذلك؟»
+# speaker:milo # expr:neutral
+هذا هاتف. أستطيع التحدث مع شخص غير موجود هنا.
+# speaker:lumi_light # expr:shy
+حتى لو كان بعيدًا؟ لكن... كيف يتسع له هذا الشيء؟ أوه. أمام لومي الكثير لتتعلمه.
 # speaker:narrator # effect:complete:a1_2_lumi_arrival # effect:advance_time
 بينما حبيبتك الحقيقية روكسي مسافرة، أصبحتَ تؤوي ضيفة فضائية في شقتك. هي ليست قريبتك وليست حبيبتك—هي ببساطة لومي.
 -> END

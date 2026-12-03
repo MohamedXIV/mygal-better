@@ -1,7 +1,7 @@
 import { migrateState } from '../simulation/state.js';
 
 export const SAVE_SLOTS = Object.freeze(['auto', '1', '2', '3']);
-const STORAGE_KEY_PREFIX = 'mygal_save_v1_';
+const STORAGE_KEY_PREFIX = 'mygal_save_v2_';
 const META_KEY = 'mygal_meta_v1';
 
 function defaultMeta() {
@@ -17,7 +17,8 @@ export function createSaveRepository(getStorage, timestamp = () => new Date().to
   function readSlot(slotId) {
     try {
       const raw = getStorage().getItem(STORAGE_KEY_PREFIX + slotId);
-      return raw ? JSON.parse(raw) : null;
+      const parsed = raw ? JSON.parse(raw) : null;
+      return parsed?.state?.schema === 'mygal.save.v3' ? parsed : null;
     } catch (_) { return null; }
   }
 
@@ -38,13 +39,14 @@ export function createSaveRepository(getStorage, timestamp = () => new Date().to
     },
     saveSlot(slotId, state, scene = null) {
       try {
+        if (state?.schema !== 'mygal.save.v3') return false;
         getStorage().setItem(STORAGE_KEY_PREFIX + slotId, JSON.stringify({ savedAt: timestamp(), state, ...(scene === null ? {} : { scene }) }));
         return true;
       } catch (_) { return false; }
     },
     hasAnySave() {
       try {
-        return SAVE_SLOTS.some(slot => Boolean(getStorage().getItem(STORAGE_KEY_PREFIX + slot)));
+        return SAVE_SLOTS.some(slot => Boolean(readSlot(slot)));
       } catch (_) { return false; }
     },
     loadMeta() {

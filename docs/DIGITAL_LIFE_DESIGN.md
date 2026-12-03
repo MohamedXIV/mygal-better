@@ -83,3 +83,7 @@ Acceptance tests should include:
 - Bilingual choice/effect parity, deterministic seeded replay, bounded work and real browser scenarios for background unread/read behavior; human review of dialogue quality and character voice. Existing tests and foundation checks remain required.
 
 Implementation details not fixed here: numeric rates/delays, exact scheduling schema, UI visuals, character device ownership beyond Lumi's initial restriction, and precise content of new scenes. Use this document as the approved direction; ask or record a design decision when introducing a substantive change. Never reinterpret illustrative examples as implemented features.
+
+## Implementation note (Issue #30)
+
+The branding/canon implementation renames desktop/app identifiers as well as labels, removes the initial Lumi SMS and contact, and adds a bilingual phone-discovery exchange to the arrival scene. The canonical state is mygal.save.v3 and the new slot namespace ignores earlier development saves. The earlier legacy-conflict section describes the pre-change baseline. No implicit later phone/account acquisition and no new N1 messaging mechanics are introduced.

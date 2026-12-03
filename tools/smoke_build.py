@@ -37,13 +37,13 @@ def main():
             page.locator("#btn-new-game").click()
             expect(page.locator("#game-hud")).to_be_visible()
             expect(page.locator("canvas").first).to_be_visible()
-            assert page.evaluate("!!JSON.parse(localStorage.getItem('mygal_save_v1_auto')).state")
+            assert page.evaluate("!!JSON.parse(localStorage.getItem('mygal_save_v2_auto')).state")
             # Advance synchronously through typewriter lines to the first pending choice.
             page.evaluate("""() => {
                 for(let i=0;i<40 && !document.querySelector('.vn-choice-btn');i++) window.MYGAL_TEST.advance();
             }""")
             expect(page.locator(".vn-choice-btn").first).to_be_visible()
-            saved = page.evaluate("JSON.parse(localStorage.getItem('mygal_save_v1_auto'))")
+            saved = page.evaluate("JSON.parse(localStorage.getItem('mygal_save_v2_auto'))")
             assert len(saved["scene"]["presenter"]["choices"]) == 2
             page.reload(wait_until="load")
             expect(page.locator("#btn-continue")).to_be_visible()
@@ -55,7 +55,7 @@ def main():
             page.evaluate("""() => {
                 for(let i=0;i<20 && window.MYGAL_TEST.getState().relationships.roxy.trust < 64;i++) window.MYGAL_TEST.advance();
             }""")
-            after = page.evaluate("JSON.parse(localStorage.getItem('mygal_save_v1_auto'))")
+            after = page.evaluate("JSON.parse(localStorage.getItem('mygal_save_v2_auto'))")
             assert after["state"]["relationships"]["roxy"]["affection"] == 71
             assert after["state"]["relationships"]["roxy"]["trust"] == 64
             assert after["scene"]["presenter"]["choices"] == []
@@ -69,10 +69,27 @@ def main():
                 for(let i=0;i<60 && !document.querySelector('#vn-overlay').classList.contains('hidden');i++) window.MYGAL_TEST.advance();
             }""")
             expect(page.locator("#vn-overlay")).to_be_hidden()
-            finished = page.evaluate("JSON.parse(localStorage.getItem('mygal_save_v1_auto'))")
+            finished = page.evaluate("JSON.parse(localStorage.getItem('mygal_save_v2_auto'))")
             assert "scene" not in finished
             assert "a1_1_ordinary_day" in finished["state"]["narrative"]["completedEvents"]
             assert finished["state"]["relationships"]["roxy"]["affection"] == 71
+            # Exercise the actual renamed desktop and phone UI.
+            page.evaluate("window.MYGAL_TEST.openComputer()")
+            expect(page.locator("#maxos-overlay")).to_be_visible()
+            page.locator("#maxos-boot").click()
+            expect(page.locator(".maxos-win-title").filter(has_text="Knock Messenger")).to_be_visible()
+            page.locator("#maxos-start-btn").click()
+            expect(page.locator(".maxos-sm-hdr")).to_contain_text("MaxOS")
+            expect(page.locator('[data-smapp="horizon"]')).to_contain_text("Horizon")
+            expect(page.locator('[data-smapp="postdesk"]')).to_contain_text("PostDesk")
+            page.locator('[data-smapp="postdesk"]').click()
+            expect(page.locator(".maxos-win-title").filter(has_text="PostDesk")).to_be_visible()
+            assert not page.locator('[data-pbud="lumi"]').count()
+            page.locator("#maxos-start-btn").click()
+            page.locator("#maxos-stand-up").click()
+            page.locator("#hud-phone-btn").click()
+            assert not page.locator(".msg-sender").filter(has_text="Lumi").count()
+            assert page.evaluate("!Object.hasOwn(window.MYGAL_TEST.getState().phone.threads,'lumi')")
             assert not errors, errors
             broken = browser.new_page()
             broken.route("https://**/*", lambda route: route.abort())
@@ -82,7 +99,7 @@ def main():
             expect(broken.locator("#btn-new-game")).to_be_disabled()
             broken.close()
             browser.close()
-        print("Browser smoke passed: bundled runtimes, five modular rooms, EN/AR precompiled stories, title, RTL, new game, canvas, choice/line reload, effect non-replay, completed-scene save")
+        print("Browser smoke passed: bundled runtimes, five modular rooms, EN/AR precompiled stories, title, RTL, new game, canvas, choice/line reload, effect non-replay, completed-scene save, MaxOS/Knock/PostDesk desktop, no Lumi phone contact")
     finally:
         server.shutdown()
         server.server_close()
