@@ -65,6 +65,8 @@ function fillDefaults(value, defaults) {
 }
 export function ensureComputerState(state) {
   state.maxos = fillDefaults(state.maxos, createComputerState());
+  // A malformed or hand-edited state must not register Lumi as a buddy.
+  delete state.maxos.chats.lumi;
   return state.maxos;
 }
 export function ensureVirtualMachine(state) {

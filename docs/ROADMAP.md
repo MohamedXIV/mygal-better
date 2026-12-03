@@ -12,7 +12,7 @@ Status as of 2026-12-03: pre-pre-alpha, F0 remains in progress. [Save policy](SA
 | 4 | #6 State/knowledge schema fixes | Completed: #18 merged with canonical state/migration regression tests |
 | 5 | #7 Incremental modular extraction | State, persistence, effects, clock, needs, economy, narrative, NPC policy, navigation, dialogue, phone, computer and legacy messenger extracted through #31; desktop shell and other boundaries remain |
 | 6 | #8 Harden Ink adapter | Completed: #23/#24 compiled Ink, tag contract and stable-boundary save/resume |
-| 7 | #30 Branding and Lumi canon | Open; apply approved identity and non-digital canon, with clean schema changes allowed |
+| 7 | #30 Branding and Lumi canon | Implementation under review: canonical MaxOS IDs, Lumi arrival/phone contact correction, new current save schema |
 
 F0 exit: all above accepted, verified build/CI, current-schema save/load (historical saves not a gate), EN/AR parity, explicit state ownership and no known blocking regressions. Do not start N1 implementation while F0 remains unaccepted.
 

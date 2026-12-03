@@ -123,3 +123,13 @@ test('missing compiled content fails explicitly rather than using a second inter
   assert.throws(() => createInkAdapter({ Story, payload: null }), /Missing compiled/);
   assert.throws(() => createInkAdapter({ Story, payload: { version:1, stories:{ en:payload.stories.en } } }), /Missing compiled Ink story: ar/);
 });
+
+test('Lumi discovers Milo’s phone in person in both arrival branches and languages', () => {
+  for (const lang of langs) for (const choice of [0,1]) {
+    const adapter=make(); adapter.start(lang,'a1_2_lumi_arrival',createInitialState());
+    const steps=traverse(adapter,()=>choice);
+    const text=steps.map(s=>s.text||'').join('\n');
+    assert.ok(text.includes(lang==='en'?'how do they fit inside it':'كيف يتسع له هذا الشيء'));
+    assert.ok(effects(steps).includes('complete:a1_2_lumi_arrival'));
+  }
+});

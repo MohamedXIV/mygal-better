@@ -5,3 +5,7 @@ F0 extraction following the approved [digital-life design](DIGITAL_LIFE_DESIGN.m
 Partial saves retain valid fields, unknown extensions, modified files and empty histories/mail. Missing known fields are restored on access. Empty mailbox has a safe UI state. Gig eligibility is rechecked in the domain before payment. Window manager, process lifecycle, boot sequence and DOM remain legacy. Existing messenger is deliberately still one-shot with immediate replies; no fake availability, typing or pending queue added in F0. Branding and Lumi reconciliation remain #30; N1 owns the new conversation mechanics.
 
 Tests cover independent initialization, save migration, resource accounting, virtual files/mail/settings, upgrades, gig rewards/eligibility, legacy replies and rollover. Existing full browser smoke is required; it is not a comprehensive desktop UI test.
+
+## MaxOS identity and current save contract
+
+Issue #30 implementation: MaxOS, Knock, PostDesk and Horizon are now runtime labels and canonical IDs. The computer lives at state.maxos; CSS/DOM selectors use maxos and knock. Orion remains a fictional hardware brand, not an operating-system name. The development save schema is mygal.save.v3, with slot namespace mygal_save_v2_; previous slots are ignored, not deleted. Meta settings retain their independent key. Lumi has no mobile or messenger contact; arrival now includes a bilingual physical phone-discovery exchange. No new conversation scheduling or typing behavior in this change. The existing desktop shell is still in the runtime. See SAVE_POLICY.md.
