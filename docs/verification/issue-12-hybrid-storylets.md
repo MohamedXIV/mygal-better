@@ -1,0 +1,9 @@
+# N1 #12: hybrid Ink storylets
+
+The director is separate from the mandatory chapter sequence. It gathers authored candidates, rejects impossible or expired candidates, ranks eligible ones by salience and closing-window urgency, and keeps at most one queued scene per exclusive group. World-time pacing, cooldowns, a required scene in the room, or a current activity may hold a candidate. At dispatch it recomputes the candidate, its audience, and its locks rather than trusting an earlier result. Queue, active token, and completion history are additive v3 save data.
+
+The first authored candidate is **Dusk at the Window**. The apartment group must have finished and Milo, Roxy and Lumi must all have actually witnessed Lumi say she wanted to see the light at dusk. This authored exchange uses Lumi’s Light facet, so it does not dispatch while she has shifted. The director needs the same audience in the apartment from 17:00 until 19:00. This is an authored interest, not an assumption about Lumi’s knowledge or a way to access the private SMS. The director cannot auto-interrupt a mandatory apartment Ink scene, an open game panel, a walk target, or another narrative. An expired, relocated or changed-audience scene cannot dispatch.
+
+Ink supplies the localized text and branch choices; its validated relationship tag asks the simulation to apply a small comfort change on the stay branch only. The pending Ink cursor and active token must match on Continue. A checkpoint after the effect resumes without applying it a second time. The chapter sequence is unchanged, and this storylet cannot fire twice.
+
+Unit tests cover locks, cancellation, priorities, exclusivity, pacing, checkpoint pairing and both Ink branches in both languages. Browser smoke uses the real group interaction and clock, verifies no interruption while the dialogue panel is open, then resumes the optional Ink scene after its effect. Narrative quality and full playthrough remain N1 acceptance work.

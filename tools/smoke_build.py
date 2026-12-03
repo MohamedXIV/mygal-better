@@ -228,6 +228,37 @@ def main():
             expect(page.locator("#group-transcript")).to_contain_text("Milo keeps listening.")
             expect(page.locator("#group-transcript")).to_contain_text("We can just sit for a minute.")
             expect(page.locator("#group-choices button")).to_have_count(0)
+            comfort = page.evaluate("window.MYGAL_TEST.getState().relationships.lumi.comfort")
+            page.evaluate("""() => {
+                const {clock}=window.MYGAL_TEST.getState();
+                window.MYGAL_TEST.advanceMinutes(17*60-clock.minutes);
+            }""")
+            expect(page.locator("#vn-overlay")).to_be_hidden()
+            page.locator("#m-close").click()
+            expect(page.locator("#vn-overlay")).to_be_visible()
+            assert page.evaluate("window.MYGAL_TEST.getState().storylets.active.knot === 'storylet_dusk_window'")
+            page.evaluate("""() => {
+                for(let i=0;i<24&&!document.querySelector('.vn-choice-btn');i++) window.MYGAL_TEST.advance();
+            }""")
+            expect(page.locator(".vn-choice-btn").first).to_contain_text("Stay and watch with Lumi")
+            page.locator(".vn-choice-btn").first.click()
+            page.evaluate("""() => {
+                const game=window.MYGAL_TEST, start=game.getState().relationships.lumi.comfort;
+                for(let i=0;i<24&&game.getState().relationships.lumi.comfort===start;i++) game.advance();
+            }""")
+            assert page.evaluate("window.MYGAL_TEST.getState().relationships.lumi.comfort") == comfort + 2
+            assert page.evaluate("JSON.parse(localStorage.getItem('mygal_save_v2_auto')).scene.ink.knotId") == "storylet_dusk_window"
+            page.reload(wait_until="load")
+            page.locator("#btn-continue").click()
+            expect(page.locator("#vn-overlay")).to_be_visible()
+            page.evaluate("""() => {
+                for(let i=0;i<24&&!document.querySelector('#vn-overlay').classList.contains('hidden');i++) window.MYGAL_TEST.advance();
+            }""")
+            expect(page.locator("#vn-overlay")).to_be_hidden()
+            assert page.evaluate("window.MYGAL_TEST.getState().relationships.lumi.comfort") == comfort + 2
+            assert page.evaluate("window.MYGAL_TEST.getState().storylets.history.filter(s=>s.id==='dusk-window').length") == 1
+            page.evaluate("window.MYGAL_TEST.advanceMinutes(10)")
+            expect(page.locator("#vn-overlay")).to_be_hidden()
             assert not errors, errors
             broken = browser.new_page()
             broken.route("https://**/*", lambda route: route.abort())
@@ -237,7 +268,7 @@ def main():
             expect(broken.locator("#btn-new-game")).to_be_disabled()
             broken.close()
             browser.close()
-        print("Browser smoke passed: bundled runtimes, five modular rooms, EN/AR precompiled stories, title, RTL, new game, canvas, choice/line reload, effect non-replay, completed-scene save, MaxOS/Knock/PostDesk desktop, bilingual Roxy SMS sent after pending save/reload with Phone closed, SMS to two-turn Knock with a private claim, no Lumi phone contact, paused and resumed EN/AR apartment group conversation")
+        print("Browser smoke passed: bundled runtimes, five modular rooms, EN/AR precompiled stories, title, RTL, new game, canvas, choice/line reload, effect non-replay, completed-scene save, MaxOS/Knock/PostDesk desktop, bilingual Roxy SMS sent after pending save/reload with Phone closed, SMS to two-turn Knock with a private claim, no Lumi phone contact, paused and resumed apartment group conversation, eligible dusk Ink storylet with saved effect")
     finally:
         server.shutdown()
         server.server_close()

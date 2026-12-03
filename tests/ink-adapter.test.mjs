@@ -28,7 +28,7 @@ const effects = steps => steps.flatMap(s => s.tags || []).filter(t => t.startsWi
 
 test('build compiler produces equivalent bilingual Ink JSON and deterministic content revisions', () => {
   assert.deepEqual(knots('en'), knots('ar'));
-  assert.equal(knots('en').length, 42);
+  assert.equal(knots('en').length, 43);
   for (const lang of langs) {
     assert.match(payload.stories[lang].revision, /^[a-f0-9]{64}$/);
     assert.deepEqual(payload.stories[lang].story, JSON.parse(new Compiler(sources[lang]).Compile().ToJson()));
@@ -131,5 +131,17 @@ test('Lumi discovers Milo’s phone in person in both arrival branches and langu
     const text=steps.map(s=>s.text||'').join('\n');
     assert.ok(text.includes(lang==='en'?'how do they fit inside it':'كيف يتسع له هذا الشيء'));
     assert.ok(effects(steps).includes('complete:a1_2_lumi_arrival'));
+  }
+});
+
+test('dusk storylet offers the same authored branches and optional effect in EN and AR',()=>{
+  for (const lang of langs) {
+    for (const [choice,expected] of [[0,['rel:lumi:comfort:2']],[1,[]]]) {
+      const s=createInitialState(), adapter=make();
+      adapter.start(lang,'storylet_dusk_window',s);
+      const steps=traverse(adapter,()=>choice);
+      assert.equal(steps.find(row=>row.choices?.length).choices.length,2);
+      assert.deepEqual(effects(steps),expected);
+    }
   }
 });
