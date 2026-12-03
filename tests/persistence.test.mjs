@@ -12,14 +12,14 @@ function setup() {
   return { repo, storage };
 }
 
-test('legacy save slot keys and envelope stay compatible, including autosave', () => {
+test('current save slot keys and envelope round-trip, including autosave', () => {
   const { repo, storage } = setup();
   const state = createInitialState();
   state.economy.money = 19;
   assert.equal(repo.hasAnySave(), false);
   for (const slot of SAVE_SLOTS) {
     assert.equal(repo.saveSlot(slot, state), true);
-    assert.deepEqual(JSON.parse(storage.get('mygal_save_v1_' + slot)), { savedAt: 'fixed timestamp', state });
+    assert.deepEqual(JSON.parse(storage.get('mygal_save_v2_' + slot)), { savedAt: 'fixed timestamp', state });
     assert.deepEqual(repo.readState(slot), state);
   }
   assert.equal(repo.hasAnySave(), true);
@@ -27,27 +27,28 @@ test('legacy save slot keys and envelope stay compatible, including autosave', (
   assert.equal(repo.readState('auto').economy.money, 19);
 });
 
-test('existing partial v1 payload is migrated on load without overwriting stored bytes', () => {
+test('old development slots and wrong schema are ignored without deleting data', () => {
   const { repo, storage } = setup();
-  const raw = JSON.stringify({ savedAt: 'old', state: { schema: 'mygal.save.v1', clock: { period: 'night' }, beliefs: { luca: { knows_alien: true } } } });
-  storage.set('mygal_save_v1_2', raw);
-  const state = repo.readState('2');
-  assert.equal(state.clock.minutes, 1290);
-  assert.equal(state.beliefs.luca.knows_alien, true);
-  assert.equal(state.beliefs.roxy.knows_alien, false);
-  assert.equal(storage.get('mygal_save_v1_2'), raw);
+  const raw = JSON.stringify({ savedAt:'old', state:{schema:'mygal.save.v2'} });
+  storage.set('mygal_save_v1_2',raw);
+  storage.set('mygal_save_v2_3',raw);
+  assert.equal(repo.readState('2'),null);
+  assert.equal(repo.readState('3'),null);
+  assert.equal(repo.hasAnySave(),false);
+  assert.equal(storage.get('mygal_save_v1_2'),raw);
+  assert.equal(storage.get('mygal_save_v2_3'),raw);
 });
 
 test('missing and unreadable saves are handled without throwing', () => {
   const { repo, storage } = setup();
   assert.equal(repo.readSlot('1'), null);
   assert.equal(repo.readState('1'), null);
-  storage.set('mygal_save_v1_1', '{invalid');
-  storage.set('mygal_save_v1_2', '{"state":[]}');
+  storage.set('mygal_save_v2_1', '{invalid');
+  storage.set('mygal_save_v2_2', '{"state":[]}');
   assert.equal(repo.readState('1'), null);
   assert.equal(repo.readState('2'), null);
-  // Preserve existing title Continue semantics: any stored nonempty slot counts.
-  assert.equal(repo.hasAnySave(), true);
+  // Invalid slots should not enable Continue.
+  assert.equal(repo.hasAnySave(), false);
 });
 
 test('metadata settings and unlocked endings use the existing independent key', () => {
