@@ -195,6 +195,39 @@ def main():
                 const knock=window.MYGAL_TEST.getState().conversations.find(s=>s.channel==='knock');
                 return knock.history.length===4 && knock.owner===null;
             }""")
+            # Set up the authored post-reunion apartment state without replaying every Ink chapter.
+            page.evaluate("""() => {
+                const key='mygal_save_v2_auto';
+                const save=JSON.parse(localStorage.getItem(key));
+                Object.assign(save.state.facts,{lumi_sheltered:true,roxy_returned:true,mira_visiting:false});
+                Object.assign(save.state.world,{room:'apartment_living',activePov:'milo'});
+                save.state.narrative.completedEvents=[
+                    'a1_1_ordinary_day','a1_2_lumi_arrival','a1_3_house_rules','a2_1_mira_arrival',
+                    'a2_2_mira_lumi_friendship','a2_3_luca_visit','a2_4_mira_leaves','mira_interlude_1',
+                    'a3_1_roxy_returns','a3_2_same_couch','a3_3_fire_in_living_room','a3_4_conflicting_claims'
+                ];
+                localStorage.setItem(key,JSON.stringify(save));
+            }""")
+            page.reload(wait_until="load")
+            page.locator("#btn-continue").click()
+            page.evaluate("window.MYGAL_TEST.interactWithNpc('roxy')")
+            page.locator("#mc-group").click()
+            expect(page.locator("#group-transcript [data-speaker=roxy]")).to_have_count(1)
+            expect(page.locator("#group-transcript [data-speaker=lumi]")).to_contain_text("وقت الغروب")
+            expect(page.locator("#group-transcript")).not_to_contain_text("الإيجار")
+            page.locator("#m-close").click()
+            assert page.evaluate("window.MYGAL_TEST.getState().conversations.find(s=>s.channel==='in_person').paused")
+            page.reload(wait_until="load")
+            page.locator("#btn-continue").click()
+            page.evaluate("window.MYGAL_TEST.interactWithNpc('lumi')")
+            page.locator("#mc-group").click()
+            expect(page.locator("#group-transcript p")).to_have_count(2)
+            page.evaluate("window.MYGAL_TEST.toggleLang()")
+            expect(page.locator("#group-transcript [data-speaker=lumi]")).to_contain_text("at dusk")
+            page.locator('[data-group-choice="group.silent"]').click()
+            expect(page.locator("#group-transcript")).to_contain_text("Milo keeps listening.")
+            expect(page.locator("#group-transcript")).to_contain_text("We can just sit for a minute.")
+            expect(page.locator("#group-choices button")).to_have_count(0)
             assert not errors, errors
             broken = browser.new_page()
             broken.route("https://**/*", lambda route: route.abort())
@@ -204,7 +237,7 @@ def main():
             expect(broken.locator("#btn-new-game")).to_be_disabled()
             broken.close()
             browser.close()
-        print("Browser smoke passed: bundled runtimes, five modular rooms, EN/AR precompiled stories, title, RTL, new game, canvas, choice/line reload, effect non-replay, completed-scene save, MaxOS/Knock/PostDesk desktop, bilingual Roxy SMS sent after pending save/reload with Phone closed, SMS to two-turn Knock with a private claim, no Lumi phone contact")
+        print("Browser smoke passed: bundled runtimes, five modular rooms, EN/AR precompiled stories, title, RTL, new game, canvas, choice/line reload, effect non-replay, completed-scene save, MaxOS/Knock/PostDesk desktop, bilingual Roxy SMS sent after pending save/reload with Phone closed, SMS to two-turn Knock with a private claim, no Lumi phone contact, paused and resumed EN/AR apartment group conversation")
     finally:
         server.shutdown()
         server.server_close()
