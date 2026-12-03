@@ -135,6 +135,23 @@ def main():
             assert len(events) == 1
             assert events[0]["kind"] == "sms_exchange"
             assert events[0]["witnesses"] == ["milo", "luca"]
+            # Advance the existing initiative timer, then use the real phone UI.
+            page.evaluate("window.MYGAL_TEST.tickPhoneInitiative(30)")
+            page.locator("#hud-phone-btn").click()
+            work_reply = page.locator('[data-phc="roxy"][data-phm="r_init1"][data-phr="ri1_b"]')
+            expect(work_reply).to_have_count(1)
+            work_reply.click()
+            roxy = page.evaluate("""() => window.MYGAL_TEST.getState().phone.threads.roxy
+                .find(m => m.id === 'r_init1_r')""")
+            assert roxy["intentId"].startswith("roxy.work.")
+            expect(page.locator(".msg-bubble").filter(has_text=roxy["en"])).to_have_count(1)
+            page.evaluate("window.MYGAL_TEST.toggleLang()")
+            expect(page.locator(".msg-bubble").filter(has_text=roxy["ar"])).to_have_count(1)
+            page.reload(wait_until="load")
+            page.locator("#btn-continue").click()
+            page.locator("#hud-phone-btn").click()
+            expect(page.locator(".msg-bubble").filter(has_text=roxy["ar"])).to_have_count(1)
+            expect(work_reply).to_have_count(0)
             assert not errors, errors
             broken = browser.new_page()
             broken.route("https://**/*", lambda route: route.abort())
@@ -144,7 +161,7 @@ def main():
             expect(broken.locator("#btn-new-game")).to_be_disabled()
             broken.close()
             browser.close()
-        print("Browser smoke passed: bundled runtimes, five modular rooms, EN/AR precompiled stories, title, RTL, new game, canvas, choice/line reload, effect non-replay, completed-scene save, MaxOS/Knock/PostDesk desktop, no Lumi phone contact")
+        print("Browser smoke passed: bundled runtimes, five modular rooms, EN/AR precompiled stories, title, RTL, new game, canvas, choice/line reload, effect non-replay, completed-scene save, MaxOS/Knock/PostDesk desktop, bilingual Roxy contextual SMS and reloaded selection, no Lumi phone contact")
     finally:
         server.shutdown()
         server.server_close()

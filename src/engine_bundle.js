@@ -3244,5 +3244,5 @@ import { handleMessengerRollover } from './communication/legacy-messenger.js';
     }
     UI.init();
   });
-  window.MYGAL_TEST = { getState: () => state, getMeta: () => meta, startBeat: (id) => VN.start(id), advance: () => VN.advance(), toggleLang: () => UI.toggleLanguage(), openComputer: () => MaxOS.open() };
+  window.MYGAL_TEST = { getState: () => state, getMeta: () => meta, startBeat: (id) => VN.start(id), advance: () => VN.advance(), toggleLang: () => UI.toggleLanguage(), openComputer: () => MaxOS.open(), tickPhoneInitiative: (dt) => NpcAI.tickPhoneInitiative(dt) };
 })();
