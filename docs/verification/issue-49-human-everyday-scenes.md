@@ -1,0 +1,5 @@
+# N2 #49 — Human everyday scenes
+
+Two additional optional authored Ink scenes: Luca's coffee break (16:00–20:00, after his introduction) and Mira's photo walk (12:00–16:00, after the park friendship). Both require canonical activity, exact audience, no required beat in the room, no active unpaused physical conversation involving the player or speaker. Existing director handles pacing, locking, save/resume and once-only completion. Pending remote messages do not prevent scenes. Two branches per scene, natural English and Egyptian Arabic, no stat or plot effects; no new rooms, schedule or schema. Domain fixtures advance canonical story effects rather than forcing presence.
+
+Verification: combined local #72/#73/#74/#75 with this change passed 199/199 unit tests (four additional tests), syntax, 46 bilingual knots static validation, assets and 3364.4 KB standalone build. No new browser verification, exact-head CI or human acceptance. This update stays on #73 because it shares the director and Ink content; prior #72/#74/#75 heads unchanged. One-shot scenes are deliberately limited content, not a comprehensive life-sim catalog.

@@ -4,6 +4,7 @@ import { ROXY_KNOCK_CHOICES, ROXY_KNOCK_INTENTS, ROXY_KNOCK_OUTREACH, ROXY_KNOCK
 import { MIRA_KNOCK_CHOICES, MIRA_KNOCK_INTENTS, MIRA_KNOCK_OUTREACH, MIRA_KNOCK_BOUNDARIES } from '../narrative/mira-knock-intents.js';
 import { LUCA_KNOCK_CHOICES, LUCA_KNOCK_INTENTS, LUCA_KNOCK_OUTREACH, LUCA_KNOCK_BOUNDARIES } from '../narrative/luca-knock-intents.js';
 import { RENT_WORK_CLAIM } from '../narrative/roxy-sms-intents.js';
+import { planRoxyBreakfastCallback } from '../narrative/roxy-knowledge-reaction.js';
 
 const roxy=createKnockContact({
   actor:'roxy',policy:Object.freeze({replyDelay:5,idleGap:120,outreachGap:120}),
@@ -12,7 +13,7 @@ const roxy=createKnockContact({
   willingness:readRoxyKnockWillingness,
   relationshipReady:state=>state.relationships.roxy.trust>=40 && state.relationships.roxy.affection>=40,
   choiceAllowed:(choice,previous)=>choice.id!=='knock.checkin' || !previous.some(s=>s.history.some(t=>t.contentId==='knock.checkin')),
-  replyCandidates:(items,context)=>items.filter(c=>c.id!=='knock.roxy.checkin' || !!context.knowledgeVerdict(RENT_WORK_CLAIM).reason),
+  replyCandidates:(items,context,state)=>planRoxyBreakfastCallback(state,context)??items.filter(c=>c.id!=='knock.roxy.checkin' || !!context.knowledgeVerdict(RENT_WORK_CLAIM).reason),
 });
 const mira=createKnockContact({
   actor:'mira',policy:Object.freeze({replyDelay:3,idleGap:90,outreachGap:180}),

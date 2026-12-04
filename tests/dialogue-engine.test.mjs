@@ -1,3 +1,5 @@
+import { ROXY_KNOCK_INTENTS } from '../src/narrative/roxy-knock-intents.js';
+import { validateIntentCatalog } from '../src/narrative/intent-resolver.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createInitialState, migrateState } from '../src/simulation/state.js';
@@ -61,4 +63,29 @@ test('town context cycles according to day and period without UI',()=>{
   s.clock.day=2;s.clock.period='evening';
   assert.equal(getTodayWeather(s).id,'cloudy');
   assert.equal(getFeaturedTvChannel(s).ch,2);
+});
+
+
+test('Marco smalltalk includes shift context and only gives worker advice to hired Milo',()=>{
+ for(const lang of ['en','ar']){
+  const s=createInitialState();let remaining=60;
+  const engine=createDialogueEngine({getState:()=>s,getLanguage:()=>lang,rng:()=>0,minsUntilClose:()=>remaining,advanceMinutes:()=>{}});
+  const closing=engine.compose('marco','smalltalk').text;
+  assert.match(closing,lang==='en'?/closing time/:/آخر الوردية/);
+  remaining=240;ensureClerkState(s,'marco').lastLineIdx={};
+  const regular=engine.compose('marco','smalltalk').text;
+  assert.match(regular,lang==='en'?/During the rush/:/وقت الزحمة/);
+  s.jobs={hired:{fast_food_diner:true}};ensureClerkState(s,'marco').lastLineIdx={};
+  const worker=engine.compose('marco','smalltalk').text;
+  assert.match(worker,lang==='en'?/one ticket at a time/:/طلب واحد كل مرة/);
+  assert.notEqual(engine.compose('marco','smalltalk').text,worker);
+ }
+});
+
+
+test('Roxy everyday Knock endings are distinct bilingual valid intents',()=>{
+ const ids=['knock.roxy.more.song','knock.roxy.more.playlist'];
+ const lines=ROXY_KNOCK_INTENTS.filter(i=>ids.includes(i.id));
+ assert.equal(lines.length,2);assert.deepEqual(validateIntentCatalog(ROXY_KNOCK_INTENTS),[]);
+ for(const i of lines){assert.equal(i.act,'end');assert.equal(i.continuity.after,'knock.more');assert.ok(i.lines.en&&i.lines.ar);}
 });

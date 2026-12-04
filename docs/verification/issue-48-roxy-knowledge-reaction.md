@@ -1,0 +1,5 @@
+# N2 — Cross-channel knowledge reaction
+
+After the explicitly permitted breakfast disclosure, Roxy may mention Lumi's account in her next eligible Knock continuation (knock.more). Selection happens at actual reply delivery after availability and willingness checks, using Roxy's own scoped claim, its matching witnessed dialogue and current evidence. One authored callback per saved history; missing or contradictory evidence falls back to the normal catalog. The message identifies its source without revealing the original private transcript or pretending that Milo witnessed the offscreen conversation. No new belief event, relationship effect or general disclosure permission is introduced; existing Knock social fulfillment and timing remain unchanged.
+
+Two additional tests cover offscreen disclosure, pending reload, exactly-once reply, repetition suppression, missing evidence, conflicting claim and willingness boundary. Combined local #72/#73/#74/#75 snapshot passed 195/195 tests, syntax and 3359.6 KB standalone build. No new browser test or exact-head CI pass. This update remains on #75, which depends on #72 and #74; do not merge independently.

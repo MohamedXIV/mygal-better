@@ -42,3 +42,13 @@ export const ROUTINE_INTENTS=facetTopic('ordinary-routines','ambient.roxy.routin
     ['flicker','Looking out the window for a little while. No particular reason.','أبص من الشباك شوية. من غير سبب معين.'],
     ['fire','Choosing where to sit. A very small decision, but it is mine.','أختار أقعد فين. قرار صغير جدًا، بس قراري أنا.'],
   ]);
+
+export const SHARED_SPACE_INTENTS=[
+  line('ambient.mira.space','mira','ask','Roxy, do you have a favorite corner of this room?','يا روكسي، فيه ركن مفضل ليكي في الأوضة دي؟',{continuity:{topic:'shared-space'}}),
+  line('ambient.roxy.space','roxy','answer','The sofa, probably. Lumi, what about you?','الكنبة غالبًا. وإنتِ يا لومي؟',{continuity:{topic:'shared-space',after:'ambient.mira.space'}}),
+  ...[
+    ['light','The window. There is always something different to look at.','الشباك. دايمًا فيه حاجة مختلفة أبص عليها.'],
+    ['flicker','Near the window, I think. It feels a little less closed in.','جنب الشباك، أظن. بحس المكان مش مقفول أوي.'],
+    ['fire','Whichever seat I choose. I am not reserving a corner forever.','أي مكان أختاره. مش هحجز ركن للأبد.'],
+  ].map(([facet,en,ar])=>line('ambient.lumi.space.'+facet,'lumi','answer',en,ar,{facets:[facet],continuity:{topic:'shared-space',after:'ambient.roxy.space'}})),
+];

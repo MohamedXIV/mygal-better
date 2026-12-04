@@ -874,3 +874,63 @@ There it is again. Wait... the light isn’t leaving. It’s just getting thinne
     # speaker: lumi_light
     Thanks. I think I want to watch the last bit on my own.
     -> END
+
+=== storylet_morning_sounds ===
+# speaker: narrator
+The fridge hums, then clicks off. For a moment, the apartment sounds different.
+# speaker: mira
+There! Did you hear that? It finally stopped.
+# speaker: lumi_light
+Now I can hear the street. I thought the room had gone quiet, but it hasn't.
+* [Listen with them for a moment.]
+    # speaker: milo
+    Let's see what else we can hear.
+    # speaker: mira
+    A car, someone on the stairs... and absolutely no coffee being made. Tragic.
+    # speaker: lumi_light
+    I like this little game.
+    -> END
+* [Tell them you need to get going.]
+    # speaker: milo
+    I'll leave you two to it. I've got things to do.
+    # speaker: mira
+    Go on, then. We'll keep the soundtrack going.
+    # speaker: lumi_light
+    See you later, Milo.
+    -> END
+
+=== storylet_luca_coffee_break ===
+# speaker: narrator
+Luca turns his cup by its handle, studying the little ring it has left on the table.
+# speaker: luca
+I came here to stop thinking about my notes. So far I've made a list of things I need to think about later.
+* [Ask him to take a proper break.]
+    # speaker: milo
+    Five minutes. No lists, no studying.
+    # speaker: luca
+    An appointment with absolutely nothing. I can manage that.
+    -> END
+* [Wish him a quiet afternoon.]
+    # speaker: milo
+    I'll leave you to your coffee. Enjoy the quiet.
+    # speaker: luca
+    Thanks. I'll try not to make a list of reasons to enjoy it.
+    -> END
+
+=== storylet_mira_photo_walk ===
+# speaker: narrator
+Mira crouches beside the path, aiming her camera at a crooked shadow.
+# speaker: mira
+Look! The bench has a shadow that looks like a ridiculously long dog.
+* [Suggest a name for the photo.]
+    # speaker: milo
+    The Longest Dog in Alderbrook.
+    # speaker: mira
+    YES. Straight into my very serious collection of extremely important photographs.
+    -> END
+* [Let her finish taking the photo.]
+    # speaker: milo
+    I'll leave you to capture your masterpiece.
+    # speaker: mira
+    Thanks! It might run away if the sun moves.
+    -> END
