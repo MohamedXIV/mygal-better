@@ -10,7 +10,7 @@ import { STORY_SEQUENCE, nextStoryBeat } from './narrative/story-sequence.js';
 import { makeSceneCheckpoint, restoreSceneCheckpoint } from './narrative/scene-checkpoint.js';
 import { getCharacterDefinition, getCharacterScale } from './characters/definitions.js';
 import { getRoomNPCs } from './characters/presence.js';
-import { wantsInitiative, selectSmartObject, initiativeResponse, decayNpcNeeds, satisfyNpcNeed, rewardNpcSocial } from './characters/npc-policy.js';
+import { wantsInitiative, selectSmartObject, initiativeResponse, advanceNpcNeeds, rewardNpcSocial } from './characters/npc-policy.js';
 import { createNavigationGrid } from './world/navigation-grid.js';
 import { SHOPKEEPERS, ensureClerkState as clerkState, getClerkTier as clerkTier } from './characters/clerk-social.js';
 import { getTodayWeather as townWeather, getTodayNewspaper as townNews, getFeaturedTvChannel as townTv } from './world/town-context.js';
@@ -723,6 +723,7 @@ import { dispatchStorylet, finishStorylet, validStoryletCheckpoint } from './nar
   function advanceMinutes(deltaMins, opts = {}) {
     const prevLight = getLightingPeriod();
     const prevRoster = getActiveNPCsForRoom(state.world.room).map(n=>n.id).join(',');
+    advanceNpcNeeds(state, deltaMins);
     const daysAdded = advanceClock(state, deltaMins);
     if (daysAdded > 0) handleDayRolloverMessages();
     state.clock.period = periodFromMinutes(state.clock.minutes);
@@ -1219,9 +1220,7 @@ import { dispatchStorylet, finishStorylet, validStoryletCheckpoint } from './nar
 
       for (const ag of this.agents) {
         if (WorldManager.paused) break;
-        // Gentle autonomous need decay
-        const n = state.npcNeeds[ag.id];
-        decayNpcNeeds(n, dt);
+        // Movement/animation is not an authoritative needs clock.
         ag.initCooldown = Math.max(0, ag.initCooldown - dt);
 
         if (ag.mode === 'walking' || ag.mode === 'approaching') {
@@ -1251,8 +1250,7 @@ import { dispatchStorylet, finishStorylet, validStoryletCheckpoint } from './nar
           }
         } else if (ag.mode === 'using') {
           ag.timer -= dt;
-          const obj = (SMART_OBJECTS[this.roomId] || []).find((o) => o.id === ag.slotId);
-          satisfyNpcNeed(n, obj, dt);
+          // Scheduled routines account for need changes in world time.
           if (ag.timer <= 0) this.chooseNextGoal(ag);
         } else if (ag.mode === 'waiting_shy') {
           ag.timer -= dt;
@@ -2741,8 +2739,10 @@ import { dispatchStorylet, finishStorylet, validStoryletCheckpoint } from './nar
         });
         panel.querySelector('#sl-morning').addEventListener('click', () => {
           const overslept = state.needs.mood < 35 || (state.needs.mood < 55 && Math.random() < 0.35);
+          const wakeMinute = overslept ? 750 : 480;
+          advanceNpcNeeds(state, 1440 - state.clock.minutes + wakeMinute);
           state.clock.day += 1;
-          state.clock.minutes = overslept ? 750 : 480; state.clock.period = periodFromMinutes(state.clock.minutes);
+          state.clock.minutes = wakeMinute; state.clock.period = periodFromMinutes(state.clock.minutes);
           addNeed('rest', overslept ? 60 : 78);
           addNeed('hunger', -18); addNeed('hydration', -18);
           addNeed('mood', overslept ? -6 : 12);
