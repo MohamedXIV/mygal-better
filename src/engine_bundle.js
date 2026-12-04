@@ -20,7 +20,7 @@ import { ensureVirtualMachine } from './computer/state.js';
 import { createAppRenderer } from './computer/app-renderer.js';
 import { createDesktopShell } from './computer/desktop-shell.js';
 import { handleMessengerRollover } from './communication/legacy-messenger.js';
-import { deliverPendingKnockReplies, initiateRoxyKnock, advanceRoxyKnockTiming } from './communication/contextual-knock.js';
+import { deliverPendingKnockReplies, initiateRoxyKnock, advanceRoxyKnockTiming, expireRoxyKnockSession } from './communication/contextual-knock.js';
 import { canOpenApartmentConversation, openApartmentConversation, leaveApartmentConversation, apartmentConversationOptions, viewApartmentConversation, chooseApartmentTurn } from './narrative/apartment-conversation.js';
 import { dispatchStorylet, finishStorylet, validStoryletCheckpoint } from './narrative/storylet-director.js';
 
@@ -972,6 +972,7 @@ import { dispatchStorylet, finishStorylet, validStoryletCheckpoint } from './nar
   }
 
   function syncDynamicMessages() {
+    const expired = expireRoxyKnockSession(state);
     const knocked = deliverPendingKnockReplies(state) + initiateRoxyKnock(state);
     const delivered = deliverPendingPhoneReplies(state);
     const added = syncStoryPhoneMessages(state) + delivered;
@@ -981,7 +982,8 @@ import { dispatchStorylet, finishStorylet, validStoryletCheckpoint } from './nar
       AudioEngine.playSfx('ui');
       if (MaxOS.isOpen) MaxOS.renderDesktop();
     }
-    if (delivered || knocked) autoSave();
+    if (expired && !knocked && MaxOS.isOpen) MaxOS.renderDesktop();
+    if (delivered || knocked || expired) autoSave();
   }
 
   // -----------------------------------------------------------------------

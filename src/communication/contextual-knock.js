@@ -4,14 +4,14 @@ import { rewardNpcSocial } from '../characters/npc-policy.js';
 import { readChannelAvailability } from '../characters/presence.js';
 import { ensureComputerState } from '../computer/state.js';
 import { formatClockTime } from '../simulation/clock.js';
-import { appendTurn, createConversation, queueTurn, readyTurn } from '../narrative/conversation-session.js';
+import { appendTurn, createConversation, queueTurn, readyTurn, closeWaitingConversation } from '../narrative/conversation-session.js';
 import { buildDialogueContext, resolveIntent } from '../narrative/intent-resolver.js';
 import { ROXY_KNOCK_CHOICES, ROXY_KNOCK_INTENTS, ROXY_KNOCK_OUTREACH, ROXY_KNOCK_BOUNDARIES } from '../narrative/roxy-knock-intents.js';
 
 import { RENT_WORK_CLAIM } from '../narrative/roxy-sms-intents.js';
 
 const SESSION='knock:roxy:catch-up';
-const POLICY=Object.freeze({replyDelay:5, outreachGap:120, minimumTrust:40, minimumAffection:40});
+const POLICY=Object.freeze({replyDelay:5, idleGap:120, outreachGap:120, minimumTrust:40, minimumAffection:40});
 const outreachIds = new Set(ROXY_KNOCK_OUTREACH.map(c=>c.id));
 const isSession = s => s.channel==='knock' && s.topic==='catch-up' &&
   s.participants.length===2 && s.participants.includes('milo') && s.participants.includes('roxy') &&
@@ -87,9 +87,28 @@ export function readRoxyKnockReplyStatus(state) {
 export const roxyKnockWaitMinutes = state => readRoxyKnockReplyStatus(state).waitMinutes;
 export const hasRoxyKnockSession = state => sessions(state).length>0;
 
+function waitingForPlayer(s) {
+  return !!s && s.owner==='milo' && !s.pending && !s.paused && s.history.at(-1)?.actor==='roxy';
+}
+function idleExpired(s,at) {
+  return waitingForPlayer(s) && at-s.history.at(-1).at>=POLICY.idleGap;
+}
+export function expireRoxyKnockSession(state) {
+  const s=findSession(state), at=atMinute(state);
+  return idleExpired(s,at) && closeWaitingConversation(s,{at,reason:'idle'});
+}
+export function deferRoxyKnockSession(state) {
+  const s=findSession(state);
+  return waitingForPlayer(s) && closeWaitingConversation(s,{at:atMinute(state),reason:'player-deferred'});
+}
+export function readRoxyKnockClosure(state) {
+  const active=findSession(state);
+  return {canDefer:waitingForPlayer(active),reason:active?null:sessions(state).at(-1)?.closure?.reason??null};
+}
+
 export function knockRoxyOptions(state) {
   const session=findSession(state), stage=stageFor(session);
-  if (!stage) return [];
+  if (!stage || idleExpired(session,atMinute(state))) return [];
   const previous=sessions(state);
   const usedRecall=previous.some(s=>s.history.some(t=>t.contentId==='knock.checkin'));
   const context=getContext(state,session);
@@ -124,7 +143,7 @@ export function planRoxyKnockOutreach(state) {
   if (findSession(state) || !isRoxyAtKnock(state) || !readRoxyKnockWillingness(state).willing) return null;
   if (state.conversations.some(s=>s.channel==='sms' && s.participants.includes('roxy') && s.pending)) return null;
   const prior=sessions(state).at(-1);
-  if (!prior || prior.initialOwner!=='milo' || prior.owner!==null || !prior.history.length) return null;
+  if (!prior || prior.initialOwner!=='milo' || prior.owner!==null || prior.closure || !prior.history.length) return null;
   const last=prior.history.at(-1), at=atMinute(state);
   if (at-last.at<POLICY.outreachGap) return null;
   const relation=state.relationships.roxy;

@@ -4,7 +4,7 @@ import { createInitialState, migrateState } from '../src/simulation/state.js';
 import { readRoxyKnockWillingness } from '../src/characters/communication-willingness.js';
 import { selectMemory } from '../src/narrative/social-memory.js';
 import { sendPhoneInitiative, replyToPhoneMessage, deliverPendingPhoneReplies } from '../src/communication/phone.js';
-import { knockRoxyOptions, sendRoxyKnockChoice, deliverPendingKnockReplies, isRoxyAtKnock, planRoxyKnockOutreach, initiateRoxyKnock, readRoxyKnockReplyStatus, advanceRoxyKnockTiming } from '../src/communication/contextual-knock.js';
+import { knockRoxyOptions, sendRoxyKnockChoice, deliverPendingKnockReplies, isRoxyAtKnock, planRoxyKnockOutreach, initiateRoxyKnock, readRoxyKnockReplyStatus, advanceRoxyKnockTiming, expireRoxyKnockSession, deferRoxyKnockSession, readRoxyKnockClosure } from '../src/communication/contextual-knock.js';
 
 const ids=s=>knockRoxyOptions(s).map(c=>c.id);
 test('Knock can mention a work claim only after the intended contact actually reads the SMS',()=>{
@@ -318,4 +318,53 @@ test('paused conversation does not consume composing minutes',()=>{
   s.conversations[0].paused=false;
   assert.deepEqual(readRoxyKnockReplyStatus(s),{phase:'composing',waitMinutes:5});
   advanceReplyClock(s,5);assert.equal(deliverPendingKnockReplies(s),1);
+});
+
+test('unanswered Knock opener expires without fabricating a turn or punishing Milo',()=>{
+  let s=createInitialState();finishPlayerChat(s,'knock.wrap');
+  s.clock.minutes=17*60;s.npcNeeds.roxy.social=20;
+  assert.equal(initiateRoxyKnock(s),1);
+  const history=structuredClone(s.conversations.at(-1).history);
+  const relationships=structuredClone(s.relationships);
+  const unread=s.maxos.chats.roxy.unread;
+  s.clock.minutes+=119;assert.equal(expireRoxyKnockSession(s),false);
+  s.clock.minutes++;assert.equal(expireRoxyKnockSession(s),true);
+  assert.equal(expireRoxyKnockSession(s),false);
+  assert.deepEqual(s.conversations.at(-1).history,history);
+  assert.deepEqual(s.relationships,relationships);
+  assert.equal(s.npcNeeds.roxy.social,20);
+  assert.equal(s.maxos.chats.roxy.unread,unread);
+  assert.equal(s.conversations.at(-1).owner,null);
+  s=migrateState(JSON.parse(JSON.stringify(s)));
+  assert.deepEqual(readRoxyKnockClosure(s),{canDefer:false,reason:'idle'});
+  assert.equal(initiateRoxyKnock(s),0);
+  assert.equal(sendRoxyKnockChoice(s,'knock.day'),true);
+  assert.equal(s.conversations.length,3);
+});
+test('player can end a waiting conversation without a synthetic goodbye or reward',()=>{
+  let s=createInitialState();s.clock.minutes=9*60;
+  assert.equal(sendRoxyKnockChoice(s,'knock.hello'),true);
+  assert.equal(deferRoxyKnockSession(s),false);
+  s.clock.minutes+=5;assert.equal(deliverPendingKnockReplies(s),1);
+  assert.deepEqual(readRoxyKnockClosure(s),{canDefer:true,reason:null});
+  const history=structuredClone(s.conversations[0].history);
+  assert.equal(deferRoxyKnockSession(s),true);
+  assert.equal(deferRoxyKnockSession(s),false);
+  s=migrateState(JSON.parse(JSON.stringify(s)));
+  assert.equal(s.conversations[0].owner,null);
+  assert.deepEqual(s.conversations[0].history,history);
+  assert.deepEqual(readRoxyKnockClosure(s),{canDefer:false,reason:'player-deferred'});
+  s.clock.minutes=17*60;s.npcNeeds.roxy.social=20;
+  assert.equal(planRoxyKnockOutreach(s),null);
+  assert.equal(sendRoxyKnockChoice(s,'knock.day'),true);
+});
+test('idle expiry cannot discard a queued reply and invalid closure is rejected on restore',()=>{
+  const s=createInitialState();s.clock.minutes=718;
+  assert.equal(sendRoxyKnockChoice(s,'knock.hello'),true);
+  advanceReplyClock(s,120);
+  assert.equal(expireRoxyKnockSession(s),false);
+  assert.equal(deferRoxyKnockSession(s),false);
+  const bad=structuredClone(s);
+  bad.conversations[0].closure={at:838,reason:'idle'};
+  assert.equal(migrateState(bad).conversations.length,0);
 });

@@ -57,10 +57,23 @@ export function resumeConversation(session) {
   return true;
 }
 
+// End an unanswered turn without fabricating speech or changing the transcript.
+// This is deliberately limited to a waiting participant, not a queued reply.
+export function closeWaitingConversation(session, {at,reason}={}) {
+  const last=session.history.at(-1);
+  if (session.channel!=='knock' || session.owner!=='milo' || session.pending || session.paused ||
+      !last || last.actor==='milo' || !time(at) || at<last.at ||
+      !['idle','player-deferred'].includes(reason)) return false;
+  session.closure={at,reason};
+  session.owner=null;
+  return true;
+}
+
 // Callers may only project a transcript to someone in its recorded audience.
 export function readConversation(session, observer) {
   if (!session.participants.includes(observer)) return null;
   return {id:session.id,channel:session.channel,topic:session.topic,owner:session.owner,paused:session.paused,
+    ...(session.closure ? {closure:{...session.closure}} : {}),
     history:session.history.filter(t=>t.actor===observer || t.audience.includes(observer))
       .map(t=>({...t,audience:[...t.audience]}))};
 }
@@ -77,6 +90,7 @@ export function restoreConversations(saved) {
     if (!valid) continue;
     if (source.pending) queueTurn(session,source.pending);
     if (source.paused===true) pauseConversation(session);
+    if (source.closure && (source.pending || !closeWaitingConversation(session,source.closure))) continue;
     sessions.push(session);
   }
   return sessions;

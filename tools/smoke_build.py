@@ -285,8 +285,22 @@ def main():
             }""")
             expect(page.locator('#knock-reply-status')).to_have_count(0)
             expect(page.locator('[data-pbud="roxy"]')).to_contain_text("متاحة")
-            # Restore the baseline relationship for subsequent unrelated scenario.
+            # Verify explicit deferral on a fresh real exchange without a fabricated goodbye.
             page.evaluate("""() => { window.MYGAL_TEST.getState().relationships.roxy.suspicion=15; }""")
+            page.locator('[data-preply="knock.day"]').click()
+            page.locator("#knock-wait").click()
+            expect(page.locator("#knock-defer")).to_be_visible()
+            page.locator("#knock-defer").click()
+            expect(page.locator("#knock-closure-status")).to_be_visible()
+            page.reload(wait_until="load")
+            page.locator("#btn-continue").click()
+            open_knock()
+            expect(page.locator("#knock-closure-status")).to_be_visible()
+            expect(page.locator('[data-preply="knock.day"]')).to_be_visible()
+            assert page.evaluate("""() => {
+                const c=window.MYGAL_TEST.getState().conversations.filter(s=>s.channel==='knock').at(-1);
+                return c.owner===null && c.closure?.reason==='player-deferred' && c.history.length===2;
+            }""")
             # Set up the authored post-reunion apartment state without replaying every Ink chapter.
             page.evaluate("""() => {
                 const key='mygal_save_v2_auto';
