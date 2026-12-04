@@ -32,3 +32,5 @@ Real game and Lab: at least one complete playable day with repeated, contextual 
 Repeatable Knock sessions (#46) start with the Roxy catch-up route, using unique IDs, a data-defined topic graph, and recent history variation. See [first slice verification](verification/issue-46-repeatable-knock.md). Wider channels and characters remain follow-up work.
 
 NPC outreach first slice (#47): Roxy can initiate after an earlier player-led chat, when actually reachable and willing, with a remembered invitation or a live company goal. See [outreach verification](verification/issue-47-roxy-knock-outreach.md). Full character and channel coverage remains open.
+
+World-time NPC needs (#45): the core cast now evolves across activity intervals even outside Milo's room, including overnight advances. See [verification notes](verification/issue-45-world-time-needs.md). This is a coarse simulation, not a complete autonomous activity planner.
