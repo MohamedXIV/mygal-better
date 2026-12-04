@@ -1,8 +1,29 @@
-// NPC needs retain fractional precision; only presentation should round.
+import { readCharacterActivity } from './presence.js';
+import { nextStoryBeat } from '../narrative/story-sequence.js';
+
+// Canonical needs advance with world time, independent of rendering.
+// Rates are net points per world hour. Coarse routines are not witnessed events.
 const clampNeed = value => Math.max(0, Math.min(100, value));
-const validDelta = dt => Number.isFinite(dt) && dt >= 0;
-const DECAY_PER_SECOND = Object.freeze({ energy: 0.45, hunger: 0.55, social: 0.75, curiosity: 0.6 });
-const SATISFACTION_PER_SECOND = 5;
+const BASE = Object.freeze({energy:-4,hunger:-4,social:-2.5,curiosity:-2});
+const RATES = Object.freeze({
+  sleep:{energy:12,hunger:-2,social:-1,curiosity:0},
+  rest:{energy:12,hunger:-2,social:-1,curiosity:0},
+  breakfast:{energy:2,hunger:40,curiosity:0},
+  computer:{energy:-3,curiosity:1},
+  engaged:{energy:-5,curiosity:-1},
+  out:{energy:-5,curiosity:3},
+  unwind:{energy:5,curiosity:1},
+  visit:{energy:-2,curiosity:1},
+  photography:{energy:-4,curiosity:7},
+  coffee:{energy:1,curiosity:1},
+  study:{energy:-5,curiosity:4},
+  explore:{energy:-3,curiosity:3},
+});
+const MINUTES_PER_HOUR=60, MINUTES_PER_DAY=1440;
+// Abstract self-care windows keep hunger sustainable for schedules without meal rows.
+// They imply no scene, location change, witnessed event, or message.
+const MEAL_HOURS=new Set([8,12,18]);
+const MEAL_RECOVERY_PER_HOUR=28;
 
 // Preserve legacy policy and random draw ordering; inject RNG for tests.
 export function wantsInitiative(state, agent, beat, roomId, globalCooldown, rng = Math.random) {
@@ -55,17 +76,35 @@ export function initiativeResponse(state, id, rng = Math.random) {
   return null;
 }
 
-export function decayNpcNeeds(n, dt) {
-  if (!n || !validDelta(dt)) return;
-  for (const [key, rate] of Object.entries(DECAY_PER_SECOND)) {
-    n[key] = clampNeed(n[key] - dt * rate);
+// Call before advancing the canonical clock. All current schedule boundaries
+// are whole hours. Integrate each interval, including sleep and skipped days,
+// rather than applying the destination activity to the whole elapsed period.
+export function advanceNpcNeeds(state, deltaMinutes) {
+  if (!Number.isFinite(deltaMinutes) || deltaMinutes<=0) return;
+  let remaining=Math.round(deltaMinutes), minute=state.clock.minutes;
+  if (!Number.isSafeInteger(remaining) || !Number.isInteger(minute) || minute<0 || minute>=MINUTES_PER_DAY) return;
+  const beat=nextStoryBeat(state);
+  const snapshot={...state,clock:{...state.clock}};
+  while (remaining>0) {
+    const span=Math.min(remaining,MINUTES_PER_HOUR-minute%MINUTES_PER_HOUR);
+    snapshot.clock.minutes=minute;
+    const hour=Math.floor(minute/MINUTES_PER_HOUR);
+    for (const [actor,needs] of Object.entries(state.npcNeeds)) {
+      const projected=readCharacterActivity(snapshot,actor,beat);
+      if (!projected || projected.activity==='unintroduced') continue;
+      // Sheltered Lumi has a provisional home rest routine, never digital access.
+      const activity=actor==='lumi' && projected.activity==='explore' && (hour<8 || hour>=23)
+        ? 'rest' : projected.activity;
+      const rates={...BASE,...RATES[activity]};
+      if (MEAL_HOURS.has(hour) && !['sleep','rest','breakfast'].includes(activity)) rates.hunger=MEAL_RECOVERY_PER_HOUR;
+      for (const [key,rate] of Object.entries(rates)) {
+        if (Number.isFinite(needs[key])) needs[key]=clampNeed(needs[key]+rate*span/MINUTES_PER_HOUR);
+      }
+    }
+    remaining-=span;
+    minute=(minute+span)%MINUTES_PER_DAY;
+    if (minute===0) snapshot.clock.day++;
   }
-}
-
-export function satisfyNpcNeed(n, object, dt) {
-  if (!n || !object || !validDelta(dt) || !Object.hasOwn(DECAY_PER_SECOND, object.advertises)) return;
-  const key = object.advertises;
-  n[key] = clampNeed((n[key] ?? 70) + dt * SATISFACTION_PER_SECOND);
 }
 
 export function rewardNpcSocial(n, amount=30) {
