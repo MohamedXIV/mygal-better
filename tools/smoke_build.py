@@ -256,7 +256,12 @@ def main():
             page.locator("#btn-continue").click()
             open_knock()
             expect(page.locator('[data-pbud="roxy"]')).to_contain_text("متاحة")
-            expect(page.locator(".os-knock-msg").filter(has_text="نفسي في شوية ونس")).to_have_count(1)
+            assert page.evaluate("""() => {
+                const s=window.MYGAL_TEST.getState();
+                const outreach=s.conversations.filter(c=>c.channel==='knock' && c.initialOwner==='roxy');
+                return outreach.length===1 && s.maxos.chats.roxy.msgs.filter(m=>m.id===outreach[0].history[0].id).length===1;
+            }""")
+            expect(page.locator(".os-knock-msg").filter(has_text="هاي، إنت موجود؟ نفسي في شوية ونس.")).to_have_count(1)
             page.locator('[data-preply="knock.bye"]').click()
             page.locator("#knock-wait").click()
             expect(page.locator('[data-preply="knock.day"]')).to_be_visible()
