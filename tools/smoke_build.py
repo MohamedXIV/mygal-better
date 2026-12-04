@@ -227,6 +227,30 @@ def main():
             }""")
             open_knock()
             expect(page.locator('[data-pbud="roxy"]')).to_contain_text("متاحة")
+            # An actual company goal can initiate Knock with the desktop closed.
+            page.evaluate("""() => {
+                const key='mygal_save_v2_auto';
+                const save=JSON.parse(localStorage.getItem(key));
+                save.state.npcNeeds.roxy.social=20;
+                save.state.clock.minutes=17*60;
+                localStorage.setItem(key,JSON.stringify(save));
+            }""")
+            page.reload(wait_until="load")
+            page.locator("#btn-continue").click()
+            page.evaluate("window.MYGAL_TEST.advanceMinutes(5)")
+            assert page.evaluate("""() => {
+                const s=window.MYGAL_TEST.getState();
+                const outreach=s.conversations.filter(c=>c.channel==='knock' && c.initialOwner==='roxy');
+                return outreach.length===1 && outreach[0].history[0].contentId==='knock.roxy.outreach.company'
+                    && s.maxos.chats.roxy.unread>0;
+            }""")
+            page.reload(wait_until="load")
+            page.locator("#btn-continue").click()
+            open_knock()
+            expect(page.locator(".os-knock-msg").filter(has_text="نفسي في شوية ونس")).to_have_count(1)
+            page.locator('[data-preply="knock.bye"]').click()
+            page.locator("#knock-wait").click()
+            expect(page.locator('[data-preply="knock.day"]')).to_be_visible()
             # Set up the authored post-reunion apartment state without replaying every Ink chapter.
             page.evaluate("""() => {
                 const key='mygal_save_v2_auto';

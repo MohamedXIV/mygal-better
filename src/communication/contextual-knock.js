@@ -1,14 +1,16 @@
+import { readCharacterMind } from '../characters/mind.js';
 import { readChannelAvailability } from '../characters/presence.js';
 import { ensureComputerState } from '../computer/state.js';
 import { formatClockTime } from '../simulation/clock.js';
 import { appendTurn, createConversation, queueTurn, readyTurn } from '../narrative/conversation-session.js';
 import { buildDialogueContext, resolveIntent } from '../narrative/intent-resolver.js';
-import { ROXY_KNOCK_CHOICES, ROXY_KNOCK_INTENTS } from '../narrative/roxy-knock-intents.js';
+import { ROXY_KNOCK_CHOICES, ROXY_KNOCK_INTENTS, ROXY_KNOCK_OUTREACH } from '../narrative/roxy-knock-intents.js';
 
 import { RENT_WORK_CLAIM } from '../narrative/roxy-sms-intents.js';
 
 const SESSION='knock:roxy:catch-up';
-const POLICY=Object.freeze({replyDelay:5});
+const POLICY=Object.freeze({replyDelay:5, outreachGap:120, minimumTrust:40, minimumAffection:40});
+const outreachIds = new Set(ROXY_KNOCK_OUTREACH.map(c=>c.id));
 const isSession = s => s.channel==='knock' && s.topic==='catch-up' &&
   s.participants.length===2 && s.participants.includes('milo') && s.participants.includes('roxy') &&
   (s.id===SESSION || /^knock:roxy:catch-up:[1-9][0-9]*$/.test(s.id));
@@ -24,6 +26,7 @@ function newSessionId(state) {
 function stageFor(session) {
   if (!session) return 'opening';
   if (session.owner!=='milo' || session.paused || session.pending || session.history.at(-1)?.actor!=='roxy') return null;
+  if (session.history.length===1 && outreachIds.has(session.history[0].contentId)) return 'followup';
   return choicesById.get(session.history.at(-2)?.contentId)?.nextStage ?? null;
 }
 const atMinute = state => (state.clock.day-1)*24*60+state.clock.minutes;
@@ -70,6 +73,39 @@ export function sendRoxyKnockChoice(state, choiceId) {
   if (existing) Object.assign(existing,s); else state.conversations.push(s);
   project(ensureComputerState(state).chats.roxy,s.history.at(-1),state.clock.minutes);
   return true;
+}
+
+// Only a real prior exchange can anchor this first outreach slice. A gap is
+// a throttle, never a motive. Do not chase an unanswered/finished NPC opener.
+export function planRoxyKnockOutreach(state) {
+  if (findSession(state) || !isRoxyAtKnock(state)) return null;
+  if (state.conversations.some(s=>s.channel==='sms' && s.participants.includes('roxy') && s.pending)) return null;
+  const prior=sessions(state).at(-1);
+  if (!prior || prior.initialOwner!=='milo' || prior.owner!==null || !prior.history.length) return null;
+  const last=prior.history.at(-1), at=atMinute(state);
+  if (at-last.at<POLICY.outreachGap) return null;
+  const relation=state.relationships.roxy;
+  if (!(relation.trust>=POLICY.minimumTrust && relation.affection>=POLICY.minimumAffection)) return null;
+  const mind=readCharacterMind(state,'roxy');
+  const invitedLater=prior.history.at(-2)?.contentId==='knock.bye';
+  const wantsCompany=mind.goals.some(g=>g.id==='seek-company');
+  if (!invitedLater && !wantsCompany) return null;
+  const candidates=ROXY_KNOCK_OUTREACH.filter(c=>c.id==='knock.roxy.outreach.later' ? invitedLater : wantsCompany);
+  const {selected}=resolveIntent(candidates,getContext(state,null),`${prior.id}:outreach:${last.id}`);
+  return selected ? {selected,at} : null;
+}
+
+export function initiateRoxyKnock(state) {
+  const plan=planRoxyKnockOutreach(state);
+  if (!plan) return 0;
+  const s=createConversation({id:newSessionId(state),channel:'knock',topic:'catch-up',participants:['milo','roxy'],owner:'roxy'});
+  if (!s || !appendTurn(s,{id:`${s.id}:r0`,actor:'roxy',addressee:'milo',contentId:plan.selected.id,...plan.selected.lines,at:plan.at},'milo')) return 0;
+  state.conversations.push(s);
+  const ch=ensureComputerState(state).chats.roxy;
+  project(ch,s.history[0],state.clock.minutes);
+  ch.unread++;
+  ch.lastSentDay=state.clock.day;
+  return 1;
 }
 
 export function deliverPendingKnockReplies(state) {
