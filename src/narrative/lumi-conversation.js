@@ -3,7 +3,8 @@ import { rewardNpcSocial } from '../characters/npc-policy.js';
 import { readCharacterMind } from '../characters/mind.js';
 import { appendTurn, createConversation, pauseConversation, resumeConversation, readConversation, closeWaitingConversation } from './conversation-session.js';
 import { buildDialogueContext, resolveIntent } from './intent-resolver.js';
-import { recordEvent } from './social-memory.js';
+import { recordEvent, rememberAssertion } from './social-memory.js';
+import { EXPLANATIONS, RECALL_TOPICS } from './lumi-memory-intents.js';
 
 const ROOM='apartment_living', PREFIX='physical:lumi:', CAST=['milo','lumi'];
 const POLICY=Object.freeze({gap:60,initiativeGap:180,expiry:30,urgentNeed:20,socialReward:4});
@@ -15,7 +16,9 @@ const TOPICS={
 };
 const END=[['light','Thanks for talking with me. See you in a bit.','شكرًا إنك اتكلمت معايا. أشوفك بعدين.'],['flicker','All right. We can talk another time.','ماشي. ممكن نتكلم وقت تاني.'],['fire','That is enough talking for now. Go do your thing.','كفاية كلام دلوقتي. روح اعمل اللي وراك.']];
 const lines=(topic,part,rows)=>rows.map(([facet,en,ar])=>({id:`physical.lumi.${topic}.${part}.${facet}`,speakers:['lumi'],channels:['in_person'],audience:['milo'],facets:[facet],act:part==='open'?'ask':part==='end'?'end':'answer',weight:1,continuity:{topic},lines:{en,ar}}));
-export const LUMI_PHYSICAL_INTENTS=Object.entries(TOPICS).flatMap(([topic,t])=>[...lines(topic,'open',t.open),...lines(topic,'reply',t.reply),...lines(topic,'end',END)]);
+export const LUMI_PHYSICAL_INTENTS=Object.entries(TOPICS).flatMap(([topic,t])=>[...lines(topic,'open',t.open),...lines(topic,'reply',t.reply),...lines(topic,'end',END),
+  ...lines(topic,'recall-open',RECALL_TOPICS[topic].open).map(i=>({...i,act:'ask',knowledge:EXPLANATIONS[topic]})),
+  ...lines(topic,'recall-reply',RECALL_TOPICS[topic].reply)]);
 const choices={company:['Of course. We can just sit.','طبعًا. ممكن نقعد بس.'],breakfast:['It is a routine, not a rule. Eat when you need to.','دي عادة مش قانون. كلي لما تحتاجي.'],objects:['People choose things that mean something to them.','الناس بتختار حاجات لها معنى عندهم.']};
 const sessions=s=>s.conversations.filter(c=>/^physical:lumi:[1-9][0-9]*$/.test(c.id)&&c.history.length>0&&c.channel==='in_person'&&Object.hasOwn(TOPICS,c.topic)&&c.participants.length===2&&CAST.every(a=>c.participants.includes(a)));
 const latest=s=>sessions(s).at(-1);
@@ -37,6 +40,18 @@ export function canOpenLumiPhysical(s,beat){
   if(!available(s,beat))return false;
   const c=latest(s);
   return !c||waiting(c)&&now(s)>=c.history.at(-1).at&&now(s)-c.history.at(-1).at<POLICY.expiry||c.owner===null&&now(s)-(c.closure?.at??c.history.at(-1).at)>=POLICY.gap;
+}
+function isRecall(c){return c.history[0]?.contentId.startsWith(`physical.lumi.${c.topic}.recall-open.`);}
+function recallReady(s,topic,prior){
+  // A callback is unlocked only by a delivered substantive answer and its
+  // matching witnessed observation; a greeting or unanswered question is not evidence.
+  if(prior.some(c=>c.topic===topic&&isRecall(c)))return false;
+  const source=prior.findLast(c=>c.topic===topic&&c.history[1]?.contentId==='physical.lumi.answer'&&c.history[2]?.contentId.startsWith(`physical.lumi.${topic}.reply.`));
+  if(!source)return false;
+  const e=s.socialMemory.events.find(e=>e.id===source.id+':answer');
+  return !!e&&e.actor==='milo'&&e.kind==='physical_explanation'&&e.location===ROOM&&
+    e.participants.length===CAST.length&&e.witnesses.length===CAST.length&&CAST.every(a=>e.participants.includes(a)&&e.witnesses.includes(a))&&
+    (e.day-1)*1440+e.minute===source.history[1].at&&e.assertion?.key===EXPLANATIONS[topic].key&&e.assertion.value===true&&e.assertion.mode==='observation';
 }
 function speak(s,c,part,nextOwner){
   const ctx=buildDialogueContext(s,{speaker:'lumi',listeners:['milo'],channel:'in_person',topic:c.topic,previousId:c.history.at(-1)?.contentId,turn:c.history.length,history:c.history.map((t,i)=>({id:t.contentId,turn:i}))});
@@ -62,7 +77,8 @@ function start(s,beat,initiative){
   while(s.conversations.some(c=>c.id===PREFIX+ordinal))ordinal++;
   const id=PREFIX+ordinal;
   const draft=createConversation({id,channel:'in_person',topic,participants:CAST,owner:'lumi'});
-  if(!draft||!speak(s,draft,'open','milo'))return null;
+  if(!draft)return null;
+  if(!(recallReady(s,topic,prior)&&speak(s,draft,'recall-open','milo'))&&!speak(s,draft,'open','milo'))return null;
   if(!recordEvent(s.socialMemory,{id:id+':open',kind:'physical_conversation',actor:'lumi',location:ROOM,day:s.clock.day,minute:s.clock.minutes,participants:CAST,witnesses:CAST,assertion:null}))return null;
   if(initiative)pauseConversation(draft);
   s.conversations.push(draft);
@@ -76,13 +92,18 @@ export function lumiPhysicalOptions(s,beat){
   const c=latest(s);
   if(!waiting(c)||c.paused||!canOpenLumiPhysical(s,beat))return [];
   const options=[{id:'physical.lumi.bye',en:'I need to get going.',ar:'لازم أمشي دلوقتي.'}];
-  if(c.history.length===1){const [en,ar]=choices[c.topic];options.unshift({id:'physical.lumi.answer',en,ar});}
+  if(c.history.length===1){const recall=isRecall(c),[en,ar]=recall?RECALL_TOPICS[c.topic].answer:choices[c.topic];options.unshift({id:recall?'physical.lumi.recall.answer':'physical.lumi.answer',en,ar});}
   return options;
 }
 export function chooseLumiPhysical(s,beat,id){
   const choice=lumiPhysicalOptions(s,beat).find(o=>o.id===id);if(!choice)return false;
   const c=latest(s),draft={...c,history:[...c.history]},end=id==='physical.lumi.bye';
-  if(!appendTurn(draft,{id:c.id+':t'+c.history.length,actor:'milo',addressee:'lumi',contentId:id,en:choice.en,ar:choice.ar,at:now(s)},'lumi')||!speak(s,draft,end?'end':'reply',end?null:'milo'))return false;
+  if(!appendTurn(draft,{id:c.id+':t'+c.history.length,actor:'milo',addressee:'lumi',contentId:id,en:choice.en,ar:choice.ar,at:now(s)},'lumi')||!speak(s,draft,end?'end':isRecall(c)?'recall-reply':'reply',end?null:'milo'))return false;
+  if(!end&&!isRecall(c)){
+    const eventId=c.id+':answer';
+    if(!recordEvent(s.socialMemory,{id:eventId,kind:'physical_explanation',actor:'milo',location:ROOM,day:s.clock.day,minute:s.clock.minutes,participants:CAST,witnesses:CAST,assertion:EXPLANATIONS[c.topic]}))return false;
+    for(const actor of CAST)rememberAssertion(s.socialMemory,actor,eventId,100);
+  }
   Object.assign(c,draft);
   if(!end&&c.topic==='company')rewardNpcSocial(s.npcNeeds.lumi,POLICY.socialReward);
   return true;

@@ -26,7 +26,7 @@ test('physical Lumi conversation follows canonical presence, motivation and face
  assert.equal(viewLumiPhysical(s).history.at(-1).contentId,'physical.lumi.company.end.light');assert.equal(viewLumiPhysical(s).owner,null);
  assert.deepEqual(s.relationships,rel);
  for(const a of ['roxy','mira','luca'])assert.equal(selectMemory(s.socialMemory,a).events.length,0);
- assert.equal(selectMemory(s.socialMemory,'milo').events.length,1);
+ assert.equal(selectMemory(s.socialMemory,'milo').events.length,2);
 });
 test('pause, reload, natural ending and repeatable unique sessions',()=>{
  let s=fixture(),b=nextStoryBeat(s);const v=openLumiPhysical(s,b);assert.equal(v.history.length,1);
@@ -58,4 +58,34 @@ test('remote pending dialogue does not block a real in-person conversation',()=>
  const s=fixture(),b=nextStoryBeat(s);
  s.conversations.push(createConversation({id:'remote:test',channel:'sms',topic:'catch-up',participants:['milo','roxy'],owner:'roxy'}));
  assert.ok(openLumiPhysical(s,b));
+});
+
+function breakfastSession(s,b){
+ s.npcNeeds.lumi.hunger=40;const c=openLumiPhysical(s,b);assert.equal(c.topic,'breakfast');return c;
+}
+test('witnessed explanation unlocks a new facet-sensitive breakfast question after reload, once per topic',()=>{
+ let s=fixture(),b=nextStoryBeat(s);const first=breakfastSession(s,b);
+ assert.equal(chooseLumiPhysical(s,b,'physical.lumi.answer'),true);
+ assert.equal(chooseLumiPhysical(s,b,'physical.lumi.bye'),true);
+ const evidence=selectMemory(s.socialMemory,'lumi').beliefs.find(x=>x.key==='milo.explained_breakfast_routine');
+ assert.equal(evidence.eventId,first.id+':answer');assert.equal(evidence.mode,'observation');
+ for(const a of ['roxy','mira','luca'])assert.equal(selectMemory(s.socialMemory,a).beliefs.length,0);
+ s=migrateState(JSON.parse(JSON.stringify(s)));s.clock.minutes+=60;s.lumi.state='fire';
+ const next=breakfastSession(s,b);assert.equal(next.history[0].contentId,'physical.lumi.breakfast.recall-open.fire');
+ assert.equal(lumiPhysicalOptions(s,b)[0].id,'physical.lumi.recall.answer');
+ assert.equal(chooseLumiPhysical(s,b,'physical.lumi.answer'),false);
+ assert.equal(chooseLumiPhysical(s,b,'physical.lumi.recall.answer'),true);
+ assert.equal(viewLumiPhysical(s).history[2].contentId,'physical.lumi.breakfast.recall-reply.fire');
+ assert.equal(chooseLumiPhysical(s,b,'physical.lumi.bye'),true);
+ s.clock.minutes+=60;assert.equal(breakfastSession(s,b).history[0].contentId,'physical.lumi.breakfast.open.fire');
+});
+test('unanswered question and missing shared memory cannot unlock a callback',()=>{
+ for(const scenario of ['unanswered','missing-witness','missing-belief']){
+  const s=fixture(),b=nextStoryBeat(s),c=breakfastSession(s,b);
+  if(scenario!=='unanswered')assert.equal(chooseLumiPhysical(s,b,'physical.lumi.answer'),true);
+  assert.equal(chooseLumiPhysical(s,b,'physical.lumi.bye'),true);
+  if(scenario==='missing-witness')s.socialMemory.events.find(e=>e.id===c.id+':answer').witnesses=['lumi'];
+  if(scenario==='missing-belief')s.socialMemory.beliefs=s.socialMemory.beliefs.filter(e=>e.eventId!==c.id+':answer');
+  s.clock.minutes+=60;assert.equal(breakfastSession(s,b).history[0].contentId,'physical.lumi.breakfast.open.light');
+ }
 });
