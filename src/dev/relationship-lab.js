@@ -8,7 +8,7 @@ import { readConversation } from '../narrative/conversation-session.js';
 
 const CAST=['roxy','lumi','milo','mira'];
 const PAIR=['roxy','lumi'];
-const OUTCOMES=['kept','declined','cancelled','held','quarantined','reciprocal'];
+const OUTCOMES=['kept','declined','cancelled','held','quarantined','reciprocal','recall','recall-declined'];
 const FACETS=['light','flicker','fire'];
 const roundTrip=s=>migrateState(JSON.parse(JSON.stringify(s)));
 const requireResult=(ok,label)=>{if(!ok)throw new Error('Relationship Lab: '+label);};
@@ -59,7 +59,8 @@ export function runRelationshipSlice({outcome='kept',facet='light',observer='rox
     if(outcome!=='held'){
       sample('Requester reopens contact','n3-release');
       sample('Offer and response',outcome==='declined'?'n3-decline':'n3-offer',80,20,outcome==='declined'?80:20);
-      if(['kept','reciprocal'].includes(outcome))sample('Later check-in','n3-check-in');
+      if(['kept','reciprocal','recall','recall-declined'].includes(outcome))sample('Later check-in','n3-check-in');
+      if(['recall','recall-declined'].includes(outcome))sample('Recall and optional invitation',outcome==='recall'?'n3-quiet-recall':'n3-quiet-recall-decline',80,20,outcome==='recall'?20:80);
       if(outcome==='reciprocal'){
         sample('Lumi requests quiet','n3-lumi-space',80,20,20,35);
         sample('Lumi still needs quiet',null,80,20,20,35);
@@ -69,7 +70,7 @@ export function runRelationshipSlice({outcome='kept',facet='light',observer='rox
     }
   }
   const mind=readCharacterMind(s,observer),view=readRelationshipPilot(s);
-  requireResult(outcome==='reciprocal'?view.phase==='kept'&&view.reversePhase==='released':outcome==='held'?view.phase==='space':outcome==='quarantined'?view.status==='quarantined':view.phase===outcome,'final outcome');
+  requireResult(outcome==='reciprocal'?view.phase==='kept'&&view.reversePhase==='released':outcome==='held'?view.phase==='space':outcome==='quarantined'?view.status==='quarantined':view.phase===(['recall','recall-declined'].includes(outcome)?'kept':outcome),'final outcome');
   return {fixture:true,observer,trace,phase:view.phase,status:view.status,held:holdsRelationshipPair(s),
     reversePhase:view.reversePhase,relationships:mind.relationships,events:mind.memory.events.map(e=>({id:e.id,kind:e.kind,actor:e.actor,assertion:e.assertion}))};
 }

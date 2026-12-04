@@ -62,3 +62,13 @@ test('reciprocal replay gives Lumi independent agency and preserves observer-sco
   assert.deepEqual(m.relationships,[]);assert.deepEqual(m.events,[]);
   assert.ok(m.trace.every(t=>t.turns.length===0&&t.receipt===null));
 });
+
+test('recall replays explicit acceptance or refusal across facets without changing either edge',()=>{
+ for(const facet of ['light','flicker','fire'])for(const outcome of ['recall','recall-declined']){
+  const result=runRelationshipSlice({outcome,facet});
+  assert.equal(result.phase,'kept');assert.equal(result.trace.at(-1).topic,outcome==='recall'?'n3-quiet-recall':'n3-quiet-recall-decline');
+  assert.equal(result.trace.at(-1).turns[1].contentId,'n3.lumi.'+result.trace.at(-1).topic+'.'+facet);
+  assert.deepEqual(result.relationships,[{from:'roxy',to:'lumi',dimension:'comfort',value:53}]);
+  assert.equal(result.trace.at(-1).receipt.before,result.trace.at(-1).receipt.after);
+ }
+});

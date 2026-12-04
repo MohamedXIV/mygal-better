@@ -4,7 +4,7 @@ import {createInitialState,migrateState} from '../src/simulation/state.js';
 import {applyStoryEffect} from '../src/simulation/effects.js';
 import {STORY_SEQUENCE,nextStoryBeat} from '../src/narrative/story-sequence.js';
 import {runAmbientExchange,readWitnessedAmbientExchange,AMBIENT_INTENTS} from '../src/narrative/ambient-conversation.js';
-import {readRelationshipPilot,planRelationshipExchange,holdsRelationshipPair} from '../src/narrative/relationship-pilot.js';
+import {readRelationshipPilot,planRelationshipExchange,holdsRelationshipPair,appraiseQuietContact} from '../src/narrative/relationship-pilot.js';
 import {readCharacterMind} from '../src/characters/mind.js';
 import {selectMemory} from '../src/narrative/social-memory.js';
 import {validateIntentCatalog} from '../src/narrative/intent-resolver.js';
@@ -64,4 +64,30 @@ test('story appointment, self-care and wrong audience do not bypass actual ambie
  const s=throughSpace();later(s,80);assert.equal(planRelationshipExchange(s,['roxy','lumi','mira']),null);
  assert.equal(runAmbientExchange(s,{id:'a3_4_conflicting_claims',room:'apartment_living'}),false);
  s.npcNeeds.lumi.hunger=5;assert.equal(runAmbientExchange(s,nextStoryBeat(s)),false);assert.equal(readRelationshipPilot(s).phase,'space');
+});
+
+function throughCheckIn(){
+ const s=throughSpace();later(s,80);exchange(s,'n3-release');later(s,80);exchange(s,'n3-offer');later(s,80);exchange(s,'n3-check-in');return s;
+}
+test('a remembered check-in and own comfort motivate one later invitation, not a reward',()=>{
+ for(const willing of [true,false]){
+  let s=throughCheckIn();later(s,80,20,willing?20:80);
+  const before=structuredClone(s),a=appraiseQuietContact(s,'roxy');
+  assert.equal(a.comfort,53);assert.ok(a.checkInEventId);assert.equal(appraiseQuietContact(s,'lumi').comfort,null);
+  assert.equal(appraiseQuietContact(s,'lumi').checkInEventId,null);
+  const expected=willing?'n3-quiet-recall':'n3-quiet-recall-decline';
+  assert.equal(planRelationshipExchange(s,['roxy','lumi']).topic.id,expected);assert.deepEqual(s,before);
+  exchange(s,expected);assert.equal(readRelationshipPilot(s).phase,'kept');assert.equal(readRelationshipPilot(s).comfort,53);
+  assert.equal(readRelationshipPilot(s).receipts.at(-1).before,53);assert.equal(readRelationshipPilot(s).receipts.at(-1).after,53);
+  assert.deepEqual(s.relationships,before.relationships);assert.deepEqual(s.npcNeeds,before.npcNeeds);
+  assert.equal(selectMemory(s.socialMemory,'milo').events.length,0);
+  s=migrateState(JSON.parse(JSON.stringify(s)));later(s,80);assert.equal(planRelationshipExchange(s,['roxy','lumi']),null);
+ }
+});
+test('recall cannot precede check-in, bypass a boundary, or survive missing source evidence',()=>{
+ const early=throughSpace();later(early,80);assert.equal(planRelationshipExchange(early,['roxy','lumi']).topic.id,'n3-release');
+ const s=throughCheckIn();later(s,80);s.npcNeeds.lumi.energy=35;assert.equal(planRelationshipExchange(s,['roxy','lumi']).topic.id,'n3-lumi-space');
+ exchange(s,'n3-lumi-space');later(s,80);s.npcNeeds.lumi.energy=35;assert.equal(planRelationshipExchange(s,['roxy','lumi']).blocked,true);
+ const bad=throughCheckIn();later(bad,80);bad.socialMemory.events=bad.socialMemory.events.filter(e=>e.assertion?.value!=='n3-check-in');
+ assert.equal(planRelationshipExchange(bad,['roxy','lumi']).reason,'quarantined');assert.equal(appraiseQuietContact(bad,'roxy').checkInEventId,null);
 });

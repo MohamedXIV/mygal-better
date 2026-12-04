@@ -1,4 +1,4 @@
-// N3 pilot: a bounded Roxy -> Lumi comfort edge and explicit quiet/check-in lifecycle.
+// N3 pilot: directional Roxy/Lumi comfort and explicit quiet/check-in lifecycle.
 // The committed conversation + witnessed event are the journal; no duplicate saved scores.
 const ROOM='apartment_living';
 const PAIR=['roxy','lumi'];
@@ -27,6 +27,10 @@ export const RELATIONSHIP_TOPICS=[
   ['light','decline','Not this time, thanks.','مش المرة دي، شكرًا.'],['flicker','decline','I would rather not make a plan yet.','أفضل منرتبش حاجة دلوقتي.'],['fire','decline','No plan for now, thanks.','من غير ترتيب دلوقتي، شكرًا.']]),
  make('n3-check-in',['ask','I said I would check in. How are you doing today?','قلت لك هطمن عليكي. عاملة إيه النهارده؟'],[
   ['light','answer','I am doing well. I feel like talking a little today.','أنا كويسة. نفسي أتكلم شوية النهارده.'],['flicker','answer','I feel a little more at ease today.','حاسّة إني أهدى شوية النهارده.'],['fire','answer','I am doing fine. Thanks for checking.','أنا كويسة. شكرًا إنك بتطمني عليّا.']]),
+ make('n3-quiet-recall',['invite','I appreciated being able to ask for quiet the other day. Want to sit together for a bit? We don’t have to talk.','كان مريح إني قدرت أطلب شوية هدوء من كام يوم. تحبي نقعد سوا شوية؟ مش لازم نتكلم.'],[
+  ['light','answer','Yes. A little quiet company sounds nice.','آه. القعدة الهادية سوا شكلها حلو.'],['flicker','answer','Okay. We can just sit.','ماشي. ممكن نقعد بس.'],['fire','answer','Sounds good. No need to fill the silence.','فكرة حلوة. مش لازم نملأ السكوت بالكلام.']]),
+ make('n3-quiet-recall-decline',['invite','I appreciated being able to ask for quiet the other day. Want to sit together for a bit? We don’t have to talk.','كان مريح إني قدرت أطلب شوية هدوء من كام يوم. تحبي نقعد سوا شوية؟ مش لازم نتكلم.'],[
+  ['light','decline','Not right now, but thank you for asking.','مش دلوقتي، بس شكرًا إنك سألتي.'],['flicker','decline','I think I will do something else for now.','أظن هعمل حاجة تانية دلوقتي.'],['fire','decline','Not today, thanks.','مش النهارده، شكرًا.']]),
  make('n3-cancel',['ask','Could we leave our catch-up for another time, with no plan for now?','ممكن نسيب كلامنا لوقت تاني من غير ما نحدد معاد دلوقتي؟'],[
   ['light','answer','Of course. No plan needed.','طبعًا. مش لازم نحدد معاد.'],['flicker','answer','Okay. No appointment, then.','ماشي. يبقى مفيش معاد.'],['fire','answer','Fine by me.','تمام بالنسبة لي.']]),
 ];
@@ -51,6 +55,7 @@ RELATIONSHIP_TOPICS.push(
   ['If you feel up to it, sure.','لو حابة، أكيد.'])
 );
 const topics=new Map(RELATIONSHIP_TOPICS.map(t=>[t.id,t]));
+const isRecall=topic=>topic==='n3-quiet-recall'||topic==='n3-quiet-recall-decline';
 const invalid=()=>({status:'quarantined',phase:'unknown',comfort:null,reversePhase:'unknown',reverseComfort:null,receipts:[]});
 function validatedExchange(state,c,kind,first='roxy'){
  const second=first==='roxy'?'lumi':'roxy';
@@ -92,6 +97,7 @@ export function readRelationshipPilot(state){
   else if(r.topic==='n3-decline'&&phase==='released')phase='declined';
   else if(r.topic==='n3-check-in'&&phase==='accepted')phase='kept';
   else if(r.topic==='n3-cancel'&&phase==='accepted')phase='cancelled';
+  else if(isRecall(r.topic)&&phase==='kept'&&reversePhase!=='space'&&comfort>=POLICY.baseline+POLICY.ackDelta&&!receipts.some(x=>isRecall(x.topic))) { /* invitation only; no relationship change */ }
   else return invalid();
   receipts.push({...r,before,after:reverse?reverseComfort:comfort});
  }
@@ -106,18 +112,20 @@ export function readPilotRelations(state,actor){
  return v.status==='ok'&&value!==null?[{from:actor,to:actor==='roxy'?'lumi':'roxy',dimension:'comfort',value}]:[];
 }
 // Only evidence of shared quiet, not a guessed feeling or private knowledge.
-export function appraiseQuietContact(state,actor){
+export function appraiseQuietContact(state,actor,view=readRelationshipPilot(state)){
  if(!PAIR.includes(actor))return null;
  const n=state.npcNeeds[actor];
  if(!n||!Number.isFinite(n.energy)||!Number.isFinite(n.hunger)||!Number.isFinite(n.social))return null;
- return {familiarQuiet:priorQuiet(state,at(state)),ready:n.energy>=POLICY.selfCare&&n.hunger>=POLICY.selfCare,
+ const comfort=view.status==='ok'?(actor==='roxy'?view.comfort:view.reverseComfort):null;
+ const checkIn=actor==='roxy'&&view.status==='ok'?view.receipts.find(r=>r.topic==='n3-check-in'):null;
+ return {familiarQuiet:priorQuiet(state,at(state)),comfort,checkInEventId:checkIn?.eventId??null,ready:n.energy>=POLICY.selfCare&&n.hunger>=POLICY.selfCare,
   needsQuiet:n.energy<=POLICY.tired,recovered:n.energy>=POLICY.recovered,company:n.social<POLICY.company};
 }
 // Called only after ambient route's canonical cast, story, activity and cooldown checks.
 // An interpretation is a candidate, not knowledge or a stat change.
 export function planRelationshipExchange(state,participants){
  if(!exactCast(participants))return null;
- const v=readRelationshipPilot(state),r=appraiseQuietContact(state,'roxy'),l=appraiseQuietContact(state,'lumi');
+ const v=readRelationshipPilot(state),r=appraiseQuietContact(state,'roxy',v),l=appraiseQuietContact(state,'lumi',v);
  if(!r||!l)return null;
  const ready=r.ready&&l.ready;
  const choose=(id,reason)=>({topic:topics.get(id),reason});
@@ -132,5 +140,9 @@ export function planRelationshipExchange(state,participants){
   if(r.company&&l.company)return choose('n3-check-in','mutual-availability');
   if(!r.company&&l.company)return choose('n3-cancel','roxy-prefers-no-plan');
  }
+ // One later invitation, based on Roxy's own validated check-in and comfort.
+ // A response is authored explicitly; neither an edge nor a motive is agreement.
+ if(v.phase==='kept'&&r.checkInEventId&&r.comfort>=POLICY.baseline+POLICY.ackDelta&&r.recovered&&l.recovered&&r.company&&!v.receipts.some(x=>isRecall(x.topic)))
+  return l.company?choose('n3-quiet-recall','remembered-check-in-and-comfort'):choose('n3-quiet-recall-decline','remembered-check-in-but-lumi-prefers-other-activity');
  return null;
 }
