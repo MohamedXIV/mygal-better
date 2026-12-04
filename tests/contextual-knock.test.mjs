@@ -47,7 +47,7 @@ test('two Knock rounds persist, wait on world time, reject duplicate clicks and 
   assert.equal(deliverPendingKnockReplies(migrateState(resumed)),0);
   assert.equal(resumed.conversations[0].owner,null);
   assert.equal(resumed.conversations[0].history.length,4);
-  assert.deepEqual(ids(resumed),[]);
+  assert.deepEqual(ids(resumed),['knock.hello','knock.day']);
 });
 
 test('a pending Knock response survives an entire off-computer activity and a clock jump',()=>{
@@ -58,4 +58,42 @@ test('a pending Knock response survives an entire off-computer activity and a cl
   saved.clock.minutes=16*60+59;assert.equal(deliverPendingKnockReplies(saved),0);
   saved.clock.minutes++;assert.equal(deliverPendingKnockReplies(saved),1);
   assert.equal(deliverPendingKnockReplies(saved),0);
+});
+
+test('a fresh session can continue to a third exchange after a previous session ended',()=>{
+  let s=createInitialState();s.clock.minutes=9*60;
+  const send=id=>{assert.equal(sendRoxyKnockChoice(s,id),true);s.clock.minutes+=5;assert.equal(deliverPendingKnockReplies(s),1);};
+  send('knock.hello');send('knock.bye');
+  const first=structuredClone(s.conversations[0]);
+  assert.ok(ids(s).includes('knock.day'));
+  send('knock.hello');
+  assert.notEqual(s.conversations[1].id,first.id);
+  assert.notEqual(s.conversations[1].history[1].contentId,first.history[1].contentId);
+  send('knock.stay');
+  assert.deepEqual(ids(s),['knock.more','knock.wrap']);
+  assert.equal(sendRoxyKnockChoice(s,'knock.more'),true);
+  s=migrateState(JSON.parse(JSON.stringify(s)));s.clock.minutes+=5;
+  assert.equal(deliverPendingKnockReplies(s),1);assert.equal(deliverPendingKnockReplies(s),0);
+  assert.deepEqual(s.conversations[0],first);
+  assert.equal(s.conversations[1].history.length,6);
+  assert.equal(s.conversations[1].owner,null);
+  const turns=s.conversations.flatMap(c=>c.history.map(t=>t.id));
+  assert.equal(new Set(turns).size,turns.length);
+  assert.equal(s.maxos.chats.roxy.msgs.filter(m=>turns.includes(m.id)).length,turns.length);
+  assert.ok(ids(s).includes('knock.day'));
+});
+test('the specific read work claim is not offered as a fresh opener over and over',()=>{
+  const s=createInitialState();sendPhoneInitiative(s,new Set());
+  assert.equal(replyToPhoneMessage(s,'roxy','r_init1','ri1_b'),true);
+  s.clock.minutes+=5;assert.equal(deliverPendingPhoneReplies(s),1);
+  assert.ok(ids(s).includes('knock.checkin'));
+  s.clock.minutes=9*60;
+  assert.equal(sendRoxyKnockChoice(s,'knock.checkin'),true);
+  s.clock.minutes+=5;assert.equal(deliverPendingKnockReplies(s),1);
+  assert.equal(sendRoxyKnockChoice(s,'knock.bye'),true);
+  s.clock.minutes+=5;assert.equal(deliverPendingKnockReplies(s),1);
+  assert.equal(ids(s).includes('knock.checkin'),false);
+  assert.equal(sendRoxyKnockChoice(s,'knock.checkin'),false);
+  assert.ok(selectMemory(s.socialMemory,'roxy').beliefs.some(b=>b.key==='milo.said_working_for_rent'));
+  assert.equal(selectMemory(s.socialMemory,'lumi').beliefs.length,0);
 });

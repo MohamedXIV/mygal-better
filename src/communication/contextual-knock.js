@@ -9,23 +9,48 @@ import { RENT_WORK_CLAIM } from '../narrative/roxy-sms-intents.js';
 
 const SESSION='knock:roxy:catch-up';
 const POLICY=Object.freeze({replyDelay:5});
-const findSession = state => state.conversations.find(s=>s.id===SESSION);
+const isSession = s => s.channel==='knock' && s.topic==='catch-up' &&
+  s.participants.length===2 && s.participants.includes('milo') && s.participants.includes('roxy') &&
+  (s.id===SESSION || /^knock:roxy:catch-up:[1-9][0-9]*$/.test(s.id));
+const sessions = state => state.conversations.filter(isSession);
+const findSession = state => sessions(state).findLast(s=>s.owner!==null);
+const choicesById = new Map(Object.values(ROXY_KNOCK_CHOICES).flat().map(c=>[c.id,c]));
+function newSessionId(state) {
+  let ordinal=1,id=SESSION;
+  const used=new Set(state.conversations.map(s=>s.id));
+  while (used.has(id)) id=SESSION+':'+(++ordinal);
+  return id;
+}
+function stageFor(session) {
+  if (!session) return 'opening';
+  if (session.owner!=='milo' || session.paused || session.pending || session.history.at(-1)?.actor!=='roxy') return null;
+  return choicesById.get(session.history.at(-2)?.contentId)?.nextStage ?? null;
+}
 const atMinute = state => (state.clock.day-1)*24*60+state.clock.minutes;
-const getContext = (state, history) => buildDialogueContext(state,{
-  speaker:'roxy',listeners:['milo'],channel:'knock',topic:'catch-up',previousId:history.at(-1)?.contentId,
-  turn:history.length,history:history.map((turn,i)=>({id:turn.contentId,turn:i})),
-});
+function getContext(state, session) {
+  const history=session?.history??[];
+  // Score recent repetition across sessions, while continuity uses only this session.
+  const recent=[...sessions(state).filter(s=>s!==session).flatMap(s=>s.history),...history].slice(-24);
+  return buildDialogueContext(state,{
+    speaker:'roxy',listeners:['milo'],channel:'knock',topic:'catch-up',previousId:history.at(-1)?.contentId,
+    turn:recent.length,history:recent.map((turn,i)=>({id:turn.contentId,turn:i})),
+  });
+}
 
 export const isRoxyAtKnock = state => readChannelAvailability(state,'roxy','knock')==='available';
 export const roxyKnockWaitMinutes = state => findSession(state)?.pending ? POLICY.replyDelay : 0;
-export const hasRoxyKnockSession = state => !!findSession(state);
+export const hasRoxyKnockSession = state => sessions(state).length>0;
 
 export function knockRoxyOptions(state) {
-  const session=findSession(state);
-  if (session && (session.owner!=='milo' || session.paused || session.pending)) return [];
-  const choices=session ? ROXY_KNOCK_CHOICES.followup : ROXY_KNOCK_CHOICES.opening;
-  const context=getContext(state,session?.history??[]);
-  return choices.filter(c=>!c.knowledge || !context.knowledgeVerdict(c.knowledge).reason)
+  const session=findSession(state), stage=stageFor(session);
+  if (!stage) return [];
+  const previous=sessions(state);
+  const usedRecall=previous.some(s=>s.history.some(t=>t.contentId==='knock.checkin'));
+  const context=getContext(state,session);
+  return ROXY_KNOCK_CHOICES[stage]
+    .filter(c=>!c.repeatOnly || previous.some(s=>s.owner===null))
+    .filter(c=>c.id!=='knock.checkin' || !usedRecall)
+    .filter(c=>!c.knowledge || !context.knowledgeVerdict(c.knowledge).reason)
     .map(({id,en,ar})=>({id,en,ar}));
 }
 
@@ -38,11 +63,11 @@ export function sendRoxyKnockChoice(state, choiceId) {
   const choice=knockRoxyOptions(state).find(c=>c.id===choiceId);
   if (!choice) return false;
   const existing=findSession(state);
-  const s=existing??createConversation({id:SESSION,channel:'knock',topic:'catch-up',participants:['milo','roxy'],owner:'milo'});
-  const at=atMinute(state), id=`${SESSION}:m${s.history.length}`, responseId=`${SESSION}:r${s.history.length+1}`;
-  if (!appendTurn(s,{id,actor:'milo',addressee:'roxy',contentId:choice.id,en:choice.en,ar:choice.ar,at},'roxy')) return false;
-  queueTurn(s,{id:responseId,after:id,notBefore:at+POLICY.replyDelay});
-  if (!existing) state.conversations.push(s);
+  const s=existing?{...existing,history:[...existing.history]}:createConversation({id:newSessionId(state),channel:'knock',topic:'catch-up',participants:['milo','roxy'],owner:'milo'});
+  const at=atMinute(state), id=`${s.id}:m${s.history.length}`, responseId=`${s.id}:r${s.history.length+1}`;
+  if (!appendTurn(s,{id,actor:'milo',addressee:'roxy',contentId:choice.id,en:choice.en,ar:choice.ar,at},'roxy') ||
+      !queueTurn(s,{id:responseId,after:id,notBefore:at+POLICY.replyDelay})) return false;
+  if (existing) Object.assign(existing,s); else state.conversations.push(s);
   project(ensureComputerState(state).chats.roxy,s.history.at(-1),state.clock.minutes);
   return true;
 }
@@ -52,15 +77,14 @@ export function deliverPendingKnockReplies(state) {
   if (!s || s.owner!=='roxy' || s.channel!=='knock' || s.topic!=='catch-up') return 0;
   const at=atMinute(state);
   const pending=readyTurn(s,{at,audience:['milo'],available:isRoxyAtKnock(state)});
-  if (!pending || pending.id!==`${SESSION}:r${s.history.length}`) return 0;
-  const last=s.history.at(-1);
-  const opening=ROXY_KNOCK_CHOICES.opening.some(c=>c.id===last.contentId);
-  if (!(opening ? s.history.length===1 : s.history.length===3)) return 0;
-  const context=getContext(state,s.history);
+  if (!pending || pending.id!==`${s.id}:r${s.history.length}`) return 0;
+  const last=s.history.at(-1), choice=choicesById.get(last?.contentId);
+  if (!choice || last.actor!=='milo' || pending.after!==last.id) return 0;
+  const context=getContext(state,s);
   const known=!context.knowledgeVerdict(RENT_WORK_CLAIM).reason;
   const candidates=ROXY_KNOCK_INTENTS.filter(c=>c.id!=='knock.roxy.checkin' || !known);
   const {selected}=resolveIntent(candidates,context,`${s.id}:${last.id}:${last.at}`);
-  if (!selected || !appendTurn(s,{id:pending.id,actor:'roxy',addressee:'milo',contentId:selected.id,...selected.lines,at},opening?'milo':null)) return 0;
+  if (!selected || !appendTurn(s,{id:pending.id,actor:'roxy',addressee:'milo',contentId:selected.id,...selected.lines,at},choice.nextStage?'milo':null)) return 0;
   const ch=ensureComputerState(state).chats.roxy;
   project(ch,s.history.at(-1),state.clock.minutes);
   ch.unread++;

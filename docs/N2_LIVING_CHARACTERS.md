@@ -27,3 +27,6 @@ Morning: Lumi asks about breakfast or household objects. Later: Milo sends a mes
 
 ## Acceptance
 Real game and Lab: at least one complete playable day with repeated, contextual conversations; independent activities and channel availability; pending/reloaded/background deliveries exactly once; meaningful choices and natural ends; differentiated Lumi facets; shared memories remain scoped; natural English and Arabic semantic parity. Human owner playtest required for #50; automated tests alone cannot judge voice. Do not claim whole-game route coverage from this day. No new rooms, endings or stack migration required.
+
+## Implementation follow-up
+Repeatable Knock sessions (#46) start with the Roxy catch-up route, using unique IDs, a data-defined topic graph, and recent history variation. See [first slice verification](verification/issue-46-repeatable-knock.md). Wider channels and characters remain follow-up work.

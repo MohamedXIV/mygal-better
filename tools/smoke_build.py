@@ -195,6 +195,25 @@ def main():
                 const knock=window.MYGAL_TEST.getState().conversations.find(s=>s.channel==='knock');
                 return knock.history.length===4 && knock.owner===null;
             }""")
+            # The completed session does not lock out a subsequent conversation.
+            assert page.locator('[data-preply="knock.checkin"]').count() == 0
+            page.locator('[data-preply="knock.day"]').click()
+            page.locator("#knock-wait").click()
+            page.locator('[data-preply="knock.stay"]').click()
+            page.locator("#knock-wait").click()
+            page.locator('[data-preply="knock.more"]').click()
+            page.reload(wait_until="load")
+            page.locator("#btn-continue").click()
+            page.evaluate("window.MYGAL_TEST.advanceMinutes(5)")
+            open_knock()
+            assert page.evaluate("""() => {
+                const sessions=window.MYGAL_TEST.getState().conversations.filter(s=>s.channel==='knock');
+                return sessions.length===2 && sessions[0].history.length===4 &&
+                    sessions[1].history.length===6 && sessions.every(s=>s.owner===null)
+                    && new Set(sessions.flatMap(s=>s.history.map(t=>t.id))).size===10;
+            }""")
+            expect(page.locator('[data-preply="knock.day"]')).to_be_visible()
+            expect(page.locator("#knock-wait")).to_have_count(0)
             # Presence changes even within a single day. This is Roxy's travel schedule.
             page.evaluate("""() => {
                 const now=window.MYGAL_TEST.getState().clock.minutes;
