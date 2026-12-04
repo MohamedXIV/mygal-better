@@ -4,6 +4,7 @@ import { createConversation,appendTurn,readConversation } from './conversation-s
 import { buildDialogueContext,resolveIntent } from './intent-resolver.js';
 import { recordEvent } from './social-memory.js';
 import { rewardNpcSocial } from '../characters/npc-policy.js';
+import { BREAKFAST_DISCLOSURE_INTENTS, DISCLOSURE_TOPIC, canShareBreakfast, commitBreakfastDisclosure } from './breakfast-disclosure.js';
 
 import { SOUND_INTENTS,PHOTO_INTENTS,QUIET_INTENTS,ROUTINE_INTENTS,SHARED_SPACE_INTENTS } from './ambient-intents.js';
 
@@ -14,7 +15,8 @@ const ROUTES=[
   {id:'mira-lumi',pair:['mira','lumi'],eligible:s=>s.facts.mira_visiting&&!s.facts.mira_voluntarily_left&&s.narrative.completedEvents.includes('a2_1_mira_arrival'),
     topics:[{id:'small-sounds',intents:SOUND_INTENTS},{id:'little-details',intents:PHOTO_INTENTS}]},
   {id:'roxy-lumi',pair:['roxy','lumi'],eligible:s=>s.facts.roxy_returned&&s.narrative.completedEvents.includes('a3_1_roxy_returns'),
-    topics:[{id:'quiet-company',intents:QUIET_INTENTS},{id:'ordinary-routines',intents:ROUTINE_INTENTS}]},
+    topics:[{id:'quiet-company',intents:QUIET_INTENTS},{id:'ordinary-routines',intents:ROUTINE_INTENTS},
+      {id:DISCLOSURE_TOPIC,intents:BREAKFAST_DISCLOSURE_INTENTS,special:true}]},
   {id:'mira-roxy-lumi',pair:['mira','roxy','lumi'],eligible:s=>s.facts.mira_visiting&&!s.facts.mira_voluntarily_left&&s.facts.roxy_returned&&
     ['a2_1_mira_arrival','a3_1_roxy_returns'].every(id=>s.narrative.completedEvents.includes(id)),
     topics:[{id:'shared-space',intents:SHARED_SPACE_INTENTS}]},
@@ -48,7 +50,9 @@ export function runAmbientExchange(state,beat,{attentive=false}={}) {
   const participants=inRoom?[...pair,'milo']:[...pair];
   // Topic rotation depends on persisted completed exchanges, not real time or reload.
   const count=prior.filter(c=>routeFor(c)===route&&c.owner===null&&c.history.length===route.pair.length).length;
-  const topic=route.topics[count%route.topics.length];
+  const ordinary=route.topics.filter(t=>!t.special);
+  const special=route.topics.find(t=>t.special&&canShareBreakfast(state,participants));
+  const topic=special??ordinary[count%ordinary.length];
   const first=pair[0];
   const s=createConversation({id,channel:'in_person',topic:topic.id,participants,owner:first});
   if(!s)return false;
@@ -56,7 +60,8 @@ export function runAmbientExchange(state,beat,{attentive=false}={}) {
     const next=pair[i+1]??null,addressee=next??pair[i-1];
     if(!speak(state,s,topic.intents,next,addressee))return false;
   }
-  if(!recordEvent(state.socialMemory,{id:id+':heard',kind:'ambient_conversation',actor:first,
+  if(special){if(!commitBreakfastDisclosure(state,s))return false;}
+  else if(!recordEvent(state.socialMemory,{id:id+':heard',kind:'ambient_conversation',actor:first,
     day:state.clock.day,minute:state.clock.minutes,location:ROOM,participants,witnesses:participants,assertion:null})) return false;
   state.conversations.push(s);
   for(const actor of pair) rewardNpcSocial(state.npcNeeds[actor],POLICY.socialReward);
