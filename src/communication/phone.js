@@ -51,8 +51,8 @@ export function sendPhoneInitiative(state, present) {
       en: 'Hey bro! Mom made extra pasta—are you actually eating real meals or surviving on toast again?',
       ar: 'أهلًا يا أخي! أمي أعدّت معكرونة إضافية—هل تأكل وجبات حقيقية أم تعيش على التوست مجددًا؟',
       replies: [
-        { id: 'mi1_a', en: 'Cooking real meals like a pro, promise!', ar: 'أطبخ وجبات حقيقية باحتراف، أعدكِ!', replyEn: 'Pics or it didn’t happen!! 😂', replyAr: 'صور وإلا فلن أصدق!! 😂', eff: 'mira_pos' },
-        { id: 'mi1_b', en: 'Save me a plate, I miss home food!', ar: 'احفظي لي طبقًا، اشتقت لأكل البيت!', replyEn: 'Already packed a box for you! ❤️', replyAr: 'جهزتُ لك علبة بالفعل! ❤️', eff: 'mira_pos' },
+        { id: 'mi1_a', en: 'Cooking real meals like a pro, promise!', ar: 'أطبخ وجبات حقيقية باحتراف، أعدكِ!', eff: 'mira_pos' },
+        { id: 'mi1_b', en: 'Save me a plate, I miss home food!', ar: 'احفظي لي طبقًا، اشتقت لأكل البيت!', eff: 'mira_pos' },
       ],
     });
     state.phone.unread += 1; return true;
