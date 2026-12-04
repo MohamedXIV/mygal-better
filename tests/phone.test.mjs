@@ -173,3 +173,61 @@ test('already answered legacy Mira message is not replayed or retroactively reme
   assert.equal(replyToPhoneMessage(loaded,'mira','m_init1','mi1_a'),false);
   assert.deepEqual(loaded,before);
 });
+
+test('initial Mira and Luca texts become independent contextual exchanges from day one',()=>{
+  let s=createInitialState();s.clock.minutes=8*60+30;
+  const loyalty=s.relationships.luca.loyalty,closeness=s.relationships.mira.closeness;
+  assert.equal(replyToPhoneMessage(s,'mira','m1','m1_a'),true);
+  assert.equal(replyToPhoneMessage(s,'luca','l1','l1_a'),true);
+  assert.equal(s.relationships.mira.closeness,closeness+6);
+  assert.equal(s.relationships.luca.loyalty,loyalty+6);
+  assert.equal(s.phone.threads.mira.some(m=>m.id==='m1_r'),false);
+  assert.equal(s.phone.threads.luca.some(m=>m.id==='l1_r'),false);
+  s=migrateState(JSON.parse(JSON.stringify(s)));
+  s.clock.minutes+=3;assert.equal(deliverPendingPhoneReplies(s),1);
+  assert.ok(s.phone.threads.mira.at(-1).intentId.startsWith('mira.welcome.'));
+  s.clock.minutes+=4;assert.equal(deliverPendingPhoneReplies(s),1);
+  assert.ok(s.phone.threads.luca.at(-1).intentId.startsWith('luca.coffee.'));
+  assert.equal(deliverPendingPhoneReplies(s),0);
+  for(const [actor,id] of [['mira','m1'],['luca','l1']]){
+    const event=s.socialMemory.events.find(e=>e.id==='phone-reply:'+id);
+    assert.equal(event.kind,'sms_sent');assert.deepEqual(event.witnesses,['milo']);
+    const delivery=s.socialMemory.events.find(e=>e.id==='phone-delivery:'+id+'_r');
+    assert.deepEqual(delivery.witnesses,[actor]);
+  }
+  assert.equal(s.promises.length,0);
+});
+test('initial Luca reply waits through class and survives reload without claiming a meeting',()=>{
+  let s=createInitialState();s.clock.minutes=11*60;
+  assert.equal(replyToPhoneMessage(s,'luca','l1','l1_b'),true);
+  s.clock.minutes+=7;assert.equal(deliverPendingPhoneReplies(s),0);
+  s=migrateState(s);s.clock.minutes=16*60;
+  assert.equal(deliverPendingPhoneReplies(s),1);
+  assert.ok(s.phone.threads.luca.at(-1).intentId.startsWith('luca.coffee.'));
+  assert.equal(s.promises.length,0);
+  assert.equal(deliverPendingPhoneReplies(s),0);
+});
+test('two Mira SMS exchanges queue independently but share her per-minute reply budget',()=>{
+  const s=createInitialState();s.clock.minutes=9*60;s.facts.mira_voluntarily_left=true;
+  assert.equal(sendPhoneInitiative(s,new Set(['roxy'])),true);
+  assert.equal(replyToPhoneMessage(s,'mira','m1','m1_b'),true);
+  assert.equal(replyToPhoneMessage(s,'mira','m_init1','mi1_b'),true);
+  s.clock.minutes+=3;
+  // Stable session ID tie-break, not exchange definition order.
+  assert.equal(deliverPendingPhoneReplies(s),1);
+  assert.equal(s.phone.threads.mira.at(-1).id,'m_init1_r');
+  assert.equal(deliverPendingPhoneReplies(s),0);
+  s.clock.minutes++;assert.equal(deliverPendingPhoneReplies(s),1);
+  assert.equal(s.phone.threads.mira.at(-1).id,'m1_r');
+});
+test('completed legacy initial replies remain exactly as saved',()=>{
+  const s=createInitialState();
+  s.phone.replied.l1='l1_a';s.phone.replied.m1='m1_b';
+  for(const [actor,id] of [['mira','m1'],['luca','l1']])
+    s.phone.threads[actor].push({id:id+'_m',from:'milo',en:'legacy sent',ar:'قديم'},{id:id+'_r',from:actor,en:'legacy answer',ar:'قديم'});
+  const loaded=migrateState(s),before=structuredClone(loaded);
+  assert.equal(deliverPendingPhoneReplies(loaded),0);
+  assert.equal(replyToPhoneMessage(loaded,'luca','l1','l1_a'),false);
+  assert.equal(replyToPhoneMessage(loaded,'mira','m1','m1_b'),false);
+  assert.deepEqual(loaded,before);
+});
