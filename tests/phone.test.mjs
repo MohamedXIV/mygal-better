@@ -120,3 +120,56 @@ test('Roxy SMS defers during a busy activity, then delivers when the phone becom
   loaded.clock.minutes=14*60;assert.equal(deliverPendingPhoneReplies(loaded),1);
   assert.equal(deliverPendingPhoneReplies(loaded),0);
 });
+
+test('Mira departure SMS preserves a pending reply and records a private claim only on delivery',()=>{
+  let s=createInitialState();s.facts.mira_voluntarily_left=true;s.clock.minutes=23*60;
+  assert.equal(sendPhoneInitiative(s,new Set(['roxy'])),true);
+  const initial=s.phone.threads.mira.at(-1);
+  assert.equal(initial.id,'m_init1');
+  initial.replies[0].replyEn='stale';initial.replies[0].replyAr='قديم';
+  const close=s.relationships.mira.closeness;
+  assert.equal(replyToPhoneMessage(s,'mira','m_init1','mi1_a'),true);
+  assert.equal(s.relationships.mira.closeness,close+6);
+  assert.equal(s.conversations[0].pending.id,'m_init1_r');
+  assert.equal(s.phone.threads.mira.some(m=>m.id==='m_init1_r'),false);
+  assert.equal(s.socialMemory.events.some(e=>e.id==='sms:mira:read:meals'),false);
+  s=migrateState(JSON.parse(JSON.stringify(s)));
+  s.clock.minutes+=10;assert.equal(deliverPendingPhoneReplies(s),0);
+  s.clock.day++;s.clock.minutes=8*60;
+  assert.equal(deliverPendingPhoneReplies(s),1);
+  const response=s.phone.threads.mira.at(-1);
+  assert.ok(response.intentId.startsWith('mira.meals.'));
+  assert.notEqual(response.en,'stale');assert.notEqual(response.ar,'قديم');
+  const memory=s.socialMemory.events.find(e=>e.id==='sms:mira:read:meals');
+  assert.deepEqual(memory.witnesses,['milo','mira']);assert.equal(memory.assertion.mode,'claim');
+  s=migrateState(s);
+  assert.equal(deliverPendingPhoneReplies(s),0);
+  assert.equal(replyToPhoneMessage(s,'mira','m_init1','mi1_a'),false);
+  assert.equal(s.relationships.mira.closeness,close+6);
+  assert.equal(s.phone.threads.mira.filter(m=>m.id==='m_init1_r').length,1);
+});
+test('Mira and Roxy SMS deliveries have independent eligibility and delay',()=>{
+  const s=createInitialState();s.clock.minutes=9*60;s.facts.mira_voluntarily_left=true;
+  assert.equal(sendPhoneInitiative(s,new Set()),true);
+  assert.equal(sendPhoneInitiative(s,new Set()),true);
+  assert.equal(replyToPhoneMessage(s,'roxy','r_init1','ri1_b'),true);
+  assert.equal(replyToPhoneMessage(s,'mira','m_init1','mi1_b'),true);
+  s.clock.minutes+=2;assert.equal(deliverPendingPhoneReplies(s),0);
+  s.clock.minutes++;assert.equal(deliverPendingPhoneReplies(s),1);
+  assert.ok(s.phone.threads.mira.at(-1).intentId.startsWith('mira.food.'));
+  s.clock.minutes+=2;assert.equal(deliverPendingPhoneReplies(s),1);
+  assert.ok(s.phone.threads.roxy.at(-1).intentId.startsWith('roxy.work.'));
+  assert.equal(deliverPendingPhoneReplies(s),0);
+  assert.equal(s.socialMemory.events.some(e=>e.id==='sms:mira:read:meals'),false);
+});
+test('already answered legacy Mira message is not replayed or retroactively remembered',()=>{
+  const s=createInitialState();s.facts.mira_voluntarily_left=true;
+  assert.equal(sendPhoneInitiative(s,new Set(['roxy'])),true);
+  s.phone.replied.m_init1='mi1_a';
+  s.phone.threads.mira.push({id:'m_init1_m',from:'milo',en:'old sent',ar:'قديم'},
+    {id:'m_init1_r',from:'mira',en:'old reply',ar:'قديم'});
+  const loaded=migrateState(s),before=structuredClone(loaded);
+  assert.equal(deliverPendingPhoneReplies(loaded),0);
+  assert.equal(replyToPhoneMessage(loaded,'mira','m_init1','mi1_a'),false);
+  assert.deepEqual(loaded,before);
+});
