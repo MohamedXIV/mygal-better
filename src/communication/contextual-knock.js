@@ -1,11 +1,12 @@
 import { readCharacterMind } from '../characters/mind.js';
+import { readRoxyKnockWillingness } from '../characters/communication-willingness.js';
 import { rewardNpcSocial } from '../characters/npc-policy.js';
 import { readChannelAvailability } from '../characters/presence.js';
 import { ensureComputerState } from '../computer/state.js';
 import { formatClockTime } from '../simulation/clock.js';
 import { appendTurn, createConversation, queueTurn, readyTurn } from '../narrative/conversation-session.js';
 import { buildDialogueContext, resolveIntent } from '../narrative/intent-resolver.js';
-import { ROXY_KNOCK_CHOICES, ROXY_KNOCK_INTENTS, ROXY_KNOCK_OUTREACH } from '../narrative/roxy-knock-intents.js';
+import { ROXY_KNOCK_CHOICES, ROXY_KNOCK_INTENTS, ROXY_KNOCK_OUTREACH, ROXY_KNOCK_BOUNDARIES } from '../narrative/roxy-knock-intents.js';
 
 import { RENT_WORK_CLAIM } from '../narrative/roxy-sms-intents.js';
 
@@ -79,7 +80,7 @@ export function sendRoxyKnockChoice(state, choiceId) {
 // Only a real prior exchange can anchor this first outreach slice. A gap is
 // a throttle, never a motive. Do not chase an unanswered/finished NPC opener.
 export function planRoxyKnockOutreach(state) {
-  if (findSession(state) || !isRoxyAtKnock(state)) return null;
+  if (findSession(state) || !isRoxyAtKnock(state) || !readRoxyKnockWillingness(state).willing) return null;
   if (state.conversations.some(s=>s.channel==='sms' && s.participants.includes('roxy') && s.pending)) return null;
   const prior=sessions(state).at(-1);
   if (!prior || prior.initialOwner!=='milo' || prior.owner!==null || !prior.history.length) return null;
@@ -119,12 +120,17 @@ export function deliverPendingKnockReplies(state) {
   if (!choice || last.actor!=='milo' || pending.after!==last.id) return 0;
   const context=getContext(state,s);
   const known=!context.knowledgeVerdict(RENT_WORK_CLAIM).reason;
-  const candidates=ROXY_KNOCK_INTENTS.filter(c=>c.id!=='knock.roxy.checkin' || !known);
+  const willingness=readRoxyKnockWillingness(state);
+  // Respect a player's own goodbye; otherwise an available character can
+  // decline at delivery time rather than promising company she does not want.
+  const boundary=Boolean(choice.id!=='knock.bye' && choice.id!=='knock.wrap' && !willingness.willing);
+  const candidates=boundary ? ROXY_KNOCK_BOUNDARIES[willingness.reason] :
+    ROXY_KNOCK_INTENTS.filter(c=>c.id!=='knock.roxy.checkin' || !known);
   const {selected}=resolveIntent(candidates,context,`${s.id}:${last.id}:${last.at}`);
-  if (!selected || !appendTurn(s,{id:pending.id,actor:'roxy',addressee:'milo',contentId:selected.id,...selected.lines,at},choice.nextStage?'milo':null)) return 0;
+  if (!selected || !appendTurn(s,{id:pending.id,actor:'roxy',addressee:'milo',contentId:selected.id,...selected.lines,at},!boundary&&choice.nextStage?'milo':null)) return 0;
   // Only a committed reciprocal exchange can fulfill the need. Pending turns
   // and restored history do not reapply effects; the authored beat owns its value.
-  if (choice.socialFulfillment) rewardNpcSocial(state.npcNeeds.roxy,choice.socialFulfillment);
+  if (!boundary && choice.socialFulfillment) rewardNpcSocial(state.npcNeeds.roxy,choice.socialFulfillment);
   const ch=ensureComputerState(state).chats.roxy;
   project(ch,s.history.at(-1),state.clock.minutes);
   ch.unread++;
