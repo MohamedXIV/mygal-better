@@ -77,7 +77,12 @@ test('witnessed explanation unlocks a new facet-sensitive breakfast question aft
  assert.equal(chooseLumiPhysical(s,b,'physical.lumi.recall.answer'),true);
  assert.equal(viewLumiPhysical(s).history[2].contentId,'physical.lumi.breakfast.recall-reply.fire');
  assert.equal(chooseLumiPhysical(s,b,'physical.lumi.bye'),true);
- s.clock.minutes+=60;assert.equal(breakfastSession(s,b).history[0].contentId,'physical.lumi.breakfast.open.fire');
+ s.clock.minutes+=60;assert.equal(breakfastSession(s,b).history[0].contentId,'physical.lumi.breakfast.learned-open.fire');
+ const explanations=s.socialMemory.events.filter(e=>e.kind==='physical_explanation').length;
+ assert.equal(lumiPhysicalOptions(s,b)[0].id,'physical.lumi.learned.answer');
+ assert.equal(chooseLumiPhysical(s,b,'physical.lumi.learned.answer'),true);
+ assert.equal(viewLumiPhysical(s).history[2].contentId,'physical.lumi.breakfast.learned-reply.fire');
+ assert.equal(s.socialMemory.events.filter(e=>e.kind==='physical_explanation').length,explanations);
 });
 test('unanswered question and missing shared memory cannot unlock a callback',()=>{
  for(const scenario of ['unanswered','missing-witness','missing-belief']){
@@ -88,4 +93,16 @@ test('unanswered question and missing shared memory cannot unlock a callback',()
   if(scenario==='missing-belief')s.socialMemory.beliefs=s.socialMemory.beliefs.filter(e=>e.eventId!==c.id+':answer');
   s.clock.minutes+=60;assert.equal(breakfastSession(s,b).history[0].contentId,'physical.lumi.breakfast.open.light');
  }
+});
+
+
+test('later learned topic requires original shared evidence even after an unanswered callback',()=>{
+ let s=fixture(),b=nextStoryBeat(s);s.clock.minutes=8*60;breakfastSession(s,b);
+ assert.equal(chooseLumiPhysical(s,b,'physical.lumi.answer'),true);assert.equal(chooseLumiPhysical(s,b,'physical.lumi.bye'),true);
+ s.clock.minutes+=60;assert.match(breakfastSession(s,b).history[0].contentId,/recall-open/);
+ assert.equal(chooseLumiPhysical(s,b,'physical.lumi.bye'),true);
+ s=migrateState(s);s.clock.minutes+=60;assert.match(breakfastSession(s,b).history[0].contentId,/learned-open/);
+ assert.equal(chooseLumiPhysical(s,b,'physical.lumi.bye'),true);
+ s.socialMemory.beliefs=s.socialMemory.beliefs.filter(e=>e.key!=='milo.explained_breakfast_routine');
+ s.clock.minutes+=60;assert.match(breakfastSession(s,b).history[0].contentId,/\.open\./);
 });
