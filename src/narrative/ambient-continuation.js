@@ -2,6 +2,7 @@ import { getRoomNPCs,readCharacterActivity } from '../characters/presence.js';
 import { createConversation,appendTurn,readConversation } from './conversation-session.js';
 import { buildDialogueContext,resolveIntent } from './intent-resolver.js';
 import { recordEvent } from './social-memory.js';
+import { planListenerReaction } from './listener-reaction.js';
 
 const ROOM='apartment_living',JOIN_WINDOW=10;
 const atMinute=s=>(s.clock.day-1)*1440+s.clock.minutes;
@@ -71,7 +72,16 @@ function directedReply(state,source,choice){
   const base={speakers:[target],channels:['in_person'],act:'answer',weight:1,continuity:{topic,after:choice.id}};
   const catalog=target==='lumi'?Object.entries(DIRECTED_ANSWERS.lumi).map(([facet,lines])=>({...base,id:'ambient.directed.lumi.'+facet,facets:[facet],lines})):
     [{...base,id:'ambient.directed.'+target,lines:DIRECTED_ANSWERS[target]}];
-  if(!reply(state,s,catalog,'milo',null))return false;
+  // Resolve the primary answer first; its actual content and full audience
+  // determine which authored reactions can follow. Build a disposable draft
+  // rather than reopening a committed historical turn.
+  const preview={...s,history:[...s.history]};
+  if(!reply(state,preview,catalog,'milo',null))return false;
+  const reaction=planListenerReaction(state,preview);
+  if(!reaction)return commitFollowup(state,preview);
+  const answer=preview.history.at(-1);
+  if(!appendTurn(s,answer,reaction.actor))return false;
+  if(!reply(state,s,reaction.intents,target,null))return false;
   return commitFollowup(state,s);
 }
 function commitFollowup(state,s){

@@ -481,6 +481,35 @@ def main():
             expect(page.locator("#ambient-transcript [data-speaker=lumi][data-addressee=roxy]")).to_have_count(2)
             expect(page.locator("#ambient-choices button")).to_have_count(0)
             page.locator("#m-close").click()
+            # Independent synthetic trio fixture: keep story flags explicit,
+            # reset both session and memory records and leave authored schedule intact.
+            page.evaluate("""() => {
+                const key='mygal_save_v2_auto', save=JSON.parse(localStorage.getItem(key));
+                save.state.clock.minutes=18*60;
+                Object.assign(save.state.facts,{lumi_sheltered:true,roxy_returned:true,mira_visiting:true,mira_voluntarily_left:false});
+                Object.assign(save.state.world,{room:'apartment_living',activePov:'milo'});
+                for(const actor of ['mira','roxy','lumi'])
+                    save.state.npcNeeds[actor]={energy:80,hunger:80,social:actor==='mira'?10:80,curiosity:80};
+                save.state.lumiActivityPlan=null;
+                save.state.conversations=save.state.conversations.filter(c=>!c.id.startsWith('ambient:')&&!c.id.startsWith('followup:ambient:')&&c.owner===null);
+                const removed=new Set(save.state.socialMemory.events.filter(e=>['ambient_conversation','ambient_followup'].includes(e.kind)).map(e=>e.id));
+                save.state.socialMemory.events=save.state.socialMemory.events.filter(e=>!removed.has(e.id));
+                save.state.socialMemory.beliefs=save.state.socialMemory.beliefs.filter(b=>!removed.has(b.eventId));
+                save.scene=null;
+                localStorage.setItem(key,JSON.stringify(save));
+            }""")
+            page.reload(wait_until="load")
+            page.locator("#btn-continue").click()
+            page.evaluate("window.MYGAL_TEST.advanceMinutes(1)")
+            page.evaluate("window.MYGAL_TEST.interactWithNpc('roxy')")
+            page.locator("#mc-ambient").click()
+            expect(page.locator("#ambient-transcript p")).to_have_count(3)
+            page.locator('[data-ambient-choice="ambient.ask.lumi"]').click()
+            expect(page.locator("#ambient-transcript p")).to_have_count(6)
+            expect(page.locator("#ambient-transcript [data-speaker=milo][data-addressee=lumi]")).to_have_count(1)
+            expect(page.locator("#ambient-transcript [data-speaker=mira][data-addressee=lumi]")).to_have_count(1)
+            expect(page.locator("#ambient-choices button")).to_have_count(0)
+            page.locator("#m-close").click()
             assert not errors, errors
             broken = browser.new_page()
             broken.route("https://**/*", lambda route: route.abort())
