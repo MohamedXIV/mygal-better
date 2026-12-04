@@ -1,5 +1,7 @@
 import { WINDOW_INTEREST_KEY } from './apartment-conversation.js';
 import { selectMemory } from './social-memory.js';
+import { readCharacterActivity } from '../characters/presence.js';
+import { nextStoryBeat } from './story-sequence.js';
 
 const MINUTES_PER_DAY=24*60;
 const MINUTES_BETWEEN_SCENES=30;
@@ -22,10 +24,54 @@ function witnessedInterest(state) {
   });
 }
 
+const morningCast=Object.freeze(['milo','mira','lumi']);
+const SOUND_RECALL_MINUTES=90;
+function witnessedMorningSounds(state) {
+  const beat=nextStoryBeat(state);
+  if (beat?.id!=='a2_3_luca_visit'||!state.facts.mira_visiting||state.facts.mira_voluntarily_left||
+      !state.facts.lumi_sheltered||state.lumi.state!=='light') return false;
+  if (morningCast.slice(1).some(actor=>{
+    const a=readCharacterActivity(state,actor,beat);
+    return a?.location!=='apartment_living'||['sleep','rest','meal','story-appointment'].includes(a.activity);
+  })) return false;
+  const id='ambient:mira-lumi:'+state.clock.day;
+  const s=state.conversations.find(c=>c.id===id&&c.channel==='in_person'&&c.topic==='small-sounds');
+  if (!s||s.owner!==null||s.paused||!matches(s.participants,morningCast)||s.history.length!==2||
+      s.history[0].contentId!=='ambient.mira.sounds'||s.history[1].contentId!=='ambient.lumi.sounds.light') return false;
+  const elapsed=now(state)-s.history[1].at;
+  if (elapsed<0||elapsed>SOUND_RECALL_MINUTES) return false;
+  return morningCast.every(actor=>selectMemory(state.socialMemory,actor).events.some(e=>
+    e.id===id+':heard'&&e.kind==='ambient_conversation'&&e.actor==='mira'&&e.location==='apartment_living'&&
+    matches(e.participants,morningCast)&&(e.day-1)*MINUTES_PER_DAY+e.minute===s.history[1].at));
+}
+
+// Everyday human moments use the same canonical activity as world presence.
+// No story appointments, extra listeners, or interruptions of active physical speech.
+function ordinaryEncounter(state,actor,room,activity,introduction) {
+  const beat=nextStoryBeat(state);
+  if (!beat||beat.room===room||!state.narrative.completedEvents.includes(introduction)) return false;
+  const current=readCharacterActivity(state,actor,beat);
+  if (current?.location!==room||current.activity!==activity) return false;
+  return !state.conversations.some(c=>c.channel==='in_person'&&c.owner!==null&&!c.paused&&
+    c.participants.some(a=>a==='milo'||a===actor));
+}
+
 export const STORYLETS=Object.freeze([Object.freeze({
   id:'dusk-window',knot:'storylet_dusk_window',room:'apartment_living',audience:cast,
   window:Object.freeze([17*60,19*60]),salience:5,urgency:3,exclusive:'apartment-evening',
   requires:witnessedInterest,
+}),Object.freeze({
+  id:'morning-sounds',knot:'storylet_morning_sounds',room:'apartment_living',audience:morningCast,
+  window:Object.freeze([8*60,12*60]),salience:4,urgency:2,exclusive:'apartment-morning',
+  requires:witnessedMorningSounds,
+}),Object.freeze({
+  id:'luca-coffee-break',knot:'storylet_luca_coffee_break',room:'cafe',audience:Object.freeze(['milo','luca']),
+  window:Object.freeze([16*60,20*60]),salience:3,urgency:1,exclusive:'cafe-afternoon',
+  requires:s=>ordinaryEncounter(s,'luca','cafe','coffee','a2_3_luca_visit'),
+}),Object.freeze({
+  id:'mira-photo-walk',knot:'storylet_mira_photo_walk',room:'park',audience:Object.freeze(['milo','mira']),
+  window:Object.freeze([12*60,16*60]),salience:3,urgency:1,exclusive:'park-afternoon',
+  requires:s=>ordinaryEncounter(s,'mira','park','photography','a2_2_mira_lumi_friendship'),
 })]);
 
 export const createStoryletState=()=>({queue:[],active:null,history:[]});
