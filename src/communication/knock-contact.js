@@ -1,4 +1,5 @@
 import { readCharacterMind } from '../characters/mind.js';
+import { readDigitalReplyPermission, canInitiateDigitalContact } from './coordination.js';
 import { rewardNpcSocial } from '../characters/npc-policy.js';
 import { readChannelAvailability } from '../characters/presence.js';
 import { ensureComputerState } from '../computer/state.js';
@@ -81,7 +82,7 @@ export function createKnockContact({actor,policy,choices,intents,outreach,bounda
     if (s.paused) return {phase:'paused',waitMinutes:0};
     if (!isAvailable(state)) return {phase:'waiting',waitMinutes:POLICY.replyDelay};
     const remaining=s.pending.notBefore-atMinute(state);
-    if (remaining<=0) return {phase:'ready',waitMinutes:1};
+    if (remaining<=0) return {phase:readDigitalReplyPermission(state,s,actor).allowed?'ready':'deferred',waitMinutes:1};
     return {phase:'composing',waitMinutes:Math.min(POLICY.replyDelay,remaining)};
   }
   const waitMinutes = state => readReplyStatus(state).waitMinutes;
@@ -139,8 +140,7 @@ export function createKnockContact({actor,policy,choices,intents,outreach,bounda
   // Only a real prior exchange can anchor this first outreach slice. A gap is
   // a throttle, never a motive. Do not chase an unanswered/finished NPC opener.
   function planOutreach(state) {
-    if (findSession(state) || !isAvailable(state) || !willingness(state).willing) return null;
-    if (state.conversations.some(s=>s.channel==='sms' && s.participants.includes(actor) && s.pending)) return null;
+    if (findSession(state) || !isAvailable(state) || !willingness(state).willing || !canInitiateDigitalContact(state,actor)) return null;
     const prior=sessions(state).at(-1);
     if (!prior || prior.initialOwner!=='milo' || prior.owner!==null || prior.closure || !prior.history.length) return null;
     const last=prior.history.at(-1), at=atMinute(state);
@@ -176,6 +176,7 @@ export function createKnockContact({actor,policy,choices,intents,outreach,bounda
     if (!pending || pending.id!==`${s.id}:r${s.history.length}`) return 0;
     const last=s.history.at(-1), choice=choicesById.get(last?.contentId);
     if (!choice || last.actor!=='milo' || pending.after!==last.id) return 0;
+    if (!readDigitalReplyPermission(state,s,actor).allowed) return 0;
     const context=getContext(state,s);
     const verdict=willingness(state);
     // Respect a player's own goodbye; otherwise an available character can
