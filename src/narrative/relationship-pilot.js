@@ -30,14 +30,35 @@ export const RELATIONSHIP_TOPICS=[
  make('n3-cancel',['ask','Could we leave our catch-up for another time, with no plan for now?','ممكن نسيب كلامنا لوقت تاني من غير ما نحدد معاد دلوقتي؟'],[
   ['light','answer','Of course. No plan needed.','طبعًا. مش لازم نحدد معاد.'],['flicker','answer','Okay. No appointment, then.','ماشي. يبقى مفيش معاد.'],['fire','answer','Fine by me.','تمام بالنسبة لي.']]),
 ];
+// Lumi may initiate her own request. Facets affect her words, not her boundary.
+function lumiTopic(topic,openings,reply){
+ const responseId='n3.roxy.'+topic;
+ return {id:topic,relationship:true,openingActor:'lumi',intents:[
+  ...openings.map(([facet,act,en,ar])=>({id:'n3.lumi.'+topic+'.'+facet,speakers:['lumi'],channels:['in_person'],act,facets:[facet],weight:1,continuity:{topic},lines:{en,ar}})),
+  ...openings.map(([facet])=>({id:responseId+'.'+facet,speakers:['roxy'],channels:['in_person'],act:'answer',weight:1,continuity:{topic,after:'n3.lumi.'+topic+'.'+facet},lines:{en:reply[0],ar:reply[1]}}))
+ ]};
+}
+RELATIONSHIP_TOPICS.push(
+ lumiTopic('n3-lumi-space',[
+  ['light','ask','Could I sit somewhere quiet for a while?','ممكن أقعد في مكان هادي شوية؟'],
+  ['flicker','ask','Everything feels a bit loud. I need some quiet.','كل حاجة صوتها عالي شوية. محتاجة هدوء.'],
+  ['fire','ask','I need a moment to myself. Nothing personal.','محتاجة لحظة لوحدي. الموضوع مش شخصي.']],
+  ['Sure. Take your time.','طبعًا. خدي وقتك.']),
+ lumiTopic('n3-lumi-release',[
+  ['light','invite','I feel rested now. Would you like to talk?','حاسّة إني ارتحت دلوقتي. تحبي نتكلم؟'],
+  ['flicker','invite','It is easier to listen now. We can talk.','دلوقتي أسهل عليّا أسمع. ممكن نتكلم.'],
+  ['fire','invite','I have had my quiet. Fancy a chat?','خدت وقتي في الهدوء. تحبي ندردش؟']],
+  ['If you feel up to it, sure.','لو حابة، أكيد.'])
+);
 const topics=new Map(RELATIONSHIP_TOPICS.map(t=>[t.id,t]));
-const invalid=()=>({status:'quarantined',phase:'unknown',comfort:null,receipts:[]});
-function validatedExchange(state,c,kind){
+const invalid=()=>({status:'quarantined',phase:'unknown',comfort:null,reversePhase:'unknown',reverseComfort:null,receipts:[]});
+function validatedExchange(state,c,kind,first='roxy'){
+ const second=first==='roxy'?'lumi':'roxy';
  const match=/^ambient:roxy-lumi:([1-9][0-9]*)$/.exec(c?.id??'');
- if(!match||c.channel!=='in_person'||c.initialOwner!=='roxy'||c.owner!==null||c.paused||c.pending||!exactCast(c.participants)||c.history?.length!==2)return null;
+ if(!match||c.channel!=='in_person'||c.initialOwner!==first||c.owner!==null||c.paused||c.pending||!exactCast(c.participants)||c.history?.length!==2)return null;
  const [a,b]=c.history, e=state.socialMemory.events.find(e=>e.id===c.id+':heard');
- if(!e||e.kind!==kind||e.actor!=='roxy'||e.location!==ROOM||!same(e.participants,c.participants)||!same(e.witnesses,c.participants)||e.day!==Number(match[1])||eventAt(e)>at(state))return null;
- if(a.actor!=='roxy'||a.addressee!=='lumi'||a.nextOwner!=='lumi'||b.actor!=='lumi'||b.addressee!=='roxy'||b.nextOwner!==null||!same(a.audience,c.participants.filter(x=>x!=='roxy'))||!same(b.audience,c.participants.filter(x=>x!=='lumi'))||a.at!==eventAt(e)||b.at!==a.at)return null;
+ if(!e||e.kind!==kind||e.actor!==first||e.location!==ROOM||!same(e.participants,c.participants)||!same(e.witnesses,c.participants)||e.day!==Number(match[1])||eventAt(e)>at(state))return null;
+ if(a.actor!==first||a.addressee!==second||a.nextOwner!==second||b.actor!==second||b.addressee!==first||b.nextOwner!==null||!same(a.audience,c.participants.filter(x=>x!==first))||!same(b.audience,c.participants.filter(x=>x!==second))||a.at!==eventAt(e)||b.at!==a.at)return null;
  return {a,b,e};
 }
 function priorQuiet(state,before){
@@ -54,50 +75,62 @@ export function readRelationshipPilot(state){
  if(rows.length!==events.length||new Set(rows.map(c=>c.id)).size!==rows.length)return invalid();
  const ordered=[];
  for(const c of rows){
-  const topic=topics.get(c.topic),v=validatedExchange(state,c,'relationship_exchange');
-  if(!topic||!v||v.e.assertion?.key!=='relationship.pilot.action'||v.e.assertion.value!==c.topic||v.e.assertion.mode!=='observation'||v.a.contentId!==topic.intents[0].id||!topic.intents.slice(1).some(i=>i.id===v.b.contentId))return invalid();
-  ordered.push({topic:c.topic,eventId:v.e.id,at:eventAt(v.e)});
+  const topic=topics.get(c.topic),first=topic?.openingActor??'roxy',v=validatedExchange(state,c,'relationship_exchange',first);
+  if(!topic||!v||v.e.assertion?.key!=='relationship.pilot.action'||v.e.assertion.value!==c.topic||v.e.assertion.mode!=='observation'||!topic.intents.some(i=>i.id===v.a.contentId&&i.speakers.includes(first))||!topic.intents.some(i=>i.id===v.b.contentId&&i.speakers.includes(v.b.actor)&&i.continuity.after===v.a.contentId))return invalid();
+  ordered.push({topic:c.topic,eventId:v.e.id,at:eventAt(v.e),from:first,to:v.b.actor});
  }
  ordered.sort((a,b)=>a.at-b.at);
- let phase='unknown',comfort=null,last=-1;const receipts=[];
+ let phase='unknown',comfort=null,reversePhase='unknown',reverseComfort=null,last=-1;const receipts=[];
  for(const r of ordered){
   if(r.at<=last)return invalid();last=r.at;
-  const before=comfort;
-  if(r.topic==='n3-space'&&phase==='unknown'&&priorQuiet(state,r.at)){phase='space';comfort=POLICY.baseline+POLICY.ackDelta;}
+  const reverse=r.from==='lumi',before=reverse?reverseComfort:comfort;
+  if(r.topic==='n3-lumi-space'&&reversePhase==='unknown'&&['unknown','kept','declined','cancelled'].includes(phase)&&priorQuiet(state,r.at)){reversePhase='space';reverseComfort=POLICY.baseline+POLICY.ackDelta;}
+  else if(r.topic==='n3-lumi-release'&&reversePhase==='space')reversePhase='released';
+  else if(r.topic==='n3-space'&&reversePhase!=='space'&&phase==='unknown'&&priorQuiet(state,r.at)){phase='space';comfort=POLICY.baseline+POLICY.ackDelta;}
   else if(r.topic==='n3-release'&&phase==='space')phase='released';
   else if(r.topic==='n3-offer'&&phase==='released')phase='accepted';
   else if(r.topic==='n3-decline'&&phase==='released')phase='declined';
   else if(r.topic==='n3-check-in'&&phase==='accepted')phase='kept';
   else if(r.topic==='n3-cancel'&&phase==='accepted')phase='cancelled';
   else return invalid();
-  receipts.push({...r,before,after:comfort});
+  receipts.push({...r,before,after:reverse?reverseComfort:comfort});
  }
- return {status:'ok',phase,comfort,receipts};
+ return {status:'ok',phase,comfort,reversePhase,reverseComfort,receipts};
 }
 export function holdsRelationshipPair(state){
- const v=readRelationshipPilot(state);return v.status!=='ok'||v.phase==='space';
+ const v=readRelationshipPilot(state);return v.status!=='ok'||v.phase==='space'||v.reversePhase==='space';
 }
 export function readPilotRelations(state,actor){
- if(actor!=='roxy')return [];
- const v=readRelationshipPilot(state);
- return v.status==='ok'&&v.comfort!==null?[{from:'roxy',to:'lumi',dimension:'comfort',value:v.comfort}]:[];
+ if(!PAIR.includes(actor))return [];
+ const v=readRelationshipPilot(state),value=actor==='roxy'?v.comfort:v.reverseComfort;
+ return v.status==='ok'&&value!==null?[{from:actor,to:actor==='roxy'?'lumi':'roxy',dimension:'comfort',value}]:[];
+}
+// Only evidence of shared quiet, not a guessed feeling or private knowledge.
+export function appraiseQuietContact(state,actor){
+ if(!PAIR.includes(actor))return null;
+ const n=state.npcNeeds[actor];
+ if(!n||!Number.isFinite(n.energy)||!Number.isFinite(n.hunger)||!Number.isFinite(n.social))return null;
+ return {familiarQuiet:priorQuiet(state,at(state)),ready:n.energy>=POLICY.selfCare&&n.hunger>=POLICY.selfCare,
+  needsQuiet:n.energy<=POLICY.tired,recovered:n.energy>=POLICY.recovered,company:n.social<POLICY.company};
 }
 // Called only after ambient route's canonical cast, story, activity and cooldown checks.
 // An interpretation is a candidate, not knowledge or a stat change.
 export function planRelationshipExchange(state,participants){
  if(!exactCast(participants))return null;
- const v=readRelationshipPilot(state),r=state.npcNeeds.roxy,l=state.npcNeeds.lumi;
- const ready=[r,l].every(n=>n.energy>=POLICY.selfCare&&n.hunger>=POLICY.selfCare);
- const company=n=>n.social<POLICY.company;
+ const v=readRelationshipPilot(state),r=appraiseQuietContact(state,'roxy'),l=appraiseQuietContact(state,'lumi');
+ if(!r||!l)return null;
+ const ready=r.ready&&l.ready;
  const choose=(id,reason)=>({topic:topics.get(id),reason});
  if(v.status!=='ok')return {blocked:true,reason:'quarantined'};
- if(v.phase==='space')return ready&&r.energy>=POLICY.recovered&&company(r)?choose('n3-release','requester-recovered'):{blocked:true,reason:'active-boundary'};
+ if(v.phase==='space')return ready&&r.recovered&&r.company?choose('n3-release','requester-recovered'):{blocked:true,reason:'active-boundary'};
+ if(v.reversePhase==='space')return ready&&l.recovered&&l.company?choose('n3-lumi-release','lumi-requester-recovered'):{blocked:true,reason:'active-boundary'};
  if(!ready)return null;
- if(v.phase==='unknown'&&r.energy<=POLICY.tired&&priorQuiet(state,at(state)))return choose('n3-space','witnessed-quiet-and-fatigue');
- if(v.phase==='released'&&company(r))return company(l)?choose('n3-offer','mutual-company'):choose('n3-decline','lumi-not-seeking-company');
+ if(v.phase==='unknown'&&r.needsQuiet&&r.familiarQuiet)return choose('n3-space','witnessed-quiet-and-fatigue');
+ if(v.reversePhase==='unknown'&&['unknown','kept','declined','cancelled'].includes(v.phase)&&l.needsQuiet&&l.familiarQuiet)return choose('n3-lumi-space','lumi-witnessed-quiet-and-fatigue');
+ if(v.phase==='released'&&r.company)return l.company?choose('n3-offer','mutual-company'):choose('n3-decline','lumi-not-seeking-company');
  if(v.phase==='accepted'){
-  if(company(r)&&company(l))return choose('n3-check-in','mutual-availability');
-  if(!company(r)&&company(l))return choose('n3-cancel','roxy-prefers-no-plan');
+  if(r.company&&l.company)return choose('n3-check-in','mutual-availability');
+  if(!r.company&&l.company)return choose('n3-cancel','roxy-prefers-no-plan');
  }
  return null;
 }

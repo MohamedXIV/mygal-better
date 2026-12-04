@@ -56,11 +56,12 @@ export function runAmbientExchange(state,beat,{attentive=false}={}) {
   if(reaction?.blocked||(route.id==='mira-roxy-lumi'&&holdsRelationshipPair(state)))return false;
   const special=route.topics.find(t=>t.special&&canShareBreakfast(state,participants));
   const topic=reaction?.topic??special??ordinary[count%ordinary.length];
-  const first=pair[0];
+  const speakingOrder=topic.openingActor==='lumi'?['lumi','roxy']:pair;
+  const first=speakingOrder[0];
   const s=createConversation({id,channel:'in_person',topic:topic.id,participants,owner:first});
   if(!s)return false;
-  for(let i=0;i<pair.length;i++){
-    const next=pair[i+1]??null,addressee=next??pair[i-1];
+  for(let i=0;i<speakingOrder.length;i++){
+    const next=speakingOrder[i+1]??null,addressee=next??speakingOrder[i-1];
     if(!speak(state,s,topic.intents,next,addressee))return false;
   }
   if(topic.relationship){

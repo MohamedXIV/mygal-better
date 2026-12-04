@@ -22,13 +22,13 @@ function renderRelationship(config) {
   const panel=node('section',null,output,{id:'relationship-preview'});
   node('h2','N3 · Relationship replay',panel);
   node('p','Developer-only policy trace from a sampled story-gap fixture. This is not a playthrough or the selected character’s knowledge.',panel);
-  node('p','Phase: '+replay.phase+' · '+replay.status+' · optional contact '+(replay.held?'held':'not held'),panel);
+  node('p','Roxy: '+replay.phase+' · Lumi: '+replay.reversePhase+' · '+replay.status+' · optional contact '+(replay.held?'held':'not held'),panel);
   const trace=node('ol',null,panel,{id:'relationship-trace'});
   for(const entry of replay.trace){
     const time=[Math.floor(entry.minute/60),entry.minute%60].map(n=>String(n).padStart(2,'0')).join(':');
     const item=node('li','Day '+entry.day+' · '+time+' · '+entry.label,trace);
     node('p','Policy candidate: '+entry.policy+' · '+(entry.delivered?'Committed '+entry.topic:'No exchange')+' · '+entry.phase,item);
-    if(entry.receipt)node('p','Receipt '+entry.receipt.eventId+' · comfort '+(entry.receipt.before??'unknown')+' → '+entry.receipt.after,item);
+    if(entry.receipt)node('p','Receipt '+entry.receipt.eventId+' · '+entry.receipt.from+' → '+entry.receipt.to+' · comfort '+(entry.receipt.before??'unknown')+' → '+entry.receipt.after,item);
     for(const t of entry.turns){node('h3',t.actor+' → '+t.addressee+' · '+t.contentId,item);bilingual(item,t);}
   }
   node('h3',replay.observer+' · scoped outgoing relationships',panel);

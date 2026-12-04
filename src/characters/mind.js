@@ -38,6 +38,6 @@ export function readCharacterMind(state, actor) {
     needs,
     goals,
     memory: selectMemory(state.socialMemory, actor),
-    relationships: [...state.socialMemory.relations.filter(edge => edge.from === actor && !(edge.from==='roxy'&&edge.to==='lumi'&&edge.dimension==='comfort')).map(edge => ({ ...edge })), ...readPilotRelations(state,actor)],
+    relationships: [...state.socialMemory.relations.filter(edge => edge.from === actor && !(edge.dimension==='comfort'&&((edge.from==='roxy'&&edge.to==='lumi')||(edge.from==='lumi'&&edge.to==='roxy')))).map(edge => ({ ...edge })), ...readPilotRelations(state,actor)],
   };
 }

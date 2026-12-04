@@ -42,3 +42,23 @@ test('relationship lab resolves actual facet-specific lines and rejects unsuppor
   }
   assert.deepEqual(runRelationshipSlice({outcome:'invalid',facet:'invalid',observer:'invalid'}),runRelationshipSlice());
 });
+
+test('reciprocal replay gives Lumi independent agency and preserves observer-scoped receipts',()=>{
+  for(const facet of ['light','flicker','fire']){
+    const l=runRelationshipSlice({outcome:'reciprocal',observer:'lumi',facet});
+    assert.equal(l.phase,'kept');assert.equal(l.reversePhase,'released');
+    assert.deepEqual(l.relationships,[{from:'lumi',to:'roxy',dimension:'comfort',value:53}]);
+    assert.deepEqual(l.trace.slice(-3).map(t=>[t.topic,t.held]),[['n3-lumi-space',true],[null,true],['n3-lumi-release',false]]);
+    assert.equal(l.trace.at(-3).turns[0].contentId,'n3.lumi.n3-lumi-space.'+facet);
+    assert.equal(l.trace.at(-3).turns[1].actor,'roxy');
+    assert.ok(l.trace.filter(t=>t.receipt).every(t=>t.receipt.from==='lumi'));
+    assert.equal(l.trace.filter(t=>t.receipt&&t.receipt.before!==t.receipt.after).length,1);
+    const r=runRelationshipSlice({outcome:'reciprocal',observer:'roxy',facet});
+    assert.deepEqual(r.relationships,[{from:'roxy',to:'lumi',dimension:'comfort',value:53}]);
+    assert.ok(r.trace.filter(t=>t.receipt).every(t=>t.receipt.from==='roxy'));
+    assert.ok(r.trace.slice(-3).every(t=>t.receipt===null));
+  }
+  const m=runRelationshipSlice({outcome:'reciprocal',observer:'mira'});
+  assert.deepEqual(m.relationships,[]);assert.deepEqual(m.events,[]);
+  assert.ok(m.trace.every(t=>t.turns.length===0&&t.receipt===null));
+});
