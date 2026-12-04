@@ -1,7 +1,8 @@
 import { createKnockContact } from './knock-contact.js';
-import { readRoxyKnockWillingness, readMiraKnockWillingness } from '../characters/communication-willingness.js';
+import { readRoxyKnockWillingness, readMiraKnockWillingness, readLucaKnockWillingness } from '../characters/communication-willingness.js';
 import { ROXY_KNOCK_CHOICES, ROXY_KNOCK_INTENTS, ROXY_KNOCK_OUTREACH, ROXY_KNOCK_BOUNDARIES } from '../narrative/roxy-knock-intents.js';
 import { MIRA_KNOCK_CHOICES, MIRA_KNOCK_INTENTS, MIRA_KNOCK_OUTREACH, MIRA_KNOCK_BOUNDARIES } from '../narrative/mira-knock-intents.js';
+import { LUCA_KNOCK_CHOICES, LUCA_KNOCK_INTENTS, LUCA_KNOCK_OUTREACH, LUCA_KNOCK_BOUNDARIES } from '../narrative/luca-knock-intents.js';
 import { RENT_WORK_CLAIM } from '../narrative/roxy-sms-intents.js';
 
 const roxy=createKnockContact({
@@ -20,7 +21,14 @@ const mira=createKnockContact({
   willingness:readMiraKnockWillingness,
   relationshipReady:state=>state.relationships.mira.trust>=40 && state.relationships.mira.closeness>=40,
 });
-const contacts=Object.freeze({roxy,mira});
+const luca=createKnockContact({
+  actor:'luca',policy:Object.freeze({replyDelay:7,idleGap:180,outreachGap:240}),
+  choices:LUCA_KNOCK_CHOICES,intents:LUCA_KNOCK_INTENTS,outreach:LUCA_KNOCK_OUTREACH,boundaries:LUCA_KNOCK_BOUNDARIES,
+  invitationId:'knock.luca.bye',laterId:'knock.luca.outreach.later',closingChoices:['knock.luca.bye','knock.luca.wrap'],
+  willingness:readLucaKnockWillingness,
+  relationshipReady:state=>state.relationships.luca.trust>=45 && state.relationships.luca.loyalty>=45,
+});
+const contacts=Object.freeze({roxy,mira,luca});
 export const getContextualKnock=actor=>Object.hasOwn(contacts,actor)?contacts[actor]:null;
 // Keep established Roxy entry points for tests and legacy rollover.
 export const isRoxyAtKnock=roxy.isAvailable,advanceRoxyKnockTiming=roxy.advanceTiming,

@@ -22,3 +22,13 @@ export function readMiraKnockWillingness(state) {
   if(energy<p.urgentNeed || hunger<p.urgentNeed) return {willing:false,reason:'self-care'};
   return {willing:true,reason:null};
 }
+
+const LUCA_MILO_KNOCK=Object.freeze({minimumTrust:30,minimumLoyalty:30,urgentNeed:25});
+export function readLucaKnockWillingness(state) {
+  const {trust,loyalty}=state.relationships.luca;
+  const {energy,hunger}=state.npcNeeds.luca;
+  const p=LUCA_MILO_KNOCK;
+  if(trust<p.minimumTrust || loyalty<p.minimumLoyalty) return {willing:false,reason:'space'};
+  if(energy<p.urgentNeed || hunger<p.urgentNeed) return {willing:false,reason:'self-care'};
+  return {willing:true,reason:null};
+}
