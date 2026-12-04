@@ -182,7 +182,7 @@ export function createKnockContact({actor,policy,choices,intents,outreach,bounda
     // Respect a player's own goodbye; otherwise an available character can
     // decline at delivery time rather than promising company she does not want.
     const boundary=Boolean(!closingChoices.includes(choice.id) && !verdict.willing);
-    const candidates=boundary ? boundaries[verdict.reason] : replyCandidates(intents,context);
+    const candidates=boundary ? boundaries[verdict.reason] : replyCandidates(intents,context,state);
     const {selected}=resolveIntent(candidates,context,`${s.id}:${last.id}:${last.at}`);
     if (!selected || !appendTurn(s,{id:pending.id,actor:actor,addressee:'milo',contentId:selected.id,...selected.lines,at},!boundary&&choice.nextStage?'milo':null)) return 0;
     // Only a committed reciprocal exchange can fulfill the need. Pending turns
