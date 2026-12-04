@@ -898,3 +898,39 @@ Now I can hear the street. I thought the room had gone quiet, but it hasn't.
     # speaker: lumi_light
     See you later, Milo.
     -> END
+
+=== storylet_luca_coffee_break ===
+# speaker: narrator
+Luca turns his cup by its handle, studying the little ring it has left on the table.
+# speaker: luca
+I came here to stop thinking about my notes. So far I've made a list of things I need to think about later.
+* [Ask him to take a proper break.]
+    # speaker: milo
+    Five minutes. No lists, no studying.
+    # speaker: luca
+    An appointment with absolutely nothing. I can manage that.
+    -> END
+* [Wish him a quiet afternoon.]
+    # speaker: milo
+    I'll leave you to your coffee. Enjoy the quiet.
+    # speaker: luca
+    Thanks. I'll try not to make a list of reasons to enjoy it.
+    -> END
+
+=== storylet_mira_photo_walk ===
+# speaker: narrator
+Mira crouches beside the path, aiming her camera at a crooked shadow.
+# speaker: mira
+Look! The bench has a shadow that looks like a ridiculously long dog.
+* [Suggest a name for the photo.]
+    # speaker: milo
+    The Longest Dog in Alderbrook.
+    # speaker: mira
+    YES. Straight into my very serious collection of extremely important photographs.
+    -> END
+* [Let her finish taking the photo.]
+    # speaker: milo
+    I'll leave you to capture your masterpiece.
+    # speaker: mira
+    Thanks! It might run away if the sun moves.
+    -> END

@@ -1,3 +1,4 @@
+import { createConversation } from '../src/narrative/conversation-session.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { getRoomNPCs } from '../src/characters/presence.js';
@@ -113,4 +114,46 @@ test('morning sounds requires recent witnessed light dialogue and preserves stor
   const gone=morningFixture();gone.facts.mira_voluntarily_left=true;assert.equal(dispatchStorylet(gone,morningContext(gone)),null);
   const required=morningFixture();applyStoryEffect(required,{unlockedEndings:[]},'complete:a2_3_luca_visit');
   assert.equal(dispatchStorylet(required,morningContext(required)),null);
+});
+
+
+function humanFixture(actor){
+  const s=createInitialState();
+  const luca=actor==='luca';
+  for(const b of STORY_SEQUENCE.slice(0,luca?6:5))applyStoryEffect(s,{unlockedEndings:[]},'complete:'+b.id);
+  s.world.room=luca?'cafe':'park';s.clock.minutes=(luca?17:13)*60;
+  return s;
+}
+test('human everyday scenes are reachable in canonical act II gaps and finish exactly once',()=>{
+  for(const [actor,id,beat] of [['luca','luca-coffee-break','a2_4_mira_leaves'],['mira','mira-photo-walk','a2_3_luca_visit']]){
+    let s=humanFixture(actor);assert.equal(nextStoryBeat(s).id,beat);
+    assert.deepEqual(morningContext(s).audience,['milo',actor]);
+    assert.equal(dispatchStorylet(s,{...morningContext(s),activityLocked:true}),null);
+    assert.equal(s.storylets.queue[0].id,id);
+    s=migrateState(s);const token=dispatchStorylet(s,morningContext(s));assert.equal(token.id,id);
+    assert.equal(validStoryletCheckpoint(migrateState(s),token.knot),true);
+    assert.equal(finishStorylet(s,token.knot),true);
+    assert.equal(dispatchStorylet(migrateState(s),morningContext(s)),null);
+  }
+});
+test('human everyday scenes require actual activity, prior introduction and correct audience',()=>{
+  const cases=[
+    ['luca',s=>{s.npcNeeds.luca.energy=1;}],
+    ['luca',s=>{s.clock.minutes=20*60;}],
+    ['luca',s=>{s.narrative.completedEvents.pop();}],
+    ['mira',s=>{s.facts.mira_voluntarily_left=true;}],
+    ['mira',s=>{s.narrative.completedEvents.pop();}],
+    ['mira',s=>{s.clock.minutes=16*60;}],
+  ];
+  for(const [actor,change] of cases){const s=humanFixture(actor);change(s);assert.equal(dispatchStorylet(s,morningContext(s)),null);}
+  const s=humanFixture('luca');assert.equal(dispatchStorylet(s,{...morningContext(s),audience:['milo','luca','mira']}),null);
+  assert.equal(dispatchStorylet(s,{...morningContext(s),requiredHere:true}),null);
+});
+test('active physical speech holds human scene eligibility, but pending remote speech does not',()=>{
+  const s=humanFixture('luca');
+  s.conversations.push(createConversation({id:'test:physical',channel:'in_person',topic:'chat',participants:['milo','luca'],owner:'milo'}));
+  assert.equal(dispatchStorylet(s,morningContext(s)),null);
+  s.conversations=[];
+  s.conversations.push(createConversation({id:'test:remote',channel:'sms',topic:'chat',participants:['milo','roxy'],owner:'roxy'}));
+  assert.equal(dispatchStorylet(s,morningContext(s)).id,'luca-coffee-break');
 });
