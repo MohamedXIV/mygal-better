@@ -25,7 +25,7 @@ p[dir=rtl]{text-align:right}
 <main>
 <small>MYGAL / DEVELOPER BUILD · OFFLINE · SAMPLE DATA</small>
 <h1>Dialogue Lab</h1>
-<p>Inspect an authored reply, then replay the same apartment scene from SMS to Knock to Ink. The Lab never opens or changes your game saves.</p>
+<p>Inspect an authored reply, then replay the same apartment scene from SMS to Knock to Ink. The Lab also replays the N3 relationship pilot using sample data. It never opens or changes your game saves.</p>
 <form>
 <label>Replay seed <input name="seed" value="window-light" maxlength="96"></label>
 <label>Candidate set <select name="mode"><option value="sms">Roxy’s SMS reply</option><option value="recall">Knock’s private recall</option></select></label>
@@ -39,6 +39,8 @@ p[dir=rtl]{text-align:right}
 <label>Storylet time <select name="dusk"><option value="1020">17:00</option><option value="960">16:00</option><option value="1140">19:00</option></select></label>
 <label>Storylet audience <select name="bystander"><option value="no">Same group</option><option value="yes">Mira enters the room</option></select></label>
 <label>Ink choice <select name="ending"><option value="0">Stay and watch</option><option value="1">Leave Lumi to watch</option></select></label>
+<label>N3 replay outcome <select name="relationshipOutcome"><option value="kept">Check-in kept</option><option value="held">Quiet request held</option><option value="declined">Offer declined</option><option value="cancelled">Plan cancelled</option><option value="quarantined">Missing evidence</option></select></label>
+<label>Lumi’s facet in N3 <select name="relationshipFacet"><option value="light">Light</option><option value="flicker">Flicker</option><option value="fire">Fire</option></select></label>
 <button type="submit">Replay from scratch</button>
 </form>
 <p id="status" role="status"></p>

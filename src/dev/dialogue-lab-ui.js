@@ -1,6 +1,7 @@
 import { Story } from 'inkjs';
 import { createInkAdapter } from '../narrative/ink-adapter.js';
 import { inspectDialogue, runDialogueSlice } from './dialogue-lab.js';
+import { runRelationshipSlice } from './relationship-lab.js';
 
 const ink=()=>createInkAdapter({Story,payload:__MYGAL_LAB_INK__});
 const node=(tag,text,parent,attrs={})=>{
@@ -15,6 +16,30 @@ const bilingual=(parent, lines)=>{
 };
 const props=form=>Object.fromEntries(new FormData(form));
 const form=document.querySelector('form'), output=document.querySelector('#output'), status=document.querySelector('#status');
+
+function renderRelationship(config) {
+  const replay=runRelationshipSlice({outcome:config.relationshipOutcome,facet:config.relationshipFacet,observer:config.observer});
+  const panel=node('section',null,output,{id:'relationship-preview'});
+  node('h2','N3 · Relationship replay',panel);
+  node('p','Developer-only policy trace from a sampled story-gap fixture. This is not a playthrough or the selected character’s knowledge.',panel);
+  node('p','Phase: '+replay.phase+' · '+replay.status+' · optional contact '+(replay.held?'held':'not held'),panel);
+  const trace=node('ol',null,panel,{id:'relationship-trace'});
+  for(const entry of replay.trace){
+    const time=[Math.floor(entry.minute/60),entry.minute%60].map(n=>String(n).padStart(2,'0')).join(':');
+    const item=node('li','Day '+entry.day+' · '+time+' · '+entry.label,trace);
+    node('p','Policy candidate: '+entry.policy+' · '+(entry.delivered?'Committed '+entry.topic:'No exchange')+' · '+entry.phase,item);
+    if(entry.receipt)node('p','Receipt '+entry.receipt.eventId+' · comfort '+(entry.receipt.before??'unknown')+' → '+entry.receipt.after,item);
+    for(const t of entry.turns){node('h3',t.actor+' → '+t.addressee+' · '+t.contentId,item);bilingual(item,t);}
+  }
+  node('h3',replay.observer+' · scoped outgoing relationships',panel);
+  const edges=node('ul',null,panel,{id:'relationship-edges'});
+  for(const e of replay.relationships)node('li',e.from+' → '+e.to+' · '+e.dimension+': '+e.value,edges);
+  if(!edges.childElementCount)node('li','No known outgoing edges in this replay.',edges);
+  node('h3',replay.observer+' · scoped events',panel);
+  const events=node('ul',null,panel,{id:'relationship-events'});
+  for(const e of replay.events)node('li',e.id+' · '+e.kind,events);
+  if(!events.childElementCount)node('li','No witnessed events in this replay.',events);
+}
 
 function render() {
   const config=props(form);
@@ -65,6 +90,7 @@ function render() {
       }
       node('p','Comfort change: +'+sample.comfortChange,story);
     } else node('p','Blocked: '+sample.checks.flatMap(c=>c.reasons).join(', '),story);
+    renderRelationship(config);
   }catch(e){status.textContent='Replay failed: '+e.message;}
 }
 form.addEventListener('submit',event=>{event.preventDefault();render();});
