@@ -723,8 +723,7 @@ import { dispatchStorylet, finishStorylet, validStoryletCheckpoint } from './nar
   function advanceMinutes(deltaMins, opts = {}) {
     const prevLight = getLightingPeriod();
     const prevRoster = getActiveNPCsForRoom(state.world.room).map(n=>n.id).join(',');
-    const timingChanged = advanceKnockTiming(state, deltaMins);
-    advanceNpcNeeds(state, deltaMins);
+    const timingChanged = advanceNpcNeeds(state, deltaMins, advanceKnockTiming);
     const daysAdded = advanceClock(state, deltaMins);
     if (daysAdded > 0) handleDayRolloverMessages();
     state.clock.period = periodFromMinutes(state.clock.minutes);
@@ -2746,8 +2745,7 @@ import { dispatchStorylet, finishStorylet, validStoryletCheckpoint } from './nar
           const overslept = state.needs.mood < 35 || (state.needs.mood < 55 && Math.random() < 0.35);
           const wakeMinute = overslept ? 750 : 480;
           const elapsed = 1440 - state.clock.minutes + wakeMinute;
-          advanceKnockTiming(state, elapsed);
-          advanceNpcNeeds(state, elapsed);
+          advanceNpcNeeds(state, elapsed, advanceKnockTiming);
           state.clock.day += 1;
           state.clock.minutes = wakeMinute; state.clock.period = periodFromMinutes(state.clock.minutes);
           addNeed('rest', overslept ? 60 : 78);

@@ -48,8 +48,8 @@ export function wantsInitiative(state, agent, beat, roomId, globalCooldown, rng 
 export function selectSmartObject(state, ag, objs, rng = Math.random) {
   if (!objs.length) return null;
   const needs = state.npcNeeds[ag.id] || { energy: 75, hunger: 75, social: 75, curiosity: 75 };
-  if (ag.id==='lumi') {
-    const activity=readCharacterActivity(state,'lumi')?.activity;
+  if (state.npcNeeds[ag.id]) {
+    const activity=readCharacterActivity(state,ag.id)?.activity;
     const need=activity==='meal'?'hunger':activity==='rest'?'energy':null;
     if (need) {
       const preferred=objs.filter(o=>o.advertises===need);
@@ -89,27 +89,35 @@ export function initiativeResponse(state, id, rng = Math.random) {
 // Call before advancing the canonical clock. All current schedule boundaries
 // are whole hours. Integrate each interval, including sleep and skipped days,
 // rather than applying the destination activity to the whole elapsed period.
-export function advanceNpcNeeds(state, deltaMinutes) {
+export function advanceNpcNeeds(state, deltaMinutes, advanceCommunication) {
   if (!Number.isFinite(deltaMinutes) || deltaMinutes<=0) return;
   let remaining=Math.round(deltaMinutes), minute=state.clock.minutes;
   if (!Number.isSafeInteger(remaining) || !Number.isInteger(minute) || minute<0 || minute>=MINUTES_PER_DAY) return;
   const beat=nextStoryBeat(state);
+  state.npcActivityPlans??={};
   const snapshot={...state,clock:{...state.clock}};
+  let timingChanged=false;
   while (remaining>0) {
     const span=Math.min(remaining,MINUTES_PER_HOUR-minute%MINUTES_PER_HOUR);
     snapshot.clock.minutes=minute;
     const hour=Math.floor(minute/MINUTES_PER_HOUR);
-    for (const [actor,needs] of Object.entries(state.npcNeeds)) {
+    // Commit all interval decisions before advancing either communication or needs.
+    const projectedByActor=new Map();
+    for (const actor of Object.keys(state.npcNeeds)) {
       const projected=readCharacterActivity(snapshot,actor,beat);
       if (!projected || projected.activity==='unintroduced') continue;
-      const activity=projected.activity;
-      // Commit the selected local activity for the interval, using the same
-      // projection as the room simulation. No decision can override an appointment.
-      if (actor==='lumi' && activity!=='story-appointment') {
+      projectedByActor.set(actor,projected);
+      if (actor==='lumi' && projected.activity!=='story-appointment') {
         const plan=readLumiActivityPlan(snapshot);
         state.lumiActivityPlan=plan;
         snapshot.lumiActivityPlan=plan;
-      }
+      } else if (projected.activityPlan) state.npcActivityPlans[actor]=projected.activityPlan;
+    }
+    if (advanceCommunication?.(snapshot,span)) timingChanged=true;
+    for (const [actor,needs] of Object.entries(state.npcNeeds)) {
+      const projected=projectedByActor.get(actor);
+      if (!projected) continue;
+      const activity=projected.activity;
       const rates={...BASE,...RATES[activity]};
       if (MEAL_HOURS.has(hour) && !['sleep','rest','breakfast','meal'].includes(activity)) rates.hunger=MEAL_RECOVERY_PER_HOUR;
       for (const [key,rate] of Object.entries(rates)) {
@@ -120,6 +128,7 @@ export function advanceNpcNeeds(state, deltaMinutes) {
     minute=(minute+span)%MINUTES_PER_DAY;
     if (minute===0) snapshot.clock.day++;
   }
+  return timingChanged;
 }
 
 export function rewardNpcSocial(n, amount=30) {
