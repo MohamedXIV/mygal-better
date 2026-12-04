@@ -301,6 +301,26 @@ def main():
                 const c=window.MYGAL_TEST.getState().conversations.filter(s=>s.channel==='knock').at(-1);
                 return c.owner===null && c.closure?.reason==='player-deferred' && c.history.length===2;
             }""")
+            # Mira uses an independent contextual session and three available minutes.
+            page.locator('[data-pbud="mira"]').click()
+            expect(page.locator('[data-pbud="mira"]')).to_contain_text("متاحة")
+            page.locator('[data-preply="knock.mira.photos"]').click()
+            expect(page.locator('#knock-reply-status')).to_have_attribute('data-phase','composing')
+            expect(page.locator('#knock-reply-status')).to_contain_text('ميرا بتكتب رد')
+            expect(page.locator('#knock-wait')).to_contain_text('3')
+            page.locator("#knock-wait").click()
+            expect(page.locator('[data-preply="knock.mira.stay"]')).to_be_visible()
+            assert page.evaluate("""() => {
+                const s=window.MYGAL_TEST.getState();
+                const c=s.conversations.find(c=>c.channel==='knock' && c.participants.includes('mira'));
+                return c.history.length===2 && c.history[1].actor==='mira'
+                    && c.history[1].contentId==='knock.mira.photos.reply'
+                    && s.maxos.chats.mira.msgs.filter(m=>m.id===c.history[1].id).length===1
+                    && !s.maxos.chats.roxy.msgs.some(m=>m.id===c.history[1].id);
+            }""")
+            page.locator('[data-preply="knock.mira.bye"]').click()
+            page.locator("#knock-wait").click()
+            page.locator('[data-pbud="roxy"]').click()
             # Set up the authored post-reunion apartment state without replaying every Ink chapter.
             page.evaluate("""() => {
                 const key='mygal_save_v2_auto';
