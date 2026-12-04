@@ -1,5 +1,5 @@
 import { readChannelAvailability } from '../characters/presence.js';
-import { knockRoxyOptions, readRoxyKnockReplyStatus, sendRoxyKnockChoice } from '../communication/contextual-knock.js';
+import { knockRoxyOptions, readRoxyKnockReplyStatus, sendRoxyKnockChoice, readRoxyKnockClosure, deferRoxyKnockSession } from '../communication/contextual-knock.js';
 import { COMPUTER_APPS } from './apps.js';
 import { ensureComputerState, ensureVirtualMachine, readVirtualFile, writeVirtualFile, openMail, setWallpaper } from './state.js';
 import { GIG_CONTRACTS, completeGig, purchaseUpgrade } from './commerce.js';
@@ -106,6 +106,10 @@ export function createAppRenderer({ getState, getLanguage, getCharacterName, adv
       const choices = contextual ? knockRoxyOptions(state) : AWAY_REPLIES[bid] || [];
       const replyStatus = contextual ? readRoxyKnockReplyStatus(state) : {phase:'idle',waitMinutes:0};
       const wait = replyStatus.waitMinutes;
+      const closure = contextual ? readRoxyKnockClosure(state) : {canDefer:false,reason:null};
+      const closureLabels={idle:['Previous conversation ended after inactivity.','المحادثة السابقة انتهت بعد فترة من عدم الرد.'],
+        'player-deferred':['Conversation set aside.','أجلت المحادثة لوقت تاني.']};
+      const closureLabel=closureLabels[closure.reason]?.[ar?1:0];
       const replyLabels = {
         waiting:['Waiting for Roxy to return…','في انتظار رجوع روكسي…'],
         composing:['Roxy is composing a reply…','روكسي بتكتب رد…'],
@@ -128,6 +132,8 @@ export function createAppRenderer({ getState, getLanguage, getCharacterName, adv
           </div>
           <div style="display:flex;flex-direction:column;gap:4px;">
             ${choices.map((r, i) => `<button class="os-btn" data-preply="${contextual ? r.id : i}" style="text-align:left;">↩ ${ar ? r.ar : r.en}</button>`).join('')}
+            ${closureLabel ? `<div id="knock-closure-status" role="status" style="font-size:10px;color:#555;">${closureLabel}</div>` : ''}
+            ${closure.canDefer ? `<button class="os-btn" id="knock-defer">${ar?'سيب المحادثة لوقت تاني':'Set conversation aside'}</button>` : ''}
             ${replyLabel ? `<div id="knock-reply-status" role="status" style="font-size:10px;color:#555;" data-phase="${replyStatus.phase}">${replyLabel}</div>` : ''}
             ${wait ? `<button class="os-btn" id="knock-wait">${ar ? (wait===1?'انتظر دقيقة':`انتظر ${wait} دقايق`) : (wait===1?'Wait 1 minute':`Wait ${wait} minutes`)}</button>` : ''}
           </div>
@@ -147,6 +153,11 @@ export function createAppRenderer({ getState, getLanguage, getCharacterName, adv
         autoSave();
         this.renderDesktop();
       }));
+      body.querySelector('#knock-defer')?.addEventListener('click', () => {
+        if (!deferRoxyKnockSession(state)) return;
+        autoSave();
+        this.renderDesktop();
+      });
       body.querySelector('#knock-wait')?.addEventListener('click', () => {
         advanceMinutes(wait, {skipClosingCheck:true});
         autoSave();
