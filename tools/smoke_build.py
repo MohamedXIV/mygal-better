@@ -436,6 +436,47 @@ def main():
             assert page.evaluate("window.MYGAL_TEST.getState().storylets.history.filter(s=>s.id==='dusk-window').length") == 1
             page.evaluate("window.MYGAL_TEST.advanceMinutes(10)")
             expect(page.locator("#vn-overlay")).to_be_hidden()
+            # Verify the autonomous NPC exchange through the real chat UI,
+            # without altering the earlier group/storylet acceptance scenario.
+            page.evaluate("""() => {
+                const key='mygal_save_v2_auto', save=JSON.parse(localStorage.getItem(key));
+                save.state.clock.minutes=18*60;
+                Object.assign(save.state.facts,{lumi_sheltered:true,roxy_returned:true,mira_visiting:false});
+                Object.assign(save.state.world,{room:'apartment_living',activePov:'milo'});
+                save.state.npcNeeds.roxy={energy:80,hunger:80,social:20,curiosity:70};
+                save.state.npcNeeds.lumi={energy:80,hunger:80,social:20,curiosity:70};
+                save.state.lumiActivityPlan=null;
+                // Reset both halves of the synthetic fixture, not production history.
+                // A previous ambient exchange may already have committed its event.
+                save.state.conversations=save.state.conversations.filter(c=>!c.id.startsWith('ambient:')&&c.owner===null);
+                const removed=new Set(save.state.socialMemory.events.filter(e=>e.kind==='ambient_conversation').map(e=>e.id));
+                save.state.socialMemory.events=save.state.socialMemory.events.filter(e=>!removed.has(e.id));
+                save.state.socialMemory.beliefs=save.state.socialMemory.beliefs.filter(b=>!removed.has(b.eventId));
+                save.scene=null;
+                localStorage.setItem(key,JSON.stringify(save));
+            }""")
+            page.reload(wait_until="load")
+            page.locator("#btn-continue").click()
+            page.evaluate("window.MYGAL_TEST.advanceMinutes(1)")
+            assert page.evaluate("""() => {
+                const s=window.MYGAL_TEST.getState();
+                const c=s.conversations.find(c=>c.id.startsWith('ambient:roxy-lumi:'));
+                return c?.history.length===2 && c.participants.includes('milo') && c.topic==='quiet-company';
+            }"""), page.evaluate("""() => {
+                const s=window.MYGAL_TEST.getState();
+                return {clock:s.clock,world:s.world,facts:s.facts,needs:s.npcNeeds,plans:s.npcActivityPlans,
+                    completed:s.narrative.completedEvents,conversations:s.conversations.map(c=>({id:c.id,owner:c.owner})),
+                    ambientEvents:s.socialMemory.events.filter(e=>e.kind==='ambient_conversation'),
+                    activeStorylet:s.storylets.active,vnHidden:document.querySelector('#vn-overlay').classList.contains('hidden')};
+            }""")
+            page.evaluate("window.MYGAL_TEST.interactWithNpc('roxy')")
+            page.locator("#mc-ambient").click()
+            expect(page.locator("#ambient-transcript [data-speaker=roxy]")).to_have_count(1)
+            expect(page.locator("#ambient-transcript [data-speaker=lumi]")).to_have_count(1)
+            expect(page.locator("#ambient-transcript [data-speaker=milo]")).to_have_count(0)
+            page.evaluate("window.MYGAL_TEST.toggleLang()")
+            expect(page.locator("#ambient-transcript [data-speaker=roxy]")).to_contain_text("بتحبي")
+            page.locator("#m-close").click()
             assert not errors, errors
             broken = browser.new_page()
             broken.route("https://**/*", lambda route: route.abort())
