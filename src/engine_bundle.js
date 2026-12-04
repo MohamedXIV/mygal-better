@@ -23,6 +23,7 @@ import { handleMessengerRollover } from './communication/legacy-messenger.js';
 import { syncKnockContacts, advanceKnockTiming, expireKnockSessions } from './communication/contextual-knock.js';
 import { canOpenApartmentConversation, openApartmentConversation, leaveApartmentConversation, apartmentConversationOptions, viewApartmentConversation, chooseApartmentTurn } from './narrative/apartment-conversation.js';
 import { dispatchStorylet, finishStorylet, validStoryletCheckpoint } from './narrative/storylet-director.js';
+import { runAmbientExchange, readWitnessedAmbientExchange } from './narrative/ambient-conversation.js';
 
 // =========================================================================
 // MYGAL v2 (Phase 1) — Core Game Engine
@@ -729,6 +730,7 @@ import { dispatchStorylet, finishStorylet, validStoryletCheckpoint } from './nar
     if (daysAdded > 0) handleDayRolloverMessages();
     state.clock.period = periodFromMinutes(state.clock.minutes);
     decayNeeds(state, deltaMins, opts);
+    const ambient = deltaMins>0 && !VN.active && runAmbientExchange(state,getNextStoryBeat(),{attentive:!UI.activeModal&&!MaxOS.isOpen});
     syncDynamicMessages();
     const nextLight = getLightingPeriod();
     const nextRoster = getActiveNPCsForRoom(state.world.room).map(n=>n.id).join(',');
@@ -736,7 +738,7 @@ import { dispatchStorylet, finishStorylet, validStoryletCheckpoint } from './nar
     UI.updateHUD();
     if (!opts.skipClosingCheck) checkVenueClosingKickout();
     // Persist a postponed deadline together with the clock that caused it.
-    if (timingChanged) autoSave();
+    if (timingChanged || ambient) autoSave();
   }
 
   function getLightingPeriod() { return lightingPeriod(state); }
@@ -2873,6 +2875,17 @@ import { dispatchStorylet, finishStorylet, validStoryletCheckpoint } from './nar
           }));
         };
         renderStep();
+      } else if (modalId === 'ambient-chat-modal') {
+        const ar=lang==='ar', view=readWitnessedAmbientExchange(state);
+        panel.innerHTML=`<div class="modal-hdr"><h3>${ar?'حديث سمعته في الشقة':'A conversation you overheard'}</h3><button class="icon-btn" id="m-close">✕</button></div><div id="ambient-transcript"></div>`;
+        const transcript=panel.querySelector('#ambient-transcript');
+        for (const row of view?.history ?? []) {
+          const line=document.createElement('p');
+          line.className='msg-bubble';
+          line.dataset.speaker=row.actor;
+          line.textContent=`${t('chars')[row.actor]}: ${ar?row.ar:row.en}`;
+          transcript.append(line);
+        }
       } else if (modalId === 'group-chat-modal') {
         const ar = lang === 'ar', view = viewApartmentConversation(state);
         panel.innerHTML = `<div class="modal-hdr"><h3>${ar ? 'عند شباك الشقة' : 'By the Apartment Window'}</h3><button class="icon-btn" id="m-close">✕</button></div>
@@ -2935,6 +2948,8 @@ import { dispatchStorylet, finishStorylet, validStoryletCheckpoint } from './nar
                 <button class="town-sub-btn" id="mc-gift">🎁 ${t('giveGiftBtn')}</button>
                 ${['roxy','lumi'].includes(cid) && canOpenApartmentConversation(state, getNextStoryBeat())
                   ? `<button class="town-sub-btn" id="mc-group">${ar ? 'اقعدوا سوا عند الشباك' : 'Sit Together by the Window'}</button>` : ''}
+                ${['mira','lumi'].includes(cid)&&readWitnessedAmbientExchange(state)
+                  ? `<button class="town-sub-btn" id="mc-ambient">${ar?'حديث سمعته في الشقة':'Overheard conversation'}</button>` : ''}
                 ${this._activeMainKnot ? `<button class="town-sub-btn" id="mc-scene">📖 ${ar ? 'مشهد قصصي' : 'Story Chat'}</button>` : ''}
               </div>
             </div>
@@ -2946,6 +2961,7 @@ import { dispatchStorylet, finishStorylet, validStoryletCheckpoint } from './nar
             if (!openApartmentConversation(state, getNextStoryBeat())) return;
             autoSave(); this.openModal('group-chat-modal');
           });
+          panel.querySelector('#mc-ambient')?.addEventListener('click',()=>this.openModal('ambient-chat-modal'));
           const bSc = panel.querySelector('#mc-scene');
           if (bSc) bSc.addEventListener('click', () => { const k = this._activeMainKnot; this.closeModal(); if (k) VN.start(k); });
           panel.querySelectorAll('[data-mtopic]').forEach((b) => b.addEventListener('click', () => {
