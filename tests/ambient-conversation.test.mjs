@@ -48,3 +48,34 @@ test('ambient exchange respects co-presence, mandatory story and urgent self-car
   assert.equal(runAmbientExchange(s,null),false);
   assert.equal(s.conversations.length,0);
 });
+
+test('Roxy and Lumi have distinct topics and witnessed history, without Mira or Luca learning the exchange',()=>{
+  const s=fixture();Object.assign(s.facts,{roxy_returned:true,mira_visiting:false});
+  s.narrative.completedEvents.push('a3_1_roxy_returns');s.npcNeeds.roxy.social=20;
+  assert.equal(runAmbientExchange(s,null,{attentive:true}),true);
+  const v=readWitnessedAmbientExchange(s,'roxy');
+  assert.equal(v.topic,'quiet-company');
+  assert.deepEqual(v.history.map(t=>t.actor),['roxy','lumi']);
+  assert.equal(readWitnessedAmbientExchange(s,'mira'),null);
+  for(const actor of ['mira','luca'])assert.equal(selectMemory(s.socialMemory,actor).events.length,0);
+  assert.equal(s.npcNeeds.roxy.social,24);
+});
+test('topic rotation survives reload without repeating the same first topic on the next day',()=>{
+  let s=fixture();assert.equal(runAmbientExchange(s,null,{attentive:true}),true);
+  assert.equal(s.conversations[0].topic,'small-sounds');
+  s=migrateState(s);s.clock.day++;s.npcNeeds.mira.social=30;
+  assert.equal(runAmbientExchange(s,null,{attentive:true}),true);
+  assert.equal(readWitnessedAmbientExchange(s,'mira').topic,'little-details');
+  assert.equal(runAmbientExchange(s,null,{attentive:true}),false);
+});
+test('shared NPC cooldown blocks consecutive pairs while preserving exclusive audience',()=>{
+  const s=fixture();s.clock.minutes=17*60;
+  assert.equal(runAmbientExchange(s,null,{attentive:true}),true);
+  Object.assign(s.facts,{roxy_returned:true,mira_visiting:false});s.narrative.completedEvents.push('a3_1_roxy_returns');s.npcNeeds.roxy.social=20;
+  s.clock.minutes+=60;
+  assert.equal(runAmbientExchange(s,null,{attentive:true}),false);
+  s.clock.minutes+=120;
+  assert.equal(runAmbientExchange(s,null,{attentive:true}),true);
+  assert.equal(readWitnessedAmbientExchange(s,'roxy').topic,'quiet-company');
+  assert.equal(readWitnessedAmbientExchange(s,'mira').topic,'small-sounds');
+});

@@ -2874,7 +2874,7 @@ import { runAmbientExchange, readWitnessedAmbientExchange } from './narrative/am
         };
         renderStep();
       } else if (modalId === 'ambient-chat-modal') {
-        const ar=lang==='ar', view=readWitnessedAmbientExchange(state);
+        const ar=lang==='ar', view=readWitnessedAmbientExchange(state,this._activeMainNpc);
         panel.innerHTML=`<div class="modal-hdr"><h3>${ar?'حديث سمعته في الشقة':'A conversation you overheard'}</h3><button class="icon-btn" id="m-close">✕</button></div><div id="ambient-transcript"></div>`;
         const transcript=panel.querySelector('#ambient-transcript');
         for (const row of view?.history ?? []) {
@@ -2946,7 +2946,7 @@ import { runAmbientExchange, readWitnessedAmbientExchange } from './narrative/am
                 <button class="town-sub-btn" id="mc-gift">🎁 ${t('giveGiftBtn')}</button>
                 ${['roxy','lumi'].includes(cid) && canOpenApartmentConversation(state, getNextStoryBeat())
                   ? `<button class="town-sub-btn" id="mc-group">${ar ? 'اقعدوا سوا عند الشباك' : 'Sit Together by the Window'}</button>` : ''}
-                ${['mira','lumi'].includes(cid)&&readWitnessedAmbientExchange(state)
+                ${readWitnessedAmbientExchange(state,cid)
                   ? `<button class="town-sub-btn" id="mc-ambient">${ar?'حديث سمعته في الشقة':'Overheard conversation'}</button>` : ''}
                 ${this._activeMainKnot ? `<button class="town-sub-btn" id="mc-scene">📖 ${ar ? 'مشهد قصصي' : 'Story Chat'}</button>` : ''}
               </div>
