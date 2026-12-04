@@ -1,4 +1,5 @@
 import { isContextualSms, startContextualSms } from './contextual-sms.js';
+import { canInitiateDigitalContact } from './coordination.js';
 export { deliverPendingPhoneReplies } from './contextual-sms.js';
 import { recordEvent } from '../narrative/social-memory.js';
 import { clampStat, addNeed } from '../simulation/effects.js';
@@ -33,7 +34,7 @@ export function syncStoryPhoneMessages(state) {
 
 export function sendPhoneInitiative(state, present) {
   // Off-room interactive phone initiatives (strictly timeline-safe!)
-  if (!present.has('roxy') && state.facts.roxy_away && !state.phone.threads.roxy.some((m) => m.id === 'r_init1')) {
+  if (!present.has('roxy') && canInitiateDigitalContact(state,'roxy') && state.facts.roxy_away && !state.phone.threads.roxy.some((m) => m.id === 'r_init1')) {
     state.phone.threads.roxy.push({
       id: 'r_init1', from: 'roxy',
       en: 'Just finished my afternoon plans on the trip. Tell me honestly—what are you up to right now, Milo?',
@@ -44,7 +45,7 @@ export function sendPhoneInitiative(state, present) {
       ],
     });
     state.phone.unread += 1; return true;
-  } else if (!present.has('mira') && state.facts.mira_voluntarily_left && !state.phone.threads.mira.some((m) => m.id === 'm_init1')) {
+  } else if (!present.has('mira') && canInitiateDigitalContact(state,'mira') && state.facts.mira_voluntarily_left && !state.phone.threads.mira.some((m) => m.id === 'm_init1')) {
     state.phone.threads.mira.push({
       id: 'm_init1', from: 'mira',
       en: 'Hey bro! Mom made extra pasta—are you actually eating real meals or surviving on toast again?',

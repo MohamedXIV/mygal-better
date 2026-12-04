@@ -1,4 +1,5 @@
 import { readChannelAvailability } from '../characters/presence.js';
+import { readDigitalReplyPermission } from './coordination.js';
 import { buildDialogueContext, resolveIntent } from '../narrative/intent-resolver.js';
 import { ROXY_SMS_INTENTS, RENT_WORK_CLAIM } from '../narrative/roxy-sms-intents.js';
 import { appendTurn, createConversation, queueTurn, readyTurn } from '../narrative/conversation-session.js';
@@ -41,6 +42,7 @@ export function deliverPendingPhoneReplies(state) {
       !replyIds.has(previous.contentId) || state.phone.replied[ROXY_SMS.initiative]!==previous.contentId ||
       thread.some(m=>m.id===ROXY_SMS.response)) return 0;
 
+  if (!readDigitalReplyPermission(state,s,'roxy').allowed) return 0;
   const context=buildDialogueContext(state,{speaker:s.owner,listeners:previous.audience.includes('roxy') ? ['milo'] : [],
     channel:s.channel,topic:s.topic,previousId:previous.contentId,turn:s.history.length,
     history:s.history.map((t,turn)=>({id:t.contentId,turn})),

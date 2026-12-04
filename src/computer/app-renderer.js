@@ -116,6 +116,7 @@ export function createAppRenderer({ getState, getLanguage, getCharacterName, adv
         composing:[`${getCharacterName(bid)} is composing a reply…`,{roxy:'روكسي بتكتب رد…',mira:'ميرا بتكتب رد…',luca:'لوكا بيكتب رد…'}[bid]],
         paused:['Conversation paused','المحادثة متوقفة مؤقتًا'],
         ready:['Reply pending…','الرد قيد الانتظار…'],
+        deferred:['Waiting for a chance to reply…','في انتظار فرصة للرد…'],
       };
       const replyLabel = replyLabels[replyStatus.phase]?.[ar?1:0];
       if (b.unread > 0) acknowledgeMessengerThread(state, bid);
