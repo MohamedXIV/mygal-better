@@ -128,13 +128,27 @@ def main():
             expect(reply).to_have_count(1)
             reply.click()
             expect(reply).to_have_count(0)
+            page.locator('[data-phc="mira"][data-phm="m1"][data-phr="m1_a"]').click()
+            assert page.evaluate("""() => {
+                const s=window.MYGAL_TEST.getState();
+                return ['l1_r','m1_r'].every(id=>s.conversations.some(c=>c.pending?.id===id))
+                    && !s.phone.threads.luca.some(m=>m.id==='l1_r')
+                    && !s.phone.threads.mira.some(m=>m.id==='m1_r');
+            }""")
             page.reload(wait_until="load")
             page.locator("#btn-continue").click()
             events = page.evaluate("""() => window.MYGAL_TEST.getState().socialMemory.events
                 .filter(e => e.id === 'phone-reply:l1')""")
             assert len(events) == 1
-            assert events[0]["kind"] == "sms_exchange"
-            assert events[0]["witnesses"] == ["milo", "luca"]
+            assert events[0]["kind"] == "sms_sent"
+            assert events[0]["witnesses"] == ["milo"]
+            page.evaluate("window.MYGAL_TEST.advanceMinutes(7)")
+            page.locator("#hud-phone-btn").click()
+            for actor, mid, prefix in [("luca","l1","luca.coffee."),("mira","m1","mira.welcome.")]:
+                msg = page.evaluate("""([actor,mid]) => window.MYGAL_TEST.getState().phone.threads[actor].find(m=>m.id===mid+'_r')""", [actor,mid])
+                assert msg["intentId"].startswith(prefix)
+                expect(page.locator(".msg-bubble").filter(has_text=msg["en"])).to_have_count(1)
+            page.locator("#m-close").click()
             # Advance the existing initiative timer, then use the real phone UI.
             page.evaluate("window.MYGAL_TEST.tickPhoneInitiative(30)")
             page.locator("#hud-phone-btn").click()
@@ -143,7 +157,7 @@ def main():
             work_reply.click()
             assert page.evaluate("""() => {
                 const s = window.MYGAL_TEST.getState();
-                return s.conversations[0].pending.id === 'r_init1_r'
+                return s.conversations.some(c=>c.pending?.id === 'r_init1_r')
                     && !s.phone.threads.roxy.some(m => m.id === 'r_init1_r');
             }""")
             page.reload(wait_until="load")

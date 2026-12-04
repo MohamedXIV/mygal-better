@@ -2,7 +2,8 @@ import { readChannelAvailability } from '../characters/presence.js';
 import { readDigitalReplyPermission } from './coordination.js';
 import { buildDialogueContext, resolveIntent } from '../narrative/intent-resolver.js';
 import { ROXY_SMS_INTENTS, RENT_WORK_CLAIM } from '../narrative/roxy-sms-intents.js';
-import { MIRA_SMS_INTENTS, MIRA_MEAL_CLAIM } from '../narrative/mira-sms-intents.js';
+import { LUCA_SMS_INTENTS } from '../narrative/luca-sms-intents.js';
+import { MIRA_SMS_INTENTS, MIRA_WELCOME_SMS_INTENTS, MIRA_MEAL_CLAIM } from '../narrative/mira-sms-intents.js';
 import { appendTurn, createConversation, queueTurn, readyTurn } from '../narrative/conversation-session.js';
 import { recordEvent, rememberAssertion } from '../narrative/social-memory.js';
 
@@ -12,6 +13,10 @@ const exchanges=Object.freeze([
     delay:5,replyIds:new Set(['ri1_a','ri1_b']),intents:ROXY_SMS_INTENTS,claims:{ri1_b:{id:'sms:roxy:read:work',assertion:RENT_WORK_CLAIM}}},
   {actor:'mira',topic:'home-food',sessionId:'sms:mira:home-food',initiative:'m_init1',player:'m_init1_m',response:'m_init1_r',
     delay:3,replyIds:new Set(['mi1_a','mi1_b']),intents:MIRA_SMS_INTENTS,claims:{mi1_a:{id:'sms:mira:read:meals',assertion:MIRA_MEAL_CLAIM}}},
+  {actor:'mira',topic:'welcome-visit',sessionId:'sms:mira:welcome-visit',initiative:'m1',player:'m1_m',response:'m1_r',
+    delay:3,replyIds:new Set(['m1_a','m1_b']),intents:MIRA_WELCOME_SMS_INTENTS,claims:{}},
+  {actor:'luca',topic:'coffee-plans',sessionId:'sms:luca:coffee-plans',initiative:'l1',player:'l1_m',response:'l1_r',
+    delay:7,replyIds:new Set(['l1_a','l1_b']),intents:LUCA_SMS_INTENTS,claims:{}},
 ]);
 const exchangeFor=(actor,id)=>exchanges.find(e=>e.actor===actor&&e.initiative===id);
 const worldMinute=({clock:{day,minutes}})=>(day-1)*MINUTES_PER_DAY+minutes;
