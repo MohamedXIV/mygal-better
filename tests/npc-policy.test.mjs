@@ -181,3 +181,31 @@ test('Lumi planner prefers reachable self-care objects and rejects malformed sav
   s.lumiActivityPlan={hour:9,activity:'teleport'};
   assert.equal(migrateState(s).lumiActivityPlan,null);
 });
+
+test('flexible human activity respects urgent self-care, home location and story priority',()=>{
+  const s=createInitialState();s.clock.minutes=9*60;
+  s.npcNeeds.luca.energy=9;
+  assert.equal(readCharacterActivity(s,'luca',null).activity,'rest');
+  assert.equal(readCharacterActivity(s,'luca',null).location,'luca_home');
+  assert.equal(readChannelAvailability(s,'luca','sms',null),'offline');
+  assert.equal(getRoomNPCs(s,null,'cafe').some(n=>n.id==='luca'),false);
+  assert.equal(readCharacterActivity(s,'luca',{id:'a2_3_luca_visit'}).location,'cafe');
+  s.clock.minutes=11*60;
+  assert.equal(readCharacterActivity(s,'luca',null).activity,'study');
+  s.npcNeeds.mira.hunger=5;s.clock.minutes=9*60;
+  assert.equal(readCharacterActivity(s,'mira',null).activity,'meal');
+  assert.equal(readChannelAvailability(s,'mira','sms',null),'busy');
+  assert.equal(readChannelAvailability(s,'mira','knock',null),'offline');
+});
+test('human activity commitment persists across fractional recovery and reload',()=>{
+  let s=createInitialState();s.clock.minutes=9*60;s.npcNeeds.luca.energy=10;
+  advanceNpcNeeds(s,30);s.clock.minutes+=30;
+  assert.equal(s.npcActivityPlans.luca.activity,'rest');
+  assert.equal(s.npcNeeds.luca.energy,16);
+  s=migrateState(JSON.parse(JSON.stringify(s)));
+  assert.equal(readCharacterActivity(s,'luca',null).activity,'rest');
+  advanceNpcNeeds(s,30);s.clock.minutes+=30;
+  assert.equal(readCharacterActivity(s,'luca',null).activity,'coffee');
+  s.npcActivityPlans.luca={hour:99999,schedule:'luca',baseActivity:'coffee',activity:'rest'};
+  assert.equal(migrateState(s).npcActivityPlans.luca,undefined);
+});

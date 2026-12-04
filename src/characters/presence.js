@@ -1,5 +1,5 @@
 import { nextStoryBeat } from '../narrative/story-sequence.js';
-import { readLumiActivityPlan } from './activity-planner.js';
+import { readLumiActivityPlan, readHumanActivityPlan, projectHumanActivity } from './activity-planner.js';
 
 // Coarse, deterministic daily activity. Off-map locations are logical only.
 // A single activity owns location and communication reachability.
@@ -78,18 +78,19 @@ const POSITIONS={
 export function readCharacterActivity(state,actor,beat=nextStoryBeat(state)) {
   if (!CAST.includes(actor)) return null;
   const m=state.clock.minutes;
-  let result;
+  let result, activityPlan;
+  const override=STAGED[beat?.id]?.[actor];
   if (actor==='lumi') result={location:state.facts.lumi_sheltered?'apartment_living':'unknown',activity:readLumiActivityPlan(state)?.activity??'unintroduced',sms:'unsupported',knock:'unsupported'};
   else {
     const key=actor==='roxy'?(state.facts.roxy_returned?'roxyLocal':'roxyTravel'):
       actor==='mira'?(state.facts.mira_visiting&&!state.facts.mira_voluntarily_left?'miraLocal':'miraAway'):'luca';
     const {until,...current}=schedules[key].find(s=>m<s.until)??schedules[key].at(-1);
-    result=current;
+    activityPlan=override?null:readHumanActivityPlan(state,actor,key,current.activity);
+    result=projectHumanActivity(current,activityPlan);
   }
-  const override=STAGED[beat?.id]?.[actor];
   if (override) result={...result,location:override,activity:'story-appointment',
     sms:actor==='lumi'?'unsupported':'busy',knock:actor==='lumi'?'unsupported':'away'};
-  return {actor,...result};
+  return {actor,...result,...(activityPlan?{activityPlan}: {})};
 }
 
 export function readChannelAvailability(state,actor,channel,beat=nextStoryBeat(state)) {

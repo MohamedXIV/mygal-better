@@ -304,3 +304,21 @@ test('runtime advances interrupted Knock composing deadlines across activity tra
   assert.equal(s.conversations[0].pending,null);
   assert.equal(s.conversations[0].history.length,2);
 });
+
+test('runtime integrates activity decisions and interrupted composing on the same clock intervals',()=>{
+  const h=setup();h.silenceHUD();const s=h.state();
+  s.clock.minutes=9*60;s.npcNeeds.roxy.energy=14;s.npcNeeds.roxy.hunger=80;
+  h.advanceMinutes(58,{skipClosingCheck:true});
+  assert.equal(s.npcActivityPlans.roxy.activity,'routine');
+  s.conversations.push({id:'knock:roxy:catch-up',channel:'knock',topic:'catch-up',
+    participants:['milo','roxy'],initialOwner:'milo',owner:'roxy',paused:false,
+    history:[{id:'knock:roxy:catch-up:m0',actor:'milo',addressee:'roxy',audience:['roxy'],contentId:'knock.hello',en:'Hi',ar:'هاي',at:598,nextOwner:'roxy'}],
+    pending:{id:'knock:roxy:catch-up:r1',after:'knock:roxy:catch-up:m0',notBefore:603}});
+  h.advanceMinutes(62,{skipClosingCheck:true});
+  assert.equal(s.clock.minutes,660);
+  assert.equal(s.npcActivityPlans.roxy.activity,'rest');
+  assert.equal(s.conversations[0].pending.notBefore,663);
+  h.advanceMinutes(3,{skipClosingCheck:true});
+  assert.equal(s.conversations[0].pending,null);
+  assert.equal(s.conversations[0].history.length,2);
+});
