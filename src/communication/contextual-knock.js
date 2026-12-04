@@ -1,4 +1,5 @@
 import { readCharacterMind } from '../characters/mind.js';
+import { rewardNpcSocial } from '../characters/npc-policy.js';
 import { readChannelAvailability } from '../characters/presence.js';
 import { ensureComputerState } from '../computer/state.js';
 import { formatClockTime } from '../simulation/clock.js';
@@ -121,6 +122,9 @@ export function deliverPendingKnockReplies(state) {
   const candidates=ROXY_KNOCK_INTENTS.filter(c=>c.id!=='knock.roxy.checkin' || !known);
   const {selected}=resolveIntent(candidates,context,`${s.id}:${last.id}:${last.at}`);
   if (!selected || !appendTurn(s,{id:pending.id,actor:'roxy',addressee:'milo',contentId:selected.id,...selected.lines,at},choice.nextStage?'milo':null)) return 0;
+  // Only a committed reciprocal exchange can fulfill the need. Pending turns
+  // and restored history do not reapply effects; the authored beat owns its value.
+  if (choice.socialFulfillment) rewardNpcSocial(state.npcNeeds.roxy,choice.socialFulfillment);
   const ch=ensureComputerState(state).chats.roxy;
   project(ch,s.history.at(-1),state.clock.minutes);
   ch.unread++;

@@ -7,3 +7,5 @@ All current schedule boundaries are whole hours. Integration splits at each hour
 Tests cover room independence, elapsed activity, midnight and split jumps, reload, clamping, invalid deltas, organic company need and runtime integration with player skipDecay. Browser regression checks actual background outreach after the second completed Knock session. CI pending.
 
 Limitations: no free-running wall-clock time; the world advances via existing actions. Activity schedules are still coarse; no full planner, durable commitments, off-room relationships or social fulfillment simulation. Meal/rest rates need playtest tuning; staged appointments remain authoritative for presence. Pending message delivery still samples destination time rather than replaying all skipped opportunities.
+
+First CI at 768ef4f: 128/128 unit tests and build passed; browser smoke failed because the Start menu was closed when Stand Up was clicked. The corrected test opens Start and asserts the desktop closes. The branch now includes the exact merged #56 fulfillment changes and its browser assertion; combined CI is required before merge.

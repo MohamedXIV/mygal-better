@@ -199,8 +199,13 @@ def main():
             assert page.locator('[data-preply="knock.checkin"]').count() == 0
             page.locator('[data-preply="knock.day"]').click()
             page.locator("#knock-wait").click()
+            before_social = page.evaluate("window.MYGAL_TEST.getState().npcNeeds.roxy.social")
             page.locator('[data-preply="knock.stay"]').click()
+            assert page.evaluate("window.MYGAL_TEST.getState().npcNeeds.roxy.social") == before_social
             page.locator("#knock-wait").click()
+            after_social = page.evaluate("window.MYGAL_TEST.getState().npcNeeds.roxy.social")
+            # Net recovery includes a small world-time decay once #55 is integrated.
+            assert 4.5 <= after_social - before_social <= 5.01
             page.locator('[data-preply="knock.more"]').click()
             page.reload(wait_until="load")
             page.locator("#btn-continue").click()
@@ -223,7 +228,9 @@ def main():
             expect(page.locator('[data-pbud="roxy"]')).to_contain_text("غير متصلة")
             # Ordinary elapsed time, not a fabricated need fixture, creates the goal.
             # Close the desktop before the available afternoon interval.
+            page.locator("#maxos-start-btn").click()
             page.locator("#maxos-stand-up").click()
+            expect(page.locator("#maxos-overlay")).to_be_hidden()
             page.evaluate("""() => {
                 const now=window.MYGAL_TEST.getState().clock.minutes;
                 window.MYGAL_TEST.advanceMinutes(17*60-now);

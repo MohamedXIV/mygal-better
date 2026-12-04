@@ -150,3 +150,53 @@ test('elapsed time alone is not a reason to initiate; live company goal can be',
   assert.equal(initiateRoxyKnock(s),1);
   assert.equal(s.conversations.at(-1).history[0].audience.join(','),'milo');
 });
+
+test('reciprocal Knock contact fulfills social need once, only on actual delivery',()=>{
+  let s=createInitialState();
+  s.clock.minutes=11*60+50;s.npcNeeds.roxy.social=37.5;
+  const relations=structuredClone(s.relationships);
+  const others=structuredClone(s.npcNeeds);
+  assert.equal(sendRoxyKnockChoice(s,'knock.hello'),true);
+  s.clock.minutes+=5;assert.equal(deliverPendingKnockReplies(s),1);
+  assert.equal(s.npcNeeds.roxy.social,37.5);
+  assert.equal(sendRoxyKnockChoice(s,'knock.stay'),true);
+  assert.equal(s.npcNeeds.roxy.social,37.5);
+  s.clock.minutes=12*60;
+  assert.equal(deliverPendingKnockReplies(s),0);
+  s=migrateState(JSON.parse(JSON.stringify(s)));
+  assert.equal(s.npcNeeds.roxy.social,37.5);
+  s.clock.minutes=17*60;
+  assert.equal(deliverPendingKnockReplies(s),1);
+  assert.equal(s.npcNeeds.roxy.social,42.5);
+  s=migrateState(JSON.parse(JSON.stringify(s)));
+  assert.equal(deliverPendingKnockReplies(s),0);
+  assert.equal(s.npcNeeds.roxy.social,42.5);
+  assert.equal(sendRoxyKnockChoice(s,'knock.more'),true);
+  s.clock.minutes+=5;assert.equal(deliverPendingKnockReplies(s),1);
+  assert.equal(s.npcNeeds.roxy.social,45.5);
+  assert.deepEqual(s.relationships,relations);
+  for (const actor of ['lumi','mira','luca']) assert.deepEqual(s.npcNeeds[actor],others[actor]);
+  s.clock.minutes+=120;
+  assert.equal(planRoxyKnockOutreach(s),null);
+  s.npcNeeds.roxy.social=44.5;
+  assert.equal(planRoxyKnockOutreach(s).selected.id,'knock.roxy.outreach.company');
+});
+test('an unanswered or declined NPC opener provides no social fulfillment',()=>{
+  const s=createInitialState();
+  finishPlayerChat(s,'knock.wrap');
+  s.npcNeeds.roxy.social=20;
+  s.clock.minutes=17*60;
+  assert.equal(initiateRoxyKnock(s),1);
+  assert.equal(s.npcNeeds.roxy.social,20);
+  assert.equal(sendRoxyKnockChoice(s,'knock.bye'),true);
+  assert.equal(s.npcNeeds.roxy.social,20);
+  s.clock.minutes+=5;
+  assert.equal(deliverPendingKnockReplies(s),1);
+  assert.equal(s.npcNeeds.roxy.social,20);
+});
+test('social fulfillment clamps at 100 without rounding fractional needs',()=>{
+  const s=createInitialState();
+  s.npcNeeds.roxy.social=98.5;
+  finishPlayerChat(s,'knock.wrap');
+  assert.equal(s.npcNeeds.roxy.social,100);
+});
