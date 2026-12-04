@@ -1,3 +1,4 @@
+import { holdsRelationshipPair } from './relationship-pilot.js';
 import { WINDOW_INTEREST_KEY } from './apartment-conversation.js';
 import { selectMemory } from './social-memory.js';
 import { readCharacterActivity } from '../characters/presence.js';
@@ -12,7 +13,7 @@ const cast=Object.freeze(['milo','roxy','lumi']);
 const eventId='apartment:window-light:interest';
 
 function witnessedInterest(state) {
-  if (state.lumi.state!=='light') return false; // This authored Ink scene speaks in Light’s voice.
+  if (holdsRelationshipPair(state)||state.lumi.state!=='light') return false; // This authored Ink scene speaks in Light’s voice.
   const group=state.conversations.find(s=>s.id==='apartment:window-light');
   if (group?.owner!==null || group.paused || !matches(group.participants,cast) || group.history.length!==4) return false;
   return cast.every(actor=>{

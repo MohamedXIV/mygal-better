@@ -1,3 +1,4 @@
+import { holdsRelationshipPair } from './relationship-pilot.js';
 import { getRoomNPCs } from '../characters/presence.js';
 import { appendTurn, createConversation, pauseConversation, readConversation, resumeConversation } from './conversation-session.js';
 import { buildDialogueContext, resolveIntent } from './intent-resolver.js';
@@ -31,7 +32,7 @@ const atMinute=state=>(state.clock.day-1)*24*60+state.clock.minutes;
 const sameCast=(a,b)=>a.length===b.length&&b.every(id=>a.includes(id));
 
 export function canOpenApartmentConversation(state, nextBeat) {
-  if (state.world.room!==ROOM || state.world.activePov!=='milo' || nextBeat?.room===ROOM) return false;
+  if (holdsRelationshipPair(state)||state.world.room!==ROOM || state.world.activePov!=='milo' || nextBeat?.room===ROOM) return false;
   const present=['milo',...getRoomNPCs(state,nextBeat,ROOM).map(npc=>npc.id)];
   const session=getSession(state);
   return sameCast(present,PARTICIPANTS) && (!session || (session.owner!==null &&

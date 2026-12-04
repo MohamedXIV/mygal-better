@@ -1,6 +1,6 @@
-# Development save policy — pre-pre-alpha
+# Development save policy — pre-alpha
 
-Owner decision, 2026-12-03. This supersedes previous requirements for backward compatibility with historical development saves, including earlier F0 acceptance wording and the digital-life branding/canon work. MYGAL is pre-pre-alpha; there are no important existing player saves to preserve.
+Owner decision, 2026-12-03, reaffirmed 2026-12-04: no compatibility obligation for previous development saves. This supersedes previous requirements for backward compatibility with historical development saves, including earlier F0 acceptance wording and the digital-life branding/canon work. MYGAL is pre-alpha; there are no important existing player saves to preserve.
 
 - Prefer a clean, coherent canonical data model over retaining obsolete names, fields, aliases, migration adapters or legacy runtime paths. Breaking changes to development save schemas, storage namespaces and app IDs are allowed when justified by the work. In particular, state.orion may become state.maxos and legacy app IDs may become their new names.
 - Backward compatibility across development revisions is best effort, not a release gate. A migration is optional if simple and genuinely useful; do not write compatibility layers merely to satisfy old fixtures. Update obsolete fixtures to test current contracts; retain meaningful behavioral regression coverage.
