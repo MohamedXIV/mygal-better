@@ -1,3 +1,4 @@
+import { holdsRelationshipPair } from './relationship-pilot.js';
 import { getRoomNPCs,readCharacterActivity } from '../characters/presence.js';
 import { createConversation,appendTurn,readConversation } from './conversation-session.js';
 import { buildDialogueContext,resolveIntent } from './intent-resolver.js';
@@ -40,7 +41,7 @@ const CHOICES=Object.freeze({
 });
 export function ambientContinuationOptions(state,beat,id,actor=null){
   const s=sourceFor(state,id);
-  if(!s||beat?.room===ROOM||actor&&!s.participants.includes(actor)||state.conversations.some(c=>c.id===idFor(s)))return [];
+  if(!s||(s.participants.includes('roxy')&&s.participants.includes('lumi')&&holdsRelationshipPair(state))||beat?.room===ROOM||actor&&!s.participants.includes(actor)||state.conversations.some(c=>c.id===idFor(s)))return [];
   const elapsed=atMinute(state)-s.history.at(-1).at;
   if(elapsed<0||elapsed>JOIN_WINDOW)return [];
   const pair=s.participants.filter(a=>a!=='milo');

@@ -1,3 +1,4 @@
+import { readPilotRelations } from '../narrative/relationship-pilot.js';
 import { selectMemory } from '../narrative/social-memory.js';
 
 const FACE = 'in_person';
@@ -37,6 +38,6 @@ export function readCharacterMind(state, actor) {
     needs,
     goals,
     memory: selectMemory(state.socialMemory, actor),
-    relationships: state.socialMemory.relations.filter(edge => edge.from === actor).map(edge => ({ ...edge })),
+    relationships: [...state.socialMemory.relations.filter(edge => edge.from === actor && !(edge.from==='roxy'&&edge.to==='lumi'&&edge.dimension==='comfort')).map(edge => ({ ...edge })), ...readPilotRelations(state,actor)],
   };
 }
