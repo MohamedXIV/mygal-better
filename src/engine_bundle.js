@@ -20,7 +20,7 @@ import { ensureVirtualMachine } from './computer/state.js';
 import { createAppRenderer } from './computer/app-renderer.js';
 import { createDesktopShell } from './computer/desktop-shell.js';
 import { handleMessengerRollover } from './communication/legacy-messenger.js';
-import { deliverPendingKnockReplies, initiateRoxyKnock } from './communication/contextual-knock.js';
+import { deliverPendingKnockReplies, initiateRoxyKnock, advanceRoxyKnockTiming } from './communication/contextual-knock.js';
 import { canOpenApartmentConversation, openApartmentConversation, leaveApartmentConversation, apartmentConversationOptions, viewApartmentConversation, chooseApartmentTurn } from './narrative/apartment-conversation.js';
 import { dispatchStorylet, finishStorylet, validStoryletCheckpoint } from './narrative/storylet-director.js';
 
@@ -723,6 +723,7 @@ import { dispatchStorylet, finishStorylet, validStoryletCheckpoint } from './nar
   function advanceMinutes(deltaMins, opts = {}) {
     const prevLight = getLightingPeriod();
     const prevRoster = getActiveNPCsForRoom(state.world.room).map(n=>n.id).join(',');
+    const timingChanged = advanceRoxyKnockTiming(state, deltaMins);
     advanceNpcNeeds(state, deltaMins);
     const daysAdded = advanceClock(state, deltaMins);
     if (daysAdded > 0) handleDayRolloverMessages();
@@ -734,6 +735,8 @@ import { dispatchStorylet, finishStorylet, validStoryletCheckpoint } from './nar
     if (WorldManager.refreshScene && (prevLight !== nextLight || prevRoster !== nextRoster || opts.forceRefresh)) WorldManager.refreshScene();
     UI.updateHUD();
     if (!opts.skipClosingCheck) checkVenueClosingKickout();
+    // Persist a postponed deadline together with the clock that caused it.
+    if (timingChanged) autoSave();
   }
 
   function getLightingPeriod() { return lightingPeriod(state); }
@@ -2740,7 +2743,9 @@ import { dispatchStorylet, finishStorylet, validStoryletCheckpoint } from './nar
         panel.querySelector('#sl-morning').addEventListener('click', () => {
           const overslept = state.needs.mood < 35 || (state.needs.mood < 55 && Math.random() < 0.35);
           const wakeMinute = overslept ? 750 : 480;
-          advanceNpcNeeds(state, 1440 - state.clock.minutes + wakeMinute);
+          const elapsed = 1440 - state.clock.minutes + wakeMinute;
+          advanceRoxyKnockTiming(state, elapsed);
+          advanceNpcNeeds(state, elapsed);
           state.clock.day += 1;
           state.clock.minutes = wakeMinute; state.clock.period = periodFromMinutes(state.clock.minutes);
           addNeed('rest', overslept ? 60 : 78);

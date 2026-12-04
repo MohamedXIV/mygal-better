@@ -1,6 +1,6 @@
 import { dispatchStorylet, finishStorylet, validStoryletCheckpoint } from '../src/narrative/storylet-director.js';
 import { canOpenApartmentConversation, openApartmentConversation, leaveApartmentConversation, apartmentConversationOptions, viewApartmentConversation, chooseApartmentTurn } from '../src/narrative/apartment-conversation.js';
-import { deliverPendingKnockReplies, initiateRoxyKnock } from '../src/communication/contextual-knock.js';
+import { deliverPendingKnockReplies, initiateRoxyKnock, advanceRoxyKnockTiming } from '../src/communication/contextual-knock.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -43,7 +43,7 @@ assert.ok(source.startsWith(stateImport + '\n'), 'legacy state import changed');
 const persistenceImport = "import { createSaveRepository, SAVE_SLOTS } from './persistence/save-repository.js';";
 const effectsImport = "import { clampStat, addNeed as mutateNeed, addMemory as remember, applyStoryEffect } from './simulation/effects.js';";
 const extraImports = ["import { ensureClockMinutes as normalizeClock, formatClockTime as formatTime, getLightingPeriod as lightingPeriod, advanceClock } from './simulation/clock.js';","import { getNeedRefusal, decayNeeds } from './simulation/needs.js';","import { spendMoney, earnMoney, payRent, extendRent } from './simulation/economy.js';"];
-const imports = [stateImport, persistenceImport, effectsImport, ...extraImports, "import { createInkAdapter } from './narrative/ink-adapter.js';", "import { parseNarrativeTag } from './narrative/tag-contract.js';", "import { STORY_SEQUENCE, nextStoryBeat } from './narrative/story-sequence.js';", "import { makeSceneCheckpoint, restoreSceneCheckpoint } from './narrative/scene-checkpoint.js';", "import { getCharacterDefinition, getCharacterScale } from './characters/definitions.js';", "import { getRoomNPCs } from './characters/presence.js';", "import { wantsInitiative, selectSmartObject, initiativeResponse, advanceNpcNeeds, rewardNpcSocial } from './characters/npc-policy.js';", "import { createNavigationGrid } from './world/navigation-grid.js';", "import { SHOPKEEPERS, ensureClerkState as clerkState, getClerkTier as clerkTier } from './characters/clerk-social.js';", "import { getTodayWeather as townWeather, getTodayNewspaper as townNews, getFeaturedTvChannel as townTv } from './world/town-context.js';", "import { createDialogueEngine } from './narrative/dialogue-engine.js';", "import { syncStoryPhoneMessages, sendPhoneInitiative, replyToPhoneMessage, deliverPendingPhoneReplies } from './communication/phone.js';", "import { ensureVirtualMachine } from './computer/state.js';", "import { createAppRenderer } from './computer/app-renderer.js';", "import { createDesktopShell } from './computer/desktop-shell.js';", "import { handleMessengerRollover } from './communication/legacy-messenger.js';", "import { deliverPendingKnockReplies, initiateRoxyKnock } from './communication/contextual-knock.js';", "import { canOpenApartmentConversation, openApartmentConversation, leaveApartmentConversation, apartmentConversationOptions, viewApartmentConversation, chooseApartmentTurn } from './narrative/apartment-conversation.js';", "import { dispatchStorylet, finishStorylet, validStoryletCheckpoint } from './narrative/storylet-director.js';"].join('\n');
+const imports = [stateImport, persistenceImport, effectsImport, ...extraImports, "import { createInkAdapter } from './narrative/ink-adapter.js';", "import { parseNarrativeTag } from './narrative/tag-contract.js';", "import { STORY_SEQUENCE, nextStoryBeat } from './narrative/story-sequence.js';", "import { makeSceneCheckpoint, restoreSceneCheckpoint } from './narrative/scene-checkpoint.js';", "import { getCharacterDefinition, getCharacterScale } from './characters/definitions.js';", "import { getRoomNPCs } from './characters/presence.js';", "import { wantsInitiative, selectSmartObject, initiativeResponse, advanceNpcNeeds, rewardNpcSocial } from './characters/npc-policy.js';", "import { createNavigationGrid } from './world/navigation-grid.js';", "import { SHOPKEEPERS, ensureClerkState as clerkState, getClerkTier as clerkTier } from './characters/clerk-social.js';", "import { getTodayWeather as townWeather, getTodayNewspaper as townNews, getFeaturedTvChannel as townTv } from './world/town-context.js';", "import { createDialogueEngine } from './narrative/dialogue-engine.js';", "import { syncStoryPhoneMessages, sendPhoneInitiative, replyToPhoneMessage, deliverPendingPhoneReplies } from './communication/phone.js';", "import { ensureVirtualMachine } from './computer/state.js';", "import { createAppRenderer } from './computer/app-renderer.js';", "import { createDesktopShell } from './computer/desktop-shell.js';", "import { handleMessengerRollover } from './communication/legacy-messenger.js';", "import { deliverPendingKnockReplies, initiateRoxyKnock, advanceRoxyKnockTiming } from './communication/contextual-knock.js';", "import { canOpenApartmentConversation, openApartmentConversation, leaveApartmentConversation, apartmentConversationOptions, viewApartmentConversation, chooseApartmentTurn } from './narrative/apartment-conversation.js';", "import { dispatchStorylet, finishStorylet, validStoryletCheckpoint } from './narrative/storylet-director.js';"].join('\n');
 assert.ok(source.startsWith(imports + '\n'), 'legacy persistence import changed');
 const legacySource = source.slice(imports.length);
 const seam = '  window.MYGAL_TEST =';
@@ -65,7 +65,7 @@ function setup() {
   const localStorage = { getItem: (key) => storage.get(key) ?? null, setItem: (key, val) => storage.set(key, val) };
   const math = Object.create(Math);
   math.random = () => 0;
-  runInNewContext(instrumented, { window, localStorage, console, Math: math, createInitialState, migrateState, periodFromMinutes, createSaveRepository, SAVE_SLOTS, clampStat, mutateNeed, remember, applyStoryEffect, normalizeClock, formatTime, lightingPeriod, advanceClock, getNeedRefusal, decayNeeds, spendMoney, earnMoney, payRent, extendRent, createInkAdapter, parseNarrativeTag, STORY_SEQUENCE, nextStoryBeat, makeSceneCheckpoint, restoreSceneCheckpoint, getCharacterDefinition, getCharacterScale, getRoomNPCs, wantsInitiative, selectSmartObject, initiativeResponse, advanceNpcNeeds, rewardNpcSocial, createNavigationGrid, SHOPKEEPERS, clerkState, clerkTier, townWeather, townNews, townTv, createDialogueEngine, syncStoryPhoneMessages, sendPhoneInitiative, replyToPhoneMessage, deliverPendingPhoneReplies, deliverPendingKnockReplies, initiateRoxyKnock, canOpenApartmentConversation, openApartmentConversation, leaveApartmentConversation, apartmentConversationOptions, viewApartmentConversation, chooseApartmentTurn, dispatchStorylet, finishStorylet, validStoryletCheckpoint, ensureVirtualMachine, createAppRenderer, createDesktopShell, handleMessengerRollover }, { filename: 'engine_bundle.js' });
+  runInNewContext(instrumented, { window, localStorage, console, Math: math, createInitialState, migrateState, periodFromMinutes, createSaveRepository, SAVE_SLOTS, clampStat, mutateNeed, remember, applyStoryEffect, normalizeClock, formatTime, lightingPeriod, advanceClock, getNeedRefusal, decayNeeds, spendMoney, earnMoney, payRent, extendRent, createInkAdapter, parseNarrativeTag, STORY_SEQUENCE, nextStoryBeat, makeSceneCheckpoint, restoreSceneCheckpoint, getCharacterDefinition, getCharacterScale, getRoomNPCs, wantsInitiative, selectSmartObject, initiativeResponse, advanceNpcNeeds, rewardNpcSocial, createNavigationGrid, SHOPKEEPERS, clerkState, clerkTier, townWeather, townNews, townTv, createDialogueEngine, syncStoryPhoneMessages, sendPhoneInitiative, replyToPhoneMessage, deliverPendingPhoneReplies, deliverPendingKnockReplies, initiateRoxyKnock, advanceRoxyKnockTiming, canOpenApartmentConversation, openApartmentConversation, leaveApartmentConversation, apartmentConversationOptions, viewApartmentConversation, chooseApartmentTurn, dispatchStorylet, finishStorylet, validStoryletCheckpoint, ensureVirtualMachine, createAppRenderer, createDesktopShell, handleMessengerRollover }, { filename: 'engine_bundle.js' });
   return { ...window.__baseline, storage };
 }
 
@@ -286,4 +286,21 @@ test('runtime advances NPC needs even when player decay is skipped and NPC is of
   const social=s.npcNeeds.roxy.social;
   h.advanceMinutes(60,{skipDecay:true,skipClosingCheck:true});
   assert.equal(s.npcNeeds.roxy.social,social-2.5);
+});
+
+test('runtime advances interrupted Knock composing deadlines across activity transitions',()=>{
+  const h=setup();h.silenceHUD();const s=h.state();
+  s.clock.minutes=11*60+58;
+  // Canonical pending record, equivalent to the contextual send path.
+  s.conversations.push({id:'knock:roxy:catch-up',channel:'knock',topic:'catch-up',
+    participants:['milo','roxy'],initialOwner:'milo',owner:'roxy',paused:false,
+    history:[{id:'knock:roxy:catch-up:m0',actor:'milo',addressee:'roxy',audience:['roxy'],contentId:'knock.hello',en:'Hi',ar:'هاي',at:718,nextOwner:'roxy'}],
+    pending:{id:'knock:roxy:catch-up:r1',after:'knock:roxy:catch-up:m0',notBefore:723}});
+  h.advanceMinutes(302,{skipClosingCheck:true});
+  assert.equal(s.clock.minutes,1020);
+  assert.equal(s.conversations[0].pending.notBefore,1023);
+  assert.equal(s.conversations[0].history.length,1);
+  h.advanceMinutes(3,{skipClosingCheck:true});
+  assert.equal(s.conversations[0].pending,null);
+  assert.equal(s.conversations[0].history.length,2);
 });

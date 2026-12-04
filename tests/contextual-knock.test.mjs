@@ -4,7 +4,7 @@ import { createInitialState, migrateState } from '../src/simulation/state.js';
 import { readRoxyKnockWillingness } from '../src/characters/communication-willingness.js';
 import { selectMemory } from '../src/narrative/social-memory.js';
 import { sendPhoneInitiative, replyToPhoneMessage, deliverPendingPhoneReplies } from '../src/communication/phone.js';
-import { knockRoxyOptions, sendRoxyKnockChoice, deliverPendingKnockReplies, isRoxyAtKnock, planRoxyKnockOutreach, initiateRoxyKnock, readRoxyKnockReplyStatus } from '../src/communication/contextual-knock.js';
+import { knockRoxyOptions, sendRoxyKnockChoice, deliverPendingKnockReplies, isRoxyAtKnock, planRoxyKnockOutreach, initiateRoxyKnock, readRoxyKnockReplyStatus, advanceRoxyKnockTiming } from '../src/communication/contextual-knock.js';
 
 const ids=s=>knockRoxyOptions(s).map(c=>c.id);
 test('Knock can mention a work claim only after the intended contact actually reads the SMS',()=>{
@@ -265,4 +265,57 @@ test('Knock composing status projects the live pending turn, time and availabili
   assert.deepEqual(readRoxyKnockReplyStatus(s),{phase:'ready',waitMinutes:1});
   assert.equal(deliverPendingKnockReplies(s),1);
   assert.deepEqual(readRoxyKnockReplyStatus(s),{phase:'idle',waitMinutes:0});
+});
+
+function advanceReplyClock(s,minutes) {
+  advanceRoxyKnockTiming(s,minutes);
+  const total=s.clock.minutes+minutes;
+  s.clock.day+=Math.floor(total/1440);s.clock.minutes=total%1440;
+}
+test('interruption preserves unfinished composing time through save/reload and resumes on return',()=>{
+  let s=createInitialState();s.clock.minutes=718;
+  assert.equal(sendRoxyKnockChoice(s,'knock.hello'),true);
+  const id=s.conversations[0].pending.id;
+  advanceReplyClock(s,2);
+  assert.equal(readRoxyKnockReplyStatus(s).phase,'waiting');
+  advanceReplyClock(s,120);
+  assert.equal(deliverPendingKnockReplies(s),0);
+  s=migrateState(JSON.parse(JSON.stringify(s)));
+  advanceReplyClock(s,180);
+  assert.equal(s.clock.minutes,1020);
+  assert.equal(s.conversations[0].pending.id,id);
+  assert.deepEqual(readRoxyKnockReplyStatus(s),{phase:'composing',waitMinutes:3});
+  assert.equal(deliverPendingKnockReplies(s),0);
+  advanceReplyClock(s,2);assert.equal(deliverPendingKnockReplies(s),0);
+  advanceReplyClock(s,1);assert.equal(deliverPendingKnockReplies(s),1);
+  assert.equal(deliverPendingKnockReplies(migrateState(s)),0);
+});
+test('offline opener gets full composing window; long and partitioned jumps agree across midnight',()=>{
+  const a=createInitialState();a.clock.minutes=22*60;
+  assert.equal(sendRoxyKnockChoice(a,'knock.hello'),true);
+  const b=migrateState(JSON.parse(JSON.stringify(a)));
+  advanceReplyClock(a,660);
+  for(const n of [60,120,180,300]) advanceReplyClock(b,n);
+  assert.equal(a.clock.day,2);assert.equal(a.clock.minutes,9*60);
+  assert.deepEqual(a.conversations,b.conversations);
+  assert.deepEqual(readRoxyKnockReplyStatus(a),{phase:'composing',waitMinutes:5});
+  advanceReplyClock(a,5);assert.equal(deliverPendingKnockReplies(a),1);
+});
+test('a finished draft does not restart its composing timer when availability changes',()=>{
+  const s=createInitialState();s.clock.minutes=11*60+50;
+  assert.equal(sendRoxyKnockChoice(s,'knock.hello'),true);
+  advanceReplyClock(s,310);
+  assert.equal(s.clock.minutes,17*60);
+  assert.deepEqual(readRoxyKnockReplyStatus(s),{phase:'ready',waitMinutes:1});
+  assert.equal(deliverPendingKnockReplies(s),1);
+});
+test('paused conversation does not consume composing minutes',()=>{
+  const s=createInitialState();s.clock.minutes=9*60;
+  assert.equal(sendRoxyKnockChoice(s,'knock.hello'),true);
+  s.conversations[0].paused=true;
+  advanceReplyClock(s,30);
+  assert.equal(deliverPendingKnockReplies(s),0);
+  s.conversations[0].paused=false;
+  assert.deepEqual(readRoxyKnockReplyStatus(s),{phase:'composing',waitMinutes:5});
+  advanceReplyClock(s,5);assert.equal(deliverPendingKnockReplies(s),1);
 });

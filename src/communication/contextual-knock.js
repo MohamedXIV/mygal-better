@@ -43,6 +43,36 @@ function getContext(state, session) {
 }
 
 export const isRoxyAtKnock = state => readChannelAvailability(state,'roxy','knock')==='available';
+
+// Before a canonical clock advance, extend an unfinished reply's due time
+// by intervals in which Roxy cannot compose. Current schedules have hourly
+// boundaries. A completed draft stays ready, but delivery still needs access.
+// Persist the shifted notBefore in the existing canonical pending record.
+export function advanceRoxyKnockTiming(state, deltaMinutes) {
+  const s=findSession(state);
+  if (!s?.pending || s.owner!=='roxy' || !Number.isFinite(deltaMinutes)) return false;
+  let spanLeft=Math.round(deltaMinutes);
+  const start=atMinute(state);
+  if (!Number.isSafeInteger(spanLeft) || spanLeft<=0 || !Number.isSafeInteger(start) ||
+      !Number.isSafeInteger(start+spanLeft+POLICY.replyDelay)) return false;
+  let remaining=s.pending.notBefore-start;
+  if (remaining<=0) return false;
+  let cursor=start, deferred=0;
+  const snapshot={...state,clock:{...state.clock}};
+  while (spanLeft>0 && remaining>0) {
+    const minute=cursor%(24*60);
+    snapshot.clock.minutes=minute;
+    snapshot.clock.day=Math.floor(cursor/(24*60))+1;
+    const span=Math.min(spanLeft,60-minute%60);
+    if (s.paused || !isRoxyAtKnock(snapshot)) deferred+=span;
+    else remaining-=span;
+    cursor+=span;
+    spanLeft-=span;
+  }
+  if (!deferred) return false;
+  s.pending.notBefore+=deferred;
+  return true;
+}
 // A read-only projection of the canonical pending turn and live activity.
 // This is a coarse composing window, not a wall-clock typing timer.
 export function readRoxyKnockReplyStatus(state) {

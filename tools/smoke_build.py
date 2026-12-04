@@ -177,10 +177,17 @@ def main():
             open_knock()
             page.locator('[data-preply="knock.checkin"]').click()
             expect(page.locator("#knock-wait")).to_be_visible()
+            expect(page.locator("#knock-reply-status")).to_have_attribute("data-phase","waiting")
             page.reload(wait_until="load")
             page.locator("#btn-continue").click()
-            page.evaluate("window.MYGAL_TEST.advanceMinutes(60)")
+            page.evaluate("""() => {
+                const s=window.MYGAL_TEST.getState();
+                window.MYGAL_TEST.advanceMinutes(9*60-s.clock.minutes);
+            }""")
             open_knock()
+            expect(page.locator("#knock-reply-status")).to_have_attribute("data-phase","composing")
+            expect(page.locator(".os-knock-msg").filter(has_text="قلت إنك بتشتغل عشان الإيجار")).to_have_count(0)
+            page.locator("#knock-wait").click()
             expect(page.locator(".os-knock-msg").filter(has_text="قلت إنك بتشتغل عشان الإيجار")).to_have_count(1)
             page.evaluate("window.MYGAL_TEST.toggleLang()")
             open_knock()
