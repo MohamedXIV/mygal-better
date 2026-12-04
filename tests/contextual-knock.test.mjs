@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createInitialState, migrateState } from '../src/simulation/state.js';
 import { selectMemory } from '../src/narrative/social-memory.js';
 import { sendPhoneInitiative, replyToPhoneMessage, deliverPendingPhoneReplies } from '../src/communication/phone.js';
-import { knockRoxyOptions, sendRoxyKnockChoice, deliverPendingKnockReplies, isRoxyAtKnock } from '../src/communication/contextual-knock.js';
+import { knockRoxyOptions, sendRoxyKnockChoice, deliverPendingKnockReplies, isRoxyAtKnock, planRoxyKnockOutreach, initiateRoxyKnock } from '../src/communication/contextual-knock.js';
 
 const ids=s=>knockRoxyOptions(s).map(c=>c.id);
 test('Knock can mention a work claim only after the intended contact actually reads the SMS',()=>{
@@ -96,4 +96,57 @@ test('the specific read work claim is not offered as a fresh opener over and ove
   assert.equal(sendRoxyKnockChoice(s,'knock.checkin'),false);
   assert.ok(selectMemory(s.socialMemory,'roxy').beliefs.some(b=>b.key==='milo.said_working_for_rent'));
   assert.equal(selectMemory(s.socialMemory,'lumi').beliefs.length,0);
+});
+
+function finishPlayerChat(s, ending='knock.bye') {
+  s.clock.minutes=9*60;
+  const send=id=>{assert.equal(sendRoxyKnockChoice(s,id),true);s.clock.minutes+=5;assert.equal(deliverPendingKnockReplies(s),1);};
+  send('knock.hello');
+  if (ending==='knock.wrap') send('knock.stay');
+  send(ending);
+}
+test('Roxy outreach follows an actual invitation and respects opportunity, trust and cooldown',()=>{
+  const s=createInitialState();
+  s.clock.minutes=9*60;
+  assert.equal(initiateRoxyKnock(s),0);
+  finishPlayerChat(s);
+  s.clock.minutes+=119;
+  assert.equal(initiateRoxyKnock(s),0);
+  s.clock.minutes=12*60;
+  assert.equal(initiateRoxyKnock(s),0);
+  s.clock.minutes=17*60;
+  s.relationships.roxy.trust=20;
+  assert.equal(initiateRoxyKnock(s),0);
+  s.relationships.roxy.trust=60;
+  const before=structuredClone(s);
+  assert.equal(planRoxyKnockOutreach(s).selected.id,'knock.roxy.outreach.later');
+  assert.deepEqual(s,before);
+  const unread=s.maxos.chats.roxy.unread;
+  assert.equal(initiateRoxyKnock(s),1);
+  assert.equal(s.maxos.chats.roxy.unread,unread+1);
+  assert.equal(s.conversations.at(-1).initialOwner,'roxy');
+  assert.equal(s.conversations.at(-1).history[0].actor,'roxy');
+  assert.deepEqual(ids(s),['knock.stay','knock.bye']);
+  assert.equal(initiateRoxyKnock(s),0);
+  const saved=migrateState(JSON.parse(JSON.stringify(s)));
+  assert.deepEqual(ids(saved),['knock.stay','knock.bye']);
+  assert.equal(initiateRoxyKnock(saved),0);
+  assert.equal(sendRoxyKnockChoice(saved,'knock.bye'),true);
+  saved.clock.minutes+=5;
+  assert.equal(deliverPendingKnockReplies(saved),1);
+  assert.equal(saved.conversations.at(-1).owner,null);
+  saved.clock.day++;
+  assert.equal(initiateRoxyKnock(saved),0);
+  const id=s.conversations.at(-1).history[0].id;
+  assert.equal(saved.maxos.chats.roxy.msgs.filter(m=>m.id===id).length,1);
+});
+test('elapsed time alone is not a reason to initiate; live company goal can be',()=>{
+  const s=createInitialState();
+  finishPlayerChat(s,'knock.wrap');
+  s.clock.minutes=17*60;
+  assert.equal(initiateRoxyKnock(s),0);
+  s.npcNeeds.roxy.social=20;
+  assert.equal(planRoxyKnockOutreach(s).selected.id,'knock.roxy.outreach.company');
+  assert.equal(initiateRoxyKnock(s),1);
+  assert.equal(s.conversations.at(-1).history[0].audience.join(','),'milo');
 });

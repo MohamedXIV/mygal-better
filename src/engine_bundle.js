@@ -20,7 +20,7 @@ import { ensureVirtualMachine } from './computer/state.js';
 import { createAppRenderer } from './computer/app-renderer.js';
 import { createDesktopShell } from './computer/desktop-shell.js';
 import { handleMessengerRollover } from './communication/legacy-messenger.js';
-import { deliverPendingKnockReplies } from './communication/contextual-knock.js';
+import { deliverPendingKnockReplies, initiateRoxyKnock } from './communication/contextual-knock.js';
 import { canOpenApartmentConversation, openApartmentConversation, leaveApartmentConversation, apartmentConversationOptions, viewApartmentConversation, chooseApartmentTurn } from './narrative/apartment-conversation.js';
 import { dispatchStorylet, finishStorylet, validStoryletCheckpoint } from './narrative/storylet-director.js';
 
@@ -968,7 +968,7 @@ import { dispatchStorylet, finishStorylet, validStoryletCheckpoint } from './nar
   }
 
   function syncDynamicMessages() {
-    const knocked = deliverPendingKnockReplies(state);
+    const knocked = deliverPendingKnockReplies(state) + initiateRoxyKnock(state);
     const delivered = deliverPendingPhoneReplies(state);
     const added = syncStoryPhoneMessages(state) + delivered;
     for (let i = 0; i < added; i++) AudioEngine.playSfx('phone');

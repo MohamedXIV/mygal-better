@@ -33,3 +33,9 @@ export const ROXY_KNOCK_INTENTS = [
   line('knock.roxy.more.alt','knock.more','end','I keep thinking about how nice it is when we don’t have to rush through a conversation. Which is funny, because I ought to go in a minute. Catch you later?','بفكر قد إيه حلو لما مانبقاش مستعجلين وإحنا بنتكلم. والمضحك إني لازم أمشي كمان دقيقة. نتكلم بعدين؟'),
   line('knock.roxy.wrap','knock.wrap','end','Same. Go on, then. I’ll be around later.','وأنا كمان. يلا روح، نبقى نتكلم بعدين.'),
 ];
+
+// NPC-originated openers use the same session graph and CNE selection.
+export const ROXY_KNOCK_OUTREACH = [
+  {...base,id:'knock.roxy.outreach.later',act:'ask',continuity:{topic:'catch-up'},lines:{en:'Hey, you said we’d talk later. Is now a better time?',ar:'هاي، قلت نتكلم بعدين. الوقت مناسب دلوقتي؟'}},
+  {...base,id:'knock.roxy.outreach.company',act:'ask',continuity:{topic:'catch-up'},preferGoal:'seek-company',lines:{en:'Hey, you around? I could use a little company.',ar:'هاي، إنت موجود؟ نفسي في شوية ونس.'}},
+];
