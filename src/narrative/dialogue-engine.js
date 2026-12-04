@@ -139,6 +139,17 @@ return {
           ? ['أحلى حاجة في الوردية الليلية إن ثلاجات المشروبات بتنور المحل كله بنور هادي كده.', 'لو جعت الساعة 11 بالليل، فطيرة سخنة من السخان بتحل نص مشاكل الحياة.']
           : ['Best part of the night shift is how the beverage coolers light up the whole floor.', 'If hunger hits at 11 PM, a hot bun from the steamer solves half of life’s problems.'],
       };
+      if(cid==='marco'&&topic==='smalltalk'){
+        const remaining=minsUntilClose(cl.room,mins);
+        const closing=Number.isFinite(remaining)&&remaining<=90&&remaining>0;
+        const hired=state.jobs?.hired?.[cl.room]===true;
+        const workLine=closing
+          ? (ar?'آخر الوردية أصعب قرار فيها: أبدأ أنضف الجريل ولا أستنى آخر زبون؟':'The hardest decision at closing time: clean the grill now, or wait for the last customer?')
+          : hired
+            ? (ar?'نصيحة للشغل هنا: خلي الطلبات بسيطة في دماغك، طلب واحد كل مرة.':'A tip for working here: keep the orders simple in your head, one ticket at a time.')
+            : (ar?'وقت الزحمة الواحد بيحس إن كل الساعات بتجري، وبعدها الدقيقة بتبقى طويلة جدًا.':'During the rush, every hour flies by. Then one quiet minute feels like forever.');
+        cores.push(workLine);
+      }
       cores.push(...(stPools[cid] || stPools.nadia));
     }
 
