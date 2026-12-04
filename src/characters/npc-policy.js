@@ -1,4 +1,5 @@
 import { readCharacterActivity } from './presence.js';
+import { readLumiActivityPlan } from './activity-planner.js';
 import { nextStoryBeat } from '../narrative/story-sequence.js';
 
 // Canonical needs advance with world time, independent of rendering.
@@ -9,6 +10,7 @@ const RATES = Object.freeze({
   sleep:{energy:12,hunger:-2,social:-1,curiosity:0},
   rest:{energy:12,hunger:-2,social:-1,curiosity:0},
   breakfast:{energy:2,hunger:40,curiosity:0},
+  meal:{energy:2,hunger:40,curiosity:0},
   computer:{energy:-3,curiosity:1},
   engaged:{energy:-5,curiosity:-1},
   out:{energy:-5,curiosity:3},
@@ -46,6 +48,14 @@ export function wantsInitiative(state, agent, beat, roomId, globalCooldown, rng 
 export function selectSmartObject(state, ag, objs, rng = Math.random) {
   if (!objs.length) return null;
   const needs = state.npcNeeds[ag.id] || { energy: 75, hunger: 75, social: 75, curiosity: 75 };
+  if (ag.id==='lumi') {
+    const activity=readCharacterActivity(state,'lumi')?.activity;
+    const need=activity==='meal'?'hunger':activity==='rest'?'energy':null;
+    if (need) {
+      const preferred=objs.filter(o=>o.advertises===need);
+      if (preferred.length) objs=preferred;
+    }
+  }
   let best = objs[0], bestScore = -1;
   for (const o of objs) {
     const deficit = 100 - (needs[o.advertises] ?? 70);
@@ -92,11 +102,16 @@ export function advanceNpcNeeds(state, deltaMinutes) {
     for (const [actor,needs] of Object.entries(state.npcNeeds)) {
       const projected=readCharacterActivity(snapshot,actor,beat);
       if (!projected || projected.activity==='unintroduced') continue;
-      // Sheltered Lumi has a provisional home rest routine, never digital access.
-      const activity=actor==='lumi' && projected.activity==='explore' && (hour<8 || hour>=23)
-        ? 'rest' : projected.activity;
+      const activity=projected.activity;
+      // Commit the selected local activity for the interval, using the same
+      // projection as the room simulation. No decision can override an appointment.
+      if (actor==='lumi' && activity!=='story-appointment') {
+        const plan=readLumiActivityPlan(snapshot);
+        state.lumiActivityPlan=plan;
+        snapshot.lumiActivityPlan=plan;
+      }
       const rates={...BASE,...RATES[activity]};
-      if (MEAL_HOURS.has(hour) && !['sleep','rest','breakfast'].includes(activity)) rates.hunger=MEAL_RECOVERY_PER_HOUR;
+      if (MEAL_HOURS.has(hour) && !['sleep','rest','breakfast','meal'].includes(activity)) rates.hunger=MEAL_RECOVERY_PER_HOUR;
       for (const [key,rate] of Object.entries(rates)) {
         if (Number.isFinite(needs[key])) needs[key]=clampNeed(needs[key]+rate*span/MINUTES_PER_HOUR);
       }
