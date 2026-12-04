@@ -510,6 +510,80 @@ def main():
             expect(page.locator("#ambient-transcript [data-speaker=mira][data-addressee=lumi]")).to_have_count(1)
             expect(page.locator("#ambient-choices button")).to_have_count(0)
             page.locator("#m-close").click()
+            # Independent Act II fixture from the earlier real-game save. Only
+            # setup is synthetic: all conversation actions use actual UI buttons.
+            page.evaluate("""save => {
+                const s=save.state;
+                s.narrative.completedEvents=['a1_1_ordinary_day','a1_2_lumi_arrival','a1_3_house_rules',
+                    'a2_1_mira_arrival','a2_2_mira_lumi_friendship'];
+                Object.assign(s.facts,{lumi_sheltered:true,mira_visiting:true,mira_voluntarily_left:false,roxy_returned:false});
+                Object.assign(s.clock,{act:2,minutes:13*60,period:'afternoon'});
+                Object.assign(s.world,{room:'apartment_living',activePov:'milo'});
+                Object.assign(s.lumi,{state:'light',restraint:80,stability:80});
+                s.npcNeeds.lumi={energy:80,hunger:40,social:80,curiosity:80};
+                s.lumiActivityPlan=null;s.npcActivityPlans={};
+                s.storylets={queue:[],history:[],active:null};
+                delete save.scene;
+                localStorage.setItem('mygal_save_v2_auto',JSON.stringify(save));
+            }""", finished)
+            page.reload(wait_until="load")
+            page.locator("#btn-continue").click()
+            expect(page.locator("#vn-overlay")).to_be_hidden()
+            if page.locator("html").get_attribute("lang") == "ar":
+                page.evaluate("window.MYGAL_TEST.toggleLang()")
+            page.evaluate("window.MYGAL_TEST.interactWithNpc('lumi')")
+            page.locator("#mc-physical").click()
+            expect(page.locator("#lumi-physical-transcript p")).to_have_count(1)
+            expect(page.locator("#lumi-physical-transcript")).to_contain_text("first meal breakfast")
+            rel_before = page.evaluate("window.MYGAL_TEST.getState().relationships.lumi")
+            page.locator('[data-physical-choice="physical.lumi.answer"]').click()
+            expect(page.locator("#lumi-physical-transcript p")).to_have_count(3)
+            expect(page.locator('[data-physical-choice="physical.lumi.answer"]')).to_have_count(0)
+            assert page.evaluate("window.MYGAL_TEST.getState().relationships.lumi") == rel_before
+            first_id = page.evaluate("""() => window.MYGAL_TEST.getState().conversations.find(c=>c.id.startsWith('physical:lumi:')).id""")
+            page.locator("#m-close").click()
+            assert page.evaluate("""id => {
+                const s=JSON.parse(localStorage.getItem('mygal_save_v2_auto')).state;
+                const c=s.conversations.find(c=>c.id===id);
+                return c.paused&&c.history.length===3&&c.owner==='milo';
+            }""", first_id)
+            page.reload(wait_until="load")
+            page.locator("#btn-continue").click()
+            page.evaluate("window.MYGAL_TEST.interactWithNpc('lumi')")
+            expect(page.locator("#mc-physical")).to_contain_text("Continue conversation")
+            page.locator("#mc-physical").click()
+            expect(page.locator("#lumi-physical-transcript p")).to_have_count(3)
+            page.evaluate("window.MYGAL_TEST.toggleLang()")
+            expect(page.locator("html")).to_have_attribute("dir", "rtl")
+            expect(page.locator("#lumi-physical-transcript [data-speaker=milo]")).to_contain_text("عادة مش قانون")
+            page.locator('[data-physical-choice="physical.lumi.bye"]').click()
+            expect(page.locator("#lumi-physical-transcript p")).to_have_count(5)
+            expect(page.locator("#lumi-physical-choices button")).to_have_count(0)
+            page.locator("#m-close").click()
+            assert page.evaluate("""id => {
+                const s=window.MYGAL_TEST.getState();
+                const c=s.conversations.find(c=>c.id===id), events=s.socialMemory.events.filter(e=>e.kind==='physical_explanation');
+                return c.owner===null&&c.history.length===5&&events.length===1&&events[0].id===id+':answer'&&
+                    events[0].witnesses.length===2&&['milo','lumi'].every(a=>events[0].witnesses.includes(a))&&
+                    s.socialMemory.beliefs.filter(b=>b.eventId===events[0].id).length===2;
+            }""", first_id)
+            page.evaluate("window.MYGAL_TEST.advanceMinutes(61)")
+            page.evaluate("window.MYGAL_TEST.interactWithNpc('lumi')")
+            page.locator("#mc-physical").click()
+            expect(page.locator("#lumi-physical-transcript p")).to_have_count(1)
+            expect(page.locator('[data-physical-choice="physical.lumi.recall.answer"]')).to_be_visible()
+            page.evaluate("window.MYGAL_TEST.toggleLang()")
+            expect(page.locator("#lumi-physical-transcript")).to_contain_text("routine, not a rule")
+            page.locator('[data-physical-choice="physical.lumi.recall.answer"]').click()
+            expect(page.locator("#lumi-physical-transcript p")).to_have_count(3)
+            page.locator('[data-physical-choice="physical.lumi.bye"]').click()
+            page.locator("#m-close").click()
+            assert page.evaluate("""id => {
+                const s=window.MYGAL_TEST.getState(), sessions=s.conversations.filter(c=>c.id.startsWith('physical:lumi:'));
+                return sessions.length===2&&sessions[0].id===id&&sessions[1].id!==id&&sessions.every(c=>c.owner===null)&&
+                    sessions[1].history[0].contentId==='physical.lumi.breakfast.recall-open.light'&&
+                    s.socialMemory.events.filter(e=>e.kind==='physical_explanation').length===1;
+            }""", first_id)
             assert not errors, errors
             broken = browser.new_page()
             broken.route("https://**/*", lambda route: route.abort())
@@ -544,7 +618,7 @@ def main():
             expect(lab.locator("#ink-preview")).to_contain_text("Blocked: prerequisite")
             lab.close()
             browser.close()
-        print("Browser smoke passed: bundled runtimes, five modular rooms, EN/AR precompiled stories, title, RTL, new game, canvas, choice/line reload, effect non-replay, completed-scene save, MaxOS/Knock/PostDesk desktop, bilingual Roxy SMS sent after pending save/reload with Phone closed, SMS to two-turn Knock with a private claim, no Lumi phone contact, paused and resumed apartment group conversation, eligible dusk Ink storylet with saved effect, standalone offline Dialogue Lab controls")
+        print("Browser smoke passed: bundled runtimes, five modular rooms, EN/AR precompiled stories, title, RTL, new game, canvas, choice/line reload, effect non-replay, completed-scene save, MaxOS/Knock/PostDesk desktop, bilingual Roxy SMS sent after pending save/reload with Phone closed, SMS to two-turn Knock with a private claim, no Lumi phone contact, paused and resumed apartment group conversation, eligible dusk Ink storylet with saved effect, witnessed pair/trio ambient dialogue, Lumi physical answer/pause/reload/recall in EN/AR, standalone offline Dialogue Lab controls")
     finally:
         server.shutdown()
         server.server_close()

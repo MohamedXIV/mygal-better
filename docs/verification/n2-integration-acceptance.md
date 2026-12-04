@@ -19,3 +19,9 @@ Local clean extracted combined source (using previously supplied locked node_mod
 - [ ] Owner confirms that an ordinary playable day feels coherent and engaging. Document remaining rough edges and a reproducible timeline; no whole-game-route claims. Do not close #50 on automated tests alone.
 
 Known limitations: storylet and dialogue catalogs are bounded, solo Lumi conversations require exact cast, trio route remains synthetic, and full new browser scenarios have not yet been verified. Original PRs remain open until integration readiness is established.
+
+## Browser acceptance coverage follow-up
+
+Added an independent Act II save fixture to the actual Playwright smoke suite. It opens Lumi's physical chat through the game interaction menu, answers a breakfast question, checks unchanged relationship stats, pauses, reloads, resumes in Arabic, closes naturally, checks one private explanation event and two observer beliefs, advances 61 world minutes, opens a distinct recall session, switches back to English, and verifies no duplicate explanation. Fixture setup is synthetic; clicks, rendering, autosave and language switching use the real UI. The existing pair/trio fixture remains. No production code changes.
+
+Local verification after the test addition: Python syntax check, full syntax script, 204/204 unit/domain tests, standalone and Dialogue Lab builds passed. Independently exercised the fixture's domain transitions including real clock and NPC need advancement. Playwright navigation remains blocked by ERR_BLOCKED_BY_ADMINISTRATOR in this VM (including the offline HTML file); the new browser scenario has **not been executed successfully**. Run the complete pipeline at the latest #76 head in an unrestricted test VM before acceptance. No claim of browser success, pathfinding verification, owner acceptance or merge readiness.
