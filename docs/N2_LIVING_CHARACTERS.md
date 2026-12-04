@@ -34,3 +34,5 @@ Repeatable Knock sessions (#46) start with the Roxy catch-up route, using unique
 NPC outreach first slice (#47): Roxy can initiate after an earlier player-led chat, when actually reachable and willing, with a remembered invitation or a live company goal. See [outreach verification](verification/issue-47-roxy-knock-outreach.md). Full character and channel coverage remains open.
 
 World-time NPC needs (#45): the core cast now evolves across activity intervals even outside Milo's room, including overnight advances. See [verification notes](verification/issue-45-world-time-needs.md). This is a coarse simulation, not a complete autonomous activity planner.
+
+Autonomous activity first slice (#45): sheltered Lumi chooses a local hourly meal/rest/explore plan from urgent needs, with night rest and story appointment priority. See [verification notes](verification/issue-45-lumi-activity-planner.md). No new location or digital capability. Other cast schedules remain unchanged pending shared timing integration.

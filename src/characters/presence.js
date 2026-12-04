@@ -1,4 +1,5 @@
 import { nextStoryBeat } from '../narrative/story-sequence.js';
+import { readLumiActivityPlan } from './activity-planner.js';
 
 // Coarse, deterministic daily activity. Off-map locations are logical only.
 // A single activity owns location and communication reachability.
@@ -78,7 +79,7 @@ export function readCharacterActivity(state,actor,beat=nextStoryBeat(state)) {
   if (!CAST.includes(actor)) return null;
   const m=state.clock.minutes;
   let result;
-  if (actor==='lumi') result={location:state.facts.lumi_sheltered?'apartment_living':'unknown',activity:state.facts.lumi_sheltered?'explore':'unintroduced',sms:'unsupported',knock:'unsupported'};
+  if (actor==='lumi') result={location:state.facts.lumi_sheltered?'apartment_living':'unknown',activity:readLumiActivityPlan(state)?.activity??'unintroduced',sms:'unsupported',knock:'unsupported'};
   else {
     const key=actor==='roxy'?(state.facts.roxy_returned?'roxyLocal':'roxyTravel'):
       actor==='mira'?(state.facts.mira_visiting&&!state.facts.mira_voluntarily_left?'miraLocal':'miraAway'):'luca';

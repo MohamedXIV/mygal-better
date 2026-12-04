@@ -1,5 +1,6 @@
 import { createStoryletState, restoreStorylets } from '../narrative/storylet-director.js';
 import { restoreConversations } from '../narrative/conversation-session.js';
+import { restoreLumiActivityPlan } from '../characters/activity-planner.js';
 import { createSocialMemory, restoreSocialMemory } from '../narrative/social-memory.js';
 
 // Pure state domain: no browser, renderer, storage, or global mutable state.
@@ -8,6 +9,7 @@ export function createInitialState() {
     schema: 'mygal.save.v3',
     socialMemory: createSocialMemory(),
     conversations: [],
+    lumiActivityPlan: null,
     storylets: createStoryletState(),
     clock: { day: 1, period: 'morning', minutes: 510, act: 1 },
     world: { room: 'apartment_living', miloX: 372, miloY: 225, miloFacing: 'down', activePov: 'milo' },
@@ -97,6 +99,7 @@ export function migrateState(loaded) {
   }
   s.clock.minutes = ((Math.round(s.clock.minutes) % 1440) + 1440) % 1440;
   s.clock.period = periodFromMinutes(s.clock.minutes);
+  s.lumiActivityPlan=restoreLumiActivityPlan(loaded.lumiActivityPlan,s.clock);
   if (!['light', 'flicker', 'fire'].includes(s.lumi.state)) s.lumi.state = base.lumi.state;
   // Objective facts are invariant; character cover stories remain in beliefs.
   s.facts.lumi_species = base.facts.lumi_species;

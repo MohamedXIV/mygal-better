@@ -140,3 +140,44 @@ test('device reachability distinguishes sleep, busy, away and unsupported Lumi c
   assert.equal(readChannelAvailability(s,'roxy','sms',staged),'busy');
   assert.equal(readCharacterActivity(s,'roxy',staged).location,'cafe');
 });
+
+test('sheltered Lumi chooses meal, then rest, while staying physical-only and respecting story',()=>{
+  const s=createInitialState();s.facts.lumi_sheltered=true;s.clock.minutes=9*60;
+  s.npcNeeds.lumi.hunger=15;s.npcNeeds.lumi.energy=15;
+  assert.equal(readCharacterActivity(s,'lumi',null).activity,'meal');
+  assert.equal(readCharacterActivity(s,'lumi',null).location,'apartment_living');
+  assert.equal(readChannelAvailability(s,'lumi','sms',null),'unsupported');
+  assert.equal(readCharacterActivity(s,'lumi',{id:'a2_2_mira_lumi_friendship'}).activity,'story-appointment');
+  // A neutral next beat leaves local activity free.
+  advanceNpcNeeds(s,60);s.clock.minutes+=60;
+  assert.equal(s.npcNeeds.lumi.hunger,55);
+  assert.equal(readCharacterActivity(s,'lumi',null).activity,'rest');
+  advanceNpcNeeds(s,60);s.clock.minutes+=60;
+  assert.equal(s.npcNeeds.lumi.energy,29);
+  assert.equal(readCharacterActivity(s,'lumi',null).activity,'explore');
+});
+test('Lumi hourly commitment persists across mid-hour recovery, reload and partitioned advances',()=>{
+  const a=createInitialState();a.facts.lumi_sheltered=true;a.clock.minutes=9*60;
+  a.npcNeeds.lumi.hunger=29;a.npcNeeds.lumi.energy=70;
+  let b=migrateState(a);
+  advanceNpcNeeds(a,60);a.clock.minutes+=60;
+  advanceNpcNeeds(b,10);b.clock.minutes+=10;
+  assert.equal(b.lumiActivityPlan.activity,'meal');
+  b=migrateState(JSON.parse(JSON.stringify(b)));
+  assert.equal(readCharacterActivity(b,'lumi',null).activity,'meal');
+  advanceNpcNeeds(b,50);b.clock.minutes+=50;
+  for(const actor of Object.keys(a.npcNeeds)) for(const key of Object.keys(a.npcNeeds[actor]))
+    assert.ok(Math.abs(a.npcNeeds[actor][key]-b.npcNeeds[actor][key])<1e-8);
+  assert.deepEqual(a.lumiActivityPlan,b.lumiActivityPlan);
+});
+test('Lumi planner prefers reachable self-care objects and rejects malformed saved plans',()=>{
+  const s=createInitialState();s.facts.lumi_sheltered=true;s.clock.minutes=9*60;
+  s.npcNeeds.lumi.energy=10;s.npcNeeds.lumi.curiosity=0;
+  const objs=[{id:'sofa_c',advertises:'energy'},{id:'window_gaze',advertises:'curiosity'}];
+  assert.equal(selectSmartObject(s,{id:'lumi'},objs,()=>0).id,'sofa_c');
+  assert.equal(selectSmartObject(s,{id:'lumi'},[objs[1]],()=>0).id,'window_gaze');
+  s.lumiActivityPlan={hour:99999,activity:'rest'};
+  assert.equal(migrateState(s).lumiActivityPlan,null);
+  s.lumiActivityPlan={hour:9,activity:'teleport'};
+  assert.equal(migrateState(s).lumiActivityPlan,null);
+});
