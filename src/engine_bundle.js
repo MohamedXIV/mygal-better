@@ -24,6 +24,7 @@ import { syncKnockContacts, advanceKnockTiming, expireKnockSessions } from './co
 import { canOpenApartmentConversation, openApartmentConversation, leaveApartmentConversation, apartmentConversationOptions, viewApartmentConversation, chooseApartmentTurn } from './narrative/apartment-conversation.js';
 import { dispatchStorylet, finishStorylet, validStoryletCheckpoint } from './narrative/storylet-director.js';
 import { runAmbientExchange, readWitnessedAmbientExchange } from './narrative/ambient-conversation.js';
+import { ambientContinuationOptions, chooseAmbientContinuation, readAmbientContinuation } from './narrative/ambient-continuation.js';
 
 // =========================================================================
 // MYGAL v2 (Phase 1) — Core Game Engine
@@ -2884,6 +2885,28 @@ import { runAmbientExchange, readWitnessedAmbientExchange } from './narrative/am
           line.textContent=`${t('chars')[row.actor]}: ${ar?row.ar:row.en}`;
           transcript.append(line);
         }
+        const continuation=readAmbientContinuation(state,view?.id);
+        for (const row of continuation?.history ?? []) {
+          const line=document.createElement('p');
+          line.className='msg-bubble';
+          line.dataset.speaker=row.actor;
+          line.textContent=`${t('chars')[row.actor]}: ${ar?row.ar:row.en}`;
+          transcript.append(line);
+        }
+        const actions=document.createElement('div');
+        actions.id='ambient-choices';actions.className='clerk-topics';
+        for(const choice of ambientContinuationOptions(state,getNextStoryBeat(),view?.id,this._activeMainNpc)){
+          const button=document.createElement('button');
+          button.className='clerk-topic-btn';button.dataset.ambientChoice=choice.id;
+          button.textContent=ar?choice.ar:choice.en;
+          button.onclick=()=>{
+            if(choice.id==='ambient.listen'){this.closeModal();return;}
+            if(!chooseAmbientContinuation(state,getNextStoryBeat(),view.id,choice.id,this._activeMainNpc))return;
+            autoSave();this.renderModalContent('ambient-chat-modal');
+          };
+          actions.append(button);
+        }
+        panel.append(actions);
       } else if (modalId === 'group-chat-modal') {
         const ar = lang === 'ar', view = viewApartmentConversation(state);
         panel.innerHTML = `<div class="modal-hdr"><h3>${ar ? 'عند شباك الشقة' : 'By the Apartment Window'}</h3><button class="icon-btn" id="m-close">✕</button></div>
