@@ -1,5 +1,5 @@
 import { readChannelAvailability } from '../characters/presence.js';
-import { knockRoxyOptions, roxyKnockWaitMinutes, sendRoxyKnockChoice } from '../communication/contextual-knock.js';
+import { knockRoxyOptions, readRoxyKnockReplyStatus, sendRoxyKnockChoice } from '../communication/contextual-knock.js';
 import { COMPUTER_APPS } from './apps.js';
 import { ensureComputerState, ensureVirtualMachine, readVirtualFile, writeVirtualFile, openMail, setWallpaper } from './state.js';
 import { GIG_CONTRACTS, completeGig, purchaseUpgrade } from './commerce.js';
@@ -104,7 +104,15 @@ export function createAppRenderer({ getState, getLanguage, getCharacterName, adv
       const b = or.chats[bid] || or.chats.roxy;
       const contextual = bid === 'roxy';
       const choices = contextual ? knockRoxyOptions(state) : AWAY_REPLIES[bid] || [];
-      const wait = contextual ? roxyKnockWaitMinutes(state) : 0;
+      const replyStatus = contextual ? readRoxyKnockReplyStatus(state) : {phase:'idle',waitMinutes:0};
+      const wait = replyStatus.waitMinutes;
+      const replyLabels = {
+        waiting:['Waiting for Roxy to return…','في انتظار رجوع روكسي…'],
+        composing:['Roxy is composing a reply…','روكسي بتكتب رد…'],
+        paused:['Conversation paused','المحادثة متوقفة مؤقتًا'],
+        ready:['Reply pending…','الرد قيد الانتظار…'],
+      };
+      const replyLabel = replyLabels[replyStatus.phase]?.[ar?1:0];
       if (b.unread > 0) acknowledgeMessengerThread(state, bid);
       const stMap = { online: '🟢 Online', away: '🌙 Away', busy: '🎧 Busy' };
       const presenceLabels = {available:['Available','متاحة'],away:['Away','بعيدة'],busy:['Busy','مشغولة'],offline:['Offline','غير متصلة']};
@@ -120,7 +128,8 @@ export function createAppRenderer({ getState, getLanguage, getCharacterName, adv
           </div>
           <div style="display:flex;flex-direction:column;gap:4px;">
             ${choices.map((r, i) => `<button class="os-btn" data-preply="${contextual ? r.id : i}" style="text-align:left;">↩ ${ar ? r.ar : r.en}</button>`).join('')}
-            ${wait ? `<button class="os-btn" id="knock-wait">${ar ? `انتظر ${wait} دقايق` : `Wait ${wait} minutes`}</button>` : ''}
+            ${replyLabel ? `<div id="knock-reply-status" role="status" style="font-size:10px;color:#555;" data-phase="${replyStatus.phase}">${replyLabel}</div>` : ''}
+            ${wait ? `<button class="os-btn" id="knock-wait">${ar ? (wait===1?'انتظر دقيقة':`انتظر ${wait} دقايق`) : (wait===1?'Wait 1 minute':`Wait ${wait} minutes`)}</button>` : ''}
           </div>
         </div>
       </div>`;
