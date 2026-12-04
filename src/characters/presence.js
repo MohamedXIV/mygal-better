@@ -28,11 +28,11 @@ const schedules={
     row(minute(24),'roxy_home','sleep','offline','offline'),
   ],
   miraLocal:[
-    row(minute(8),'apartment_living','rest','offline','offline'),
+    row(minute(8),'apartment_mira','rest','offline','offline'),
     row(minute(12),'apartment_living','visit','available'),
     row(minute(16),'park','photography','available','offline'),
     row(minute(23),'apartment_living','visit','available'),
-    row(minute(24),'apartment_living','rest','offline','offline'),
+    row(minute(24),'apartment_mira','rest','offline','offline'),
   ],
   miraAway:[
     row(minute(8),'mira_home','sleep','offline','offline'),
@@ -70,6 +70,7 @@ const STAGED={
 const point=(x,y)=>({x,y});
 const POSITIONS={
   apartment_living:{lumi:point(284,196),mira:point(392,238),roxy:point(224,266)},
+  apartment_mira:{lumi:point(250,280),mira:point(392,280)},
   park:{mira:point(204,220),lumi:point(244,222),luca:point(244,222)},
   cafe:{roxy:point(156,238),luca:point(310,238),mira:point(344,238)},
   campus_courtyard:{luca:point(458,292)},
@@ -88,6 +89,7 @@ export function readCharacterActivity(state,actor,beat=nextStoryBeat(state)) {
     activityPlan=override?null:readHumanActivityPlan(state,actor,key,current.activity);
     result=projectHumanActivity(current,activityPlan);
   }
+  if (actor==='lumi'&&state.facts.lumi_sheltered&&result.activity==='rest') result={...result,location:'apartment_mira'};
   if (override) result={...result,location:override,activity:'story-appointment',
     sms:actor==='lumi'?'unsupported':'busy',knock:actor==='lumi'?'unsupported':'away'};
   return {actor,...result,...(activityPlan?{activityPlan}: {})};

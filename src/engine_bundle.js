@@ -57,7 +57,11 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
       rooms: {
         apartment_living: "Milo's Living Room",
         apartment_bedroom: "Milo's Bedroom",
-        apartment_hall: 'Apartment Hallway',
+        apartment_hall: 'Front Garden',
+        apartment_landing: 'Upstairs Landing',
+        apartment_mira: 'Mira’s Bedroom',
+        apartment_bathroom: 'Main Bathroom',
+        apartment_bathroom_up: 'Upstairs Bathroom',
         campus_courtyard: 'Campus Courtyard',
         cafe: 'Neighborhood Café',
         park: 'University Park',
@@ -267,7 +271,9 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
         mail_slot: 'Mail & Rent Bill',
         door_bedroom: 'To Bedroom',
         door_living: 'To Living Room',
-        door_hall: 'To Hallway',
+        door_hall: 'To Front Garden',
+        stairs_up: 'Upstairs', stairs_down: 'Downstairs', door_landing: 'To Landing',
+        door_mira: 'To Mira’s Room', door_bath: 'To Bathroom',
         door_city: 'City Map / Leave',
         notice_board: 'Notice Board',
         cafe_counter: 'Café Counter',
@@ -293,7 +299,11 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
       rooms: {
         apartment_living: 'غرفة معيشة Milo',
         apartment_bedroom: 'غرفة نوم Milo',
-        apartment_hall: 'مدخل الشقة',
+        apartment_hall: 'الحديقة الأمامية',
+        apartment_landing: 'بسطة الدور العلوي',
+        apartment_mira: 'غرفة نوم ميرا',
+        apartment_bathroom: 'الحمام الرئيسي',
+        apartment_bathroom_up: 'حمام الدور العلوي',
         campus_courtyard: 'ساحة الجامعة',
         cafe: 'مقهى الحي',
         park: 'حديقة الجامعة',
@@ -503,7 +513,9 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
         mail_slot: 'البريد وفاتورة الإيجار',
         door_bedroom: 'إلى غرفة النوم',
         door_living: 'إلى غرفة المعيشة',
-        door_hall: 'إلى المدخل',
+        door_hall: 'إلى الحديقة الأمامية',
+        stairs_up: 'إلى الدور العلوي', stairs_down: 'إلى الدور الأرضي', door_landing: 'إلى البسطة',
+        door_mira: 'إلى غرفة ميرا', door_bath: 'إلى الحمام',
         door_city: 'خريطة المدينة / خروج',
         notice_board: 'لوحة الإعلانات',
         cafe_counter: 'طاولة القهوة',
@@ -637,6 +649,7 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
     apartment_living:  { open: 0, close: 1440, alwaysOpen: true, home: true },
     apartment_bedroom: { open: 0, close: 1440, alwaysOpen: true, home: true },
     apartment_hall:    { open: 0, close: 1440, alwaysOpen: true, home: true },
+    ...Object.fromEntries(['apartment_landing','apartment_mira','apartment_bathroom','apartment_bathroom_up'].map(id=>[id,{open:0,close:1440,alwaysOpen:true,home:true}])),
     corner_mart:       { open: 0, close: 1440, alwaysOpen: true, is24h: true },
     cafe:              { open: 420, close: 1200 },  // 07:00 AM - 08:00 PM
     fast_food_diner:   { open: 660, close: 1380 },  // 11:00 AM - 11:00 PM
@@ -646,7 +659,7 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
   };
 
   const TOWN_NODES = {
-    apartment:        { id: 'apartment', room: 'apartment_living', x: 16, y: 26, icon: '🏠', homeRooms: ['apartment_living', 'apartment_bedroom', 'apartment_hall'] },
+    apartment:        { id: 'apartment', room: 'apartment_hall', x: 16, y: 26, icon: '🏠', homeRooms: Object.keys(VENUE_HOURS).filter(id=>VENUE_HOURS[id].home) },
     cafe:             { id: 'cafe', room: 'cafe', x: 42, y: 28, icon: '☕' },
     corner_mart:      { id: 'corner_mart', room: 'corner_mart', x: 66, y: 24, icon: '🛒' },
     fast_food_diner:  { id: 'fast_food_diner', room: 'fast_food_diner', x: 28, y: 70, icon: '🍔' },
@@ -1013,8 +1026,9 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
         { id: 'kitchen', x: 522, y: 152, openModal: 'kitchen-modal', needCat: 'food' },
         { id: 'window', x: 280, y: 128, knot: 'inspect_window' },
         { id: 'bookshelf', x: 126, y: 132, knot: 'inspect_bookshelf' },
-        { id: 'door_bedroom', x: 130, y: 223, toRoom: 'apartment_bedroom', destX: 492, destY: 226 },
-        { id: 'door_hall', x: 320, y: 342, toRoom: 'apartment_hall', destX: 320, destY: 152 },
+        { id: 'stairs_up', x: 52, y: 140, toRoom: 'apartment_landing', destX: 320, destY: 294 },
+        { id: 'door_bath', x: 422, y: 140, toRoom: 'apartment_bathroom', destX: 320, destY: 290 },
+        { id: 'door_hall', x: 320, y: 342, toRoom: 'apartment_hall', destX: 320, destY: 172 },
       ],
     },
     apartment_bedroom: {
@@ -1024,18 +1038,42 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
       interactables: [
         { id: 'bed', x: 134, y: 278, openModal: 'sleep-modal', needCat: 'rest' },
         { id: 'pc', x: 504, y: 204, openModal: 'pc-modal' },
-        { id: 'door_living', x: 576, y: 342, toRoom: 'apartment_living', destX: 58, destY: 146 },
+        { id: 'door_landing', x: 576, y: 342, toRoom: 'apartment_landing', destX: 125, destY: 175 },
       ],
     },
     apartment_hall: {
       music: 'home',
       bounds: { x1: 40, y1: 134, x2: 600, y2: 346 },
-      colliders: [{ x: 428, y: 112, w: 114, h: 34 }],
+      colliders: [],
       interactables: [
         { id: 'door_living', x: 320, y: 138, toRoom: 'apartment_living', destX: 320, destY: 320 },
         { id: 'mail_slot', x: 144, y: 146, openModal: 'rent-modal' },
         { id: 'door_city', x: 320, y: 336, openTravel: true },
       ],
+    },
+    apartment_landing: {
+      music: 'home', bounds: { x1: 24, y1: 126, x2: 616, y2: 348 }, colliders: [],
+      interactables: [
+        { id: 'door_bedroom', x: 125, y: 138, toRoom: 'apartment_bedroom', destX: 576, destY: 302 },
+        { id: 'door_mira', x: 320, y: 138, toRoom: 'apartment_mira', destX: 320, destY: 300 },
+        { id: 'door_bath', x: 515, y: 138, toRoom: 'apartment_bathroom_up', destX: 320, destY: 290 },
+        { id: 'stairs_down', x: 320, y: 336, toRoom: 'apartment_living', destX: 52, destY: 150 },
+      ],
+    },
+    apartment_mira: {
+      music: 'quiet_night', bounds: { x1: 24, y1: 126, x2: 616, y2: 348 },
+      colliders: [{ x: 74, y: 148, w: 120, h: 122 }, { x: 438, y: 134, w: 132, h: 54 }],
+      interactables: [{ id: 'door_landing', x: 320, y: 336, toRoom: 'apartment_landing', destX: 320, destY: 175 }],
+    },
+    apartment_bathroom: {
+      music: 'home', bounds: { x1: 24, y1: 126, x2: 616, y2: 348 },
+      colliders: [{ x: 54, y: 142, w: 184, h: 100 }, { x: 450, y: 134, w: 114, h: 64 }],
+      interactables: [{ id: 'door_living', x: 320, y: 336, toRoom: 'apartment_living', destX: 422, destY: 155 }],
+    },
+    apartment_bathroom_up: {
+      music: 'home', bounds: { x1: 24, y1: 126, x2: 616, y2: 348 },
+      colliders: [{ x: 54, y: 142, w: 184, h: 100 }, { x: 450, y: 134, w: 114, h: 64 }],
+      interactables: [{ id: 'door_landing', x: 320, y: 336, toRoom: 'apartment_landing', destX: 515, destY: 175 }],
     },
     campus_courtyard: {
       music: 'campus',
@@ -1291,7 +1329,7 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
     getLightingKey() { const p = state.clock.period; return (p === 'morning' || p === 'afternoon') ? 'day' : (p === 'evening' ? 'dusk' : 'night'); },
     canStandAt(roomId, nx, ny) {
       const r = ROOM_DATA[roomId]; if (!r) return true;
-      const modRoom = (window.MYGAL_MODULAR && window.MYGAL_MODULAR.rooms && window.MYGAL_MODULAR.rooms[roomId]);
+      const modRoom = !VENUE_HOURS[roomId]?.home && (window.MYGAL_MODULAR && window.MYGAL_MODULAR.rooms && window.MYGAL_MODULAR.rooms[roomId]);
       if (modRoom && modRoom.layout && modRoom.layout.walk_trapezoid) {
         const tz = modRoom.layout.walk_trapezoid;
         if (ny < tz.top_y || ny > tz.bot_y) return false;
@@ -1827,7 +1865,7 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
           const period = self.getLightingKey(); // 'day' | 'dusk' | 'night'
           this.clearModularAndLights();
 
-          const modRoom = (MODULAR.rooms || {})[roomId];
+          const modRoom = !VENUE_HOURS[roomId]?.home && (MODULAR.rooms || {})[roomId];
           const useModular = Boolean(modRoom && this.textures.exists(`mod_shell_${roomId}`));
 
           if (useModular) {
@@ -2584,7 +2622,7 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
         const renderTownMap = () => {
           const nodeList = Object.values(TOWN_NODES);
           const selNode = TOWN_NODES[selectedNodeId] || TOWN_NODES.apartment;
-          const targetRoom = selNode.homeRooms ? (selNode.homeRooms.includes(curRoom) ? curRoom : 'apartment_living') : selNode.room;
+          const targetRoom = selNode.homeRooms ? (selNode.homeRooms.includes(curRoom) ? curRoom : selNode.room) : selNode.room;
           const travelMins = calcTravelMinutes(curRoom, targetRoom);
           const arrivalMins = (curMins + travelMins) % 1440;
           const statusNow = getVenueStatus(targetRoom, curMins);

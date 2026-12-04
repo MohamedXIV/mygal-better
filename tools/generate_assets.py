@@ -260,6 +260,13 @@ def build_apartment_living(period):
     draw_lamp(d, 396, 102, period)
     px_rect(d, 276, 336, 88, 22, (164, 126, 88), (94, 68, 44))
     px_rect(d, 284, 342, 72, 10, (186, 148, 106))
+    # Replace the old ground-floor bedroom door with an internal staircase.
+    px_rect(d, 24, 24, 56, 100, (96, 70, 48))
+    for y in range(28, 122, 12):
+        px_box_3d(d, 27, y, 50, 12, 4, (186, 146, 104), (134, 100, 68))
+    px_rect(d, 398, 24, 48, 100, (120, 88, 60), (70, 52, 36))
+    px_rect(d, 402, 29, 40, 91, (168, 132, 96))
+    px_rect(d, 434, 78, 4, 6, (230, 198, 126))
     return apply_period_tint(img, period, lamp_spots=[(406, 120, 140), (64, 165, 90), (540, 130, 110)])
 
 
@@ -294,6 +301,66 @@ def build_apartment_bedroom(period):
     draw_potted_plant(d, 584, 104)
     px_rect(d, 540, 336, 76, 22, (164, 126, 88), (94, 68, 44))
     return apply_period_tint(img, period, lamp_spots=[(220, 140, 130), (502, 118, 100)])
+
+
+def build_front_garden(period):
+    img = Image.new("RGB", (640, 360), (104, 142, 106))
+    d = ImageDraw.Draw(img)
+    px_rect(d, 0, 0, 640, 130, (204, 187, 159))
+    for y in range(8, 130, 18):
+        d.line([(0, y), (640, y)], fill=(188, 168, 141))
+    px_rect(d, 274, 24, 92, 106, (118, 86, 58), (66, 46, 30))
+    px_rect(d, 282, 32, 76, 98, (158, 120, 82))
+    px_rect(d, 346, 80, 6, 8, (220, 192, 118))
+    px_rect(d, 126, 100, 36, 26, (82, 88, 92), (48, 54, 58))
+    draw_tile_floor(d, 266, 130, 108, 230, (186, 184, 166), (170, 170, 154), tile_s=18)
+    rng = random.Random(32)
+    for _ in range(320):
+        x, y = rng.randrange(24, 616), rng.randrange(138, 348)
+        if x < 260 or x > 380:
+            px_rect(d, x, y, 3, 2, (88, 126, 84))
+    return apply_period_tint(img, period, lamp_spots=[(320, 150, 120)])
+
+
+def build_landing(period):
+    img = Image.new("RGB", (640, 360), (224, 218, 204))
+    d = ImageDraw.Draw(img)
+    draw_wood_planks(d, 0, 124, 640, 236, (176, 136, 94), seed=42)
+    for x in (125, 320, 515):
+        px_rect(d, x-34, 28, 68, 96, (118, 86, 58), (66, 46, 30))
+        px_rect(d, x-29, 34, 58, 90, (158, 120, 82))
+        px_rect(d, x+20, 80, 4, 6, (220, 192, 118))
+    for y in range(322, 360, 7):
+        px_box_3d(d, 282, y, 76, 7, 3, (184, 146, 104), (130, 96, 66))
+    return apply_period_tint(img, period, lamp_spots=[(320, 110, 160)])
+
+
+def build_mira_room(period):
+    img = Image.new("RGB", (640, 360), (224, 218, 204))
+    d = ImageDraw.Draw(img)
+    draw_wood_planks(d, 0, 124, 640, 236, (176, 136, 94), seed=43)
+    draw_sky_window(d, 260, 24, 120, 68, period, city=True, seed=304)
+    px_box_3d(d, 74, 148, 120, 122, 16, (132, 94, 62), (108, 76, 48))
+    px_rect(d, 80, 162, 108, 96, (236, 234, 226))
+    px_rect(d, 80, 192, 108, 68, (154, 174, 142))
+    px_rect(d, 90, 168, 88, 20, (246, 244, 238))
+    px_box_3d(d, 438, 134, 132, 54, 12, (168, 126, 84), (134, 96, 62))
+    px_rect(d, 450, 140, 26, 16, (88, 120, 150))
+    px_rect(d, 282, 330, 76, 24, (164, 126, 88))
+    return apply_period_tint(img, period, lamp_spots=[(320, 130, 160)])
+
+
+def build_bathroom(period, upstairs=False):
+    img = Image.new("RGB", (640, 360), (210, 222, 219))
+    d = ImageDraw.Draw(img)
+    draw_tile_floor(d, 0, 124, 640, 236, (213, 221, 216), (192, 206, 202), tile_s=20)
+    px_box_3d(d, 54, 142, 184, 100, 20, (240, 242, 238), (183, 200, 197), (98, 126, 125))
+    px_rect(d, 68, 152, 156, 65, (186, 210, 212), (125, 158, 162))
+    px_box_3d(d, 450, 134, 114, 64, 18, (238, 241, 239), (171, 193, 190), (98, 126, 125))
+    px_rect(d, 478, 138, 56, 20, (180, 207, 209))
+    px_rect(d, 470, 34, 76, 62, (165, 196, 203), (110, 146, 150))
+    px_rect(d, 282, 330, 76, 24, (130, 154, 148) if upstairs else (118, 146, 158))
+    return apply_period_tint(img, period, lamp_spots=[(320, 130, 160)])
 
 
 def build_apartment_hall(period):
@@ -682,7 +749,11 @@ def main():
     room_builders = {
         "apartment_living": build_apartment_living,
         "apartment_bedroom": build_apartment_bedroom,
-        "apartment_hall": build_apartment_hall,
+        "apartment_hall": build_front_garden,
+        "apartment_landing": build_landing,
+        "apartment_mira": build_mira_room,
+        "apartment_bathroom": build_bathroom,
+        "apartment_bathroom_up": lambda period: build_bathroom(period, upstairs=True),
         "campus_courtyard": build_campus_courtyard,
         "cafe": build_cafe,
         "park": build_park,
