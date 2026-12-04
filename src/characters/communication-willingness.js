@@ -12,3 +12,13 @@ export function readRoxyKnockWillingness(state) {
     return {willing:false,reason:'self-care'};
   return {willing:true,reason:null};
 }
+
+const MIRA_MILO_KNOCK=Object.freeze({minimumTrust:25,minimumCloseness:25,urgentNeed:20});
+export function readMiraKnockWillingness(state) {
+  const {trust,closeness}=state.relationships.mira;
+  const {energy,hunger}=state.npcNeeds.mira;
+  const p=MIRA_MILO_KNOCK;
+  if(trust<p.minimumTrust || closeness<p.minimumCloseness) return {willing:false,reason:'space'};
+  if(energy<p.urgentNeed || hunger<p.urgentNeed) return {willing:false,reason:'self-care'};
+  return {willing:true,reason:null};
+}

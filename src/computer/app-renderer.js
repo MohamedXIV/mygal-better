@@ -1,5 +1,5 @@
 import { readChannelAvailability } from '../characters/presence.js';
-import { knockRoxyOptions, readRoxyKnockReplyStatus, sendRoxyKnockChoice, readRoxyKnockClosure, deferRoxyKnockSession } from '../communication/contextual-knock.js';
+import { getContextualKnock } from '../communication/contextual-knock.js';
 import { COMPUTER_APPS } from './apps.js';
 import { ensureComputerState, ensureVirtualMachine, readVirtualFile, writeVirtualFile, openMail, setWallpaper } from './state.js';
 import { GIG_CONTRACTS, completeGig, purchaseUpgrade } from './commerce.js';
@@ -102,17 +102,18 @@ export function createAppRenderer({ getState, getLanguage, getCharacterName, adv
     } else if (w.appId === 'knock') {
       const bid = w.state.buddy || 'roxy';
       const b = or.chats[bid] || or.chats.roxy;
-      const contextual = bid === 'roxy';
-      const choices = contextual ? knockRoxyOptions(state) : AWAY_REPLIES[bid] || [];
-      const replyStatus = contextual ? readRoxyKnockReplyStatus(state) : {phase:'idle',waitMinutes:0};
+      const contact = getContextualKnock(bid);
+      const contextual = !!contact;
+      const choices = contact ? contact.options(state) : AWAY_REPLIES[bid] || [];
+      const replyStatus = contact ? contact.readReplyStatus(state) : {phase:'idle',waitMinutes:0};
       const wait = replyStatus.waitMinutes;
-      const closure = contextual ? readRoxyKnockClosure(state) : {canDefer:false,reason:null};
+      const closure = contact ? contact.readClosure(state) : {canDefer:false,reason:null};
       const closureLabels={idle:['Previous conversation ended after inactivity.','المحادثة السابقة انتهت بعد فترة من عدم الرد.'],
         'player-deferred':['Conversation set aside.','أجلت المحادثة لوقت تاني.']};
       const closureLabel=closureLabels[closure.reason]?.[ar?1:0];
       const replyLabels = {
-        waiting:['Waiting for Roxy to return…','في انتظار رجوع روكسي…'],
-        composing:['Roxy is composing a reply…','روكسي بتكتب رد…'],
+        waiting:[`Waiting for ${getCharacterName(bid)} to return…`,bid==='roxy'?'في انتظار رجوع روكسي…':'في انتظار رجوع ميرا…'],
+        composing:[`${getCharacterName(bid)} is composing a reply…`,bid==='roxy'?'روكسي بتكتب رد…':'ميرا بتكتب رد…'],
         paused:['Conversation paused','المحادثة متوقفة مؤقتًا'],
         ready:['Reply pending…','الرد قيد الانتظار…'],
       };
@@ -120,11 +121,11 @@ export function createAppRenderer({ getState, getLanguage, getCharacterName, adv
       if (b.unread > 0) acknowledgeMessengerThread(state, bid);
       const stMap = { online: '🟢 Online', away: '🌙 Away', busy: '🎧 Busy' };
       const presenceLabels = {available:['Available','متاحة'],away:['Away','بعيدة'],busy:['Busy','مشغولة'],offline:['Offline','غير متصلة']};
-      const roxyStatus = presenceLabels[readChannelAvailability(state,'roxy','knock')] ?? presenceLabels.offline;
+      const contactStatus = id=>presenceLabels[readChannelAvailability(state,id,'knock')] ?? presenceLabels.offline;
       body.innerHTML = `<div class="os-knock-grid">
         <div style="border-right:1px solid #c5bfb0;padding-right:6px;display:flex;flex-direction:column;gap:5px;">
           <button class="os-btn" id="pl-status">${stMap[or.status] || stMap.online}</button>
-          ${Object.entries(or.chats).map(([id, c]) => `<button class="os-btn" data-pbud="${id}" style="text-align:left;${id === bid ? 'background:#fff;border-color:#2b5c78;' : ''}" >${getCharacterName(id)}${id==='roxy' ? (' · '+roxyStatus[ar?1:0]) : ''}${c.unread > 0 ? ` (${c.unread})` : ''}<div style="font-size:10px;color:#555;font-weight:400;">${ar ? c.awayAr : c.awayEn}</div></button>`).join('')}
+          ${Object.entries(or.chats).map(([id, c]) => `<button class="os-btn" data-pbud="${id}" style="text-align:left;${id === bid ? 'background:#fff;border-color:#2b5c78;' : ''}" >${getCharacterName(id)}${getContextualKnock(id) ? (' · '+contactStatus(id)[ar?1:0]) : ''}${c.unread > 0 ? ` (${c.unread})` : ''}<div style="font-size:10px;color:#555;font-weight:400;">${ar ? c.awayAr : c.awayEn}</div></button>`).join('')}
         </div>
         <div style="display:flex;flex-direction:column;height:100%;">
           <div style="flex:1;overflow-y:auto;background:#fff;border:1px solid #b5afa0;padding:8px;margin-bottom:6px;">
@@ -146,7 +147,7 @@ export function createAppRenderer({ getState, getLanguage, getCharacterName, adv
       body.querySelectorAll('[data-pbud]').forEach((el) => el.addEventListener('click', () => { w.state.buddy = el.dataset.pbud; this.renderDesktop(); }));
       body.querySelectorAll('[data-preply]').forEach((el) => el.addEventListener('click', () => {
         const sent = contextual
-          ? sendRoxyKnockChoice(state, el.dataset.preply)
+          ? contact.sendChoice(state, el.dataset.preply)
           : sendLegacyMessengerReply(state, bid, Number(el.dataset.preply), advanceMinutes);
         if (!sent) return;
         playSound('ui');
@@ -154,7 +155,7 @@ export function createAppRenderer({ getState, getLanguage, getCharacterName, adv
         this.renderDesktop();
       }));
       body.querySelector('#knock-defer')?.addEventListener('click', () => {
-        if (!deferRoxyKnockSession(state)) return;
+        if (!contact?.deferSession(state)) return;
         autoSave();
         this.renderDesktop();
       });

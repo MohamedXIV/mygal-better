@@ -20,7 +20,7 @@ import { ensureVirtualMachine } from './computer/state.js';
 import { createAppRenderer } from './computer/app-renderer.js';
 import { createDesktopShell } from './computer/desktop-shell.js';
 import { handleMessengerRollover } from './communication/legacy-messenger.js';
-import { deliverPendingKnockReplies, initiateRoxyKnock, advanceRoxyKnockTiming, expireRoxyKnockSession } from './communication/contextual-knock.js';
+import { syncKnockContacts, advanceKnockTiming, expireKnockSessions } from './communication/contextual-knock.js';
 import { canOpenApartmentConversation, openApartmentConversation, leaveApartmentConversation, apartmentConversationOptions, viewApartmentConversation, chooseApartmentTurn } from './narrative/apartment-conversation.js';
 import { dispatchStorylet, finishStorylet, validStoryletCheckpoint } from './narrative/storylet-director.js';
 
@@ -723,7 +723,7 @@ import { dispatchStorylet, finishStorylet, validStoryletCheckpoint } from './nar
   function advanceMinutes(deltaMins, opts = {}) {
     const prevLight = getLightingPeriod();
     const prevRoster = getActiveNPCsForRoom(state.world.room).map(n=>n.id).join(',');
-    const timingChanged = advanceRoxyKnockTiming(state, deltaMins);
+    const timingChanged = advanceKnockTiming(state, deltaMins);
     advanceNpcNeeds(state, deltaMins);
     const daysAdded = advanceClock(state, deltaMins);
     if (daysAdded > 0) handleDayRolloverMessages();
@@ -972,8 +972,8 @@ import { dispatchStorylet, finishStorylet, validStoryletCheckpoint } from './nar
   }
 
   function syncDynamicMessages() {
-    const expired = expireRoxyKnockSession(state);
-    const knocked = deliverPendingKnockReplies(state) + initiateRoxyKnock(state);
+    const expired = expireKnockSessions(state);
+    const knocked = syncKnockContacts(state);
     const delivered = deliverPendingPhoneReplies(state);
     const added = syncStoryPhoneMessages(state) + delivered;
     for (let i = 0; i < added; i++) AudioEngine.playSfx('phone');
@@ -2746,7 +2746,7 @@ import { dispatchStorylet, finishStorylet, validStoryletCheckpoint } from './nar
           const overslept = state.needs.mood < 35 || (state.needs.mood < 55 && Math.random() < 0.35);
           const wakeMinute = overslept ? 750 : 480;
           const elapsed = 1440 - state.clock.minutes + wakeMinute;
-          advanceRoxyKnockTiming(state, elapsed);
+          advanceKnockTiming(state, elapsed);
           advanceNpcNeeds(state, elapsed);
           state.clock.day += 1;
           state.clock.minutes = wakeMinute; state.clock.period = periodFromMinutes(state.clock.minutes);
