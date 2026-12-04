@@ -31,6 +31,8 @@ export const ROXY_KNOCK_INTENTS = [
   line('knock.roxy.bye','knock.bye','end','Deal. Go do your thing, I’ll catch you later.','اتفقنا. روح خلّص اللي وراك ونبقى نتكلم بعدين.'),
   line('knock.roxy.more','knock.more','end','Honestly? I’d love an afternoon with absolutely nothing on the calendar. Anyway, I should get back to things. Talk soon, okay?','نفسي في يوم بعد الضهر مفيش ورايا فيه ولا حاجة. المهم، لازم أرجع للي ورايا. نتكلم قريب، ماشي؟'),
   line('knock.roxy.more.alt','knock.more','end','I keep thinking about how nice it is when we don’t have to rush through a conversation. Which is funny, because I ought to go in a minute. Catch you later?','بفكر قد إيه حلو لما مانبقاش مستعجلين وإحنا بنتكلم. والمضحك إني لازم أمشي كمان دقيقة. نتكلم بعدين؟'),
+  line('knock.roxy.more.song','knock.more','end','I need a title for a song I haven’t written yet. Three Chords and a Very Expensive Sandwich, maybe? Anyway, I’d better go. Talk soon!','محتاجة عنوان لأغنية لسه مكتبتهاش. تلات كوردات وساندوتش غالي جدًا مثلًا؟ المهم لازم أمشي. نتكلم قريب!'),
+  line('knock.roxy.more.playlist','knock.more','end','I’m trying to make a playlist for doing absolutely nothing. It’s turning into a surprisingly demanding project. I’ll get back to it. Later!','بحاول أعمل بلاي ليست للقعدة من غير ما أعمل أي حاجة. الموضوع طلع مشروع محتاج مجهود بشكل غريب. هكملها بقى. أشوفك بعدين!'),
   line('knock.roxy.wrap','knock.wrap','end','Same. Go on, then. I’ll be around later.','وأنا كمان. يلا روح، نبقى نتكلم بعدين.'),
 ];
 
