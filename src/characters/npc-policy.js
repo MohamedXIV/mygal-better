@@ -68,6 +68,8 @@ export function satisfyNpcNeed(n, object, dt) {
   n[key] = clampNeed((n[key] ?? 70) + dt * SATISFACTION_PER_SECOND);
 }
 
-export function rewardNpcSocial(n) {
-  if (n) n.social = clampNeed(n.social + 30);
+export function rewardNpcSocial(n, amount=30) {
+  if (Number.isFinite(n?.social) && Number.isFinite(amount) && amount>0) {
+    n.social = clampNeed(n.social + amount);
+  }
 }

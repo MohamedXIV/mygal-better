@@ -8,11 +8,11 @@ export const ROXY_KNOCK_CHOICES = {
     {id:'knock.day',en:'How’s your day going?',ar:'يومك عامل إيه؟',repeatOnly:true,nextStage:'followup'},
   ],
   followup: [
-    {id:'knock.stay',en:'Yeah, I can stay a bit.',ar:'آه، أقدر أقعد شوية.',nextStage:'continuation'},
+    {id:'knock.stay',en:'Yeah, I can stay a bit.',ar:'آه، أقدر أقعد شوية.',nextStage:'continuation',socialFulfillment:5},
     {id:'knock.bye',en:'Not right now. Talk later?',ar:'مش دلوقتي. نتكلم بعدين؟',nextStage:null},
   ],
   continuation: [
-    {id:'knock.more',en:'So, what’s been on your mind today?',ar:'طب إيه اللي شاغل بالك النهارده؟',nextStage:null},
+    {id:'knock.more',en:'So, what’s been on your mind today?',ar:'طب إيه اللي شاغل بالك النهارده؟',nextStage:null,socialFulfillment:3},
     {id:'knock.wrap',en:'I should get going, actually. It was nice talking.',ar:'أنا لازم أمشي بقى. حلو إننا اتكلمنا.',nextStage:null},
   ],
 };

@@ -199,8 +199,13 @@ def main():
             assert page.locator('[data-preply="knock.checkin"]').count() == 0
             page.locator('[data-preply="knock.day"]').click()
             page.locator("#knock-wait").click()
+            before_social = page.evaluate("window.MYGAL_TEST.getState().npcNeeds.roxy.social")
             page.locator('[data-preply="knock.stay"]').click()
+            assert page.evaluate("window.MYGAL_TEST.getState().npcNeeds.roxy.social") == before_social
             page.locator("#knock-wait").click()
+            after_social = page.evaluate("window.MYGAL_TEST.getState().npcNeeds.roxy.social")
+            # Net recovery includes a small world-time decay once #55 is integrated.
+            assert 4.5 <= after_social - before_social <= 5.01
             page.locator('[data-preply="knock.more"]').click()
             page.reload(wait_until="load")
             page.locator("#btn-continue").click()
