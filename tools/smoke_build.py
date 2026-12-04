@@ -476,6 +476,10 @@ def main():
             expect(page.locator("#ambient-transcript [data-speaker=milo]")).to_have_count(0)
             page.evaluate("window.MYGAL_TEST.toggleLang()")
             expect(page.locator("#ambient-transcript [data-speaker=roxy]")).to_contain_text("بتحبي")
+            page.locator('[data-ambient-choice="ambient.comment"]').click()
+            expect(page.locator("#ambient-transcript [data-speaker=milo]")).to_have_count(1)
+            expect(page.locator("#ambient-transcript [data-speaker=lumi][data-addressee=roxy]")).to_have_count(2)
+            expect(page.locator("#ambient-choices button")).to_have_count(0)
             page.locator("#m-close").click()
             assert not errors, errors
             broken = browser.new_page()

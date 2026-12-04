@@ -2882,7 +2882,9 @@ import { ambientContinuationOptions, chooseAmbientContinuation, readAmbientConti
           const line=document.createElement('p');
           line.className='msg-bubble';
           line.dataset.speaker=row.actor;
-          line.textContent=`${t('chars')[row.actor]}: ${ar?row.ar:row.en}`;
+          if(row.addressee)line.dataset.addressee=row.addressee;
+          const recipient=row.addressee? ` → ${t('chars')[row.addressee]}`:'';
+          line.textContent=`${t('chars')[row.actor]}${recipient}: ${ar?row.ar:row.en}`;
           transcript.append(line);
         }
         const continuation=readAmbientContinuation(state,view?.id);
@@ -2890,7 +2892,9 @@ import { ambientContinuationOptions, chooseAmbientContinuation, readAmbientConti
           const line=document.createElement('p');
           line.className='msg-bubble';
           line.dataset.speaker=row.actor;
-          line.textContent=`${t('chars')[row.actor]}: ${ar?row.ar:row.en}`;
+          if(row.addressee)line.dataset.addressee=row.addressee;
+          const recipient=row.addressee? ` → ${t('chars')[row.addressee]}`:'';
+          line.textContent=`${t('chars')[row.actor]}${recipient}: ${ar?row.ar:row.en}`;
           transcript.append(line);
         }
         const actions=document.createElement('div');

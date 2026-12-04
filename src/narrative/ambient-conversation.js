@@ -5,7 +5,7 @@ import { buildDialogueContext,resolveIntent } from './intent-resolver.js';
 import { recordEvent } from './social-memory.js';
 import { rewardNpcSocial } from '../characters/npc-policy.js';
 
-import { SOUND_INTENTS,PHOTO_INTENTS,QUIET_INTENTS,ROUTINE_INTENTS } from './ambient-intents.js';
+import { SOUND_INTENTS,PHOTO_INTENTS,QUIET_INTENTS,ROUTINE_INTENTS,SHARED_SPACE_INTENTS } from './ambient-intents.js';
 
 const ROOM='apartment_living';
 const POLICY=Object.freeze({gap:180,socialReward:4});
@@ -15,10 +15,13 @@ const ROUTES=[
     topics:[{id:'small-sounds',intents:SOUND_INTENTS},{id:'little-details',intents:PHOTO_INTENTS}]},
   {id:'roxy-lumi',pair:['roxy','lumi'],eligible:s=>s.facts.roxy_returned&&s.narrative.completedEvents.includes('a3_1_roxy_returns'),
     topics:[{id:'quiet-company',intents:QUIET_INTENTS},{id:'ordinary-routines',intents:ROUTINE_INTENTS}]},
+  {id:'mira-roxy-lumi',pair:['mira','roxy','lumi'],eligible:s=>s.facts.mira_visiting&&!s.facts.mira_voluntarily_left&&s.facts.roxy_returned&&
+    ['a2_1_mira_arrival','a3_1_roxy_returns'].every(id=>s.narrative.completedEvents.includes(id)),
+    topics:[{id:'shared-space',intents:SHARED_SPACE_INTENTS}]},
 ];
 export const AMBIENT_INTENTS=ROUTES.flatMap(r=>r.topics.flatMap(t=>t.intents));
 const prefix=r=>'ambient:'+r.id+':';
-const routeFor=c=>c.channel==='in_person'&&ROUTES.find(r=>c.id.startsWith(prefix(r))&&r.topics.some(t=>t.id===c.topic)&&r.pair.every(a=>c.participants.includes(a)));
+const routeFor=c=>c.channel==='in_person'&&ROUTES.find(r=>c.id.startsWith(prefix(r))&&r.topics.some(t=>t.id===c.topic)&&c.participants.filter(a=>a!=='milo').length===r.pair.length&&r.pair.every(a=>c.participants.includes(a)));
 const sessions=s=>s.conversations.filter(c=>routeFor(c));
 function speak(state,s,intents,nextOwner,addressee) {
   const actor=s.owner,history=s.history;
@@ -44,11 +47,15 @@ export function runAmbientExchange(state,beat,{attentive=false}={}) {
   if(inRoom&&(!attentive||state.world.activePov!=='milo')) return false;
   const participants=inRoom?[...pair,'milo']:[...pair];
   // Topic rotation depends on persisted completed exchanges, not real time or reload.
-  const count=prior.filter(c=>routeFor(c)===route&&c.owner===null&&c.history.length===2).length;
+  const count=prior.filter(c=>routeFor(c)===route&&c.owner===null&&c.history.length===route.pair.length).length;
   const topic=route.topics[count%route.topics.length];
-  const [first,second]=pair;
+  const first=pair[0];
   const s=createConversation({id,channel:'in_person',topic:topic.id,participants,owner:first});
-  if(!s||!speak(state,s,topic.intents,second,second)||!speak(state,s,topic.intents,null,first)) return false;
+  if(!s)return false;
+  for(let i=0;i<pair.length;i++){
+    const next=pair[i+1]??null,addressee=next??pair[i-1];
+    if(!speak(state,s,topic.intents,next,addressee))return false;
+  }
   if(!recordEvent(state.socialMemory,{id:id+':heard',kind:'ambient_conversation',actor:first,
     day:state.clock.day,minute:state.clock.minutes,location:ROOM,participants,witnesses:participants,assertion:null})) return false;
   state.conversations.push(s);
