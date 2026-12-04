@@ -55,7 +55,7 @@ const instrumented = legacySource.replace(seam, `  window.__baseline = {
     createInitialState, migrateState, applyEffect, addMemory, syncDynamicMessages,
     getNextStoryBeat, saveToSlot, state: () => state,
     useState: (next) => { state = next; },
-    clampStat, CharacterSystem, DialogueAI, advanceMinutes, NpcAI, NavGrid,
+    clampStat, CharacterSystem, DialogueAI, advanceMinutes, NpcAI, NavGrid, ROOM_DATA, TOWN_NODES, WorldManager,
     setPaused: (value) => { WorldManager.paused = value; },
     setLanguage: (lang) => { meta.settings.lang = lang; },
     silenceHUD: () => { UI.updateHUD = () => {}; },
@@ -324,4 +324,27 @@ test('runtime integrates activity decisions and interrupted composing on the sam
   h.advanceMinutes(3,{skipClosingCheck:true});
   assert.equal(s.conversations[0].pending,null);
   assert.equal(s.conversations[0].history.length,2);
+});
+
+
+test('home v2 connects the garden and two floors with reciprocal walkable arrivals',()=>{
+  const h=setup(),rooms=h.ROOM_DATA,home=h.TOWN_NODES.apartment;
+  assert.equal(home.room,'apartment_hall');
+  assert.equal(home.homeRooms.length,7);
+  const visited=new Set(),queue=['apartment_hall'];
+  while(queue.length){
+    const id=queue.shift();if(visited.has(id))continue;visited.add(id);
+    for(const obj of rooms[id].interactables.filter(o=>o.toRoom)){
+      assert.ok(home.homeRooms.includes(obj.toRoom));
+      assert.ok(rooms[obj.toRoom].interactables.some(o=>o.toRoom===id));
+      assert.ok(h.WorldManager.canStandAt(obj.toRoom,obj.destX,obj.destY),id+' -> '+obj.toRoom);
+      assert.notEqual(h.NavGrid.findPath(id,320,290,obj.x,obj.y),null,id+' '+obj.id);
+      queue.push(obj.toRoom);
+    }
+  }
+  assert.equal(visited.size,7);
+  assert.ok(!rooms.apartment_living.interactables.some(o=>o.toRoom==='apartment_bedroom'));
+  assert.equal(rooms.apartment_bedroom.interactables.find(o=>o.toRoom).toRoom,'apartment_landing');
+  assert.ok(rooms.apartment_bedroom.interactables.some(o=>o.id==='pc'));
+  assert.ok(rooms.apartment_bedroom.interactables.some(o=>o.id==='bed'));
 });
