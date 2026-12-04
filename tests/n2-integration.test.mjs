@@ -1,3 +1,4 @@
+import {readRelationshipPilot} from '../src/narrative/relationship-pilot.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -59,4 +60,20 @@ for(const lang of ['en','ar'])test('N2 authored route: private explanation, offs
  assert.equal(s.conversations.at(-1).history.at(-1).contentId,'knock.roxy.more.breakfast');
  assert.equal(s.conversations.at(-1).owner,null);
  assert.equal(selectMemory(s.socialMemory,'milo').events.some(e=>e.id===exchange.id+':heard'),false);
+});
+
+for(const lang of ['en','ar'])test('N3 relationship pilot uses a real authored story gap ('+lang+')',()=>{
+ let s=createInitialState();
+ for(const b of STORY_SEQUENCE.slice(0,12))playBeat(s,lang,b);
+ const beat=nextStoryBeat(s);assert.equal(beat.id,'mira_interlude_2');assert.equal(s.world.activePov,'mira');
+ assert.equal(s.facts.roxy_returned,true);assert.equal(s.facts.mira_voluntarily_left,true);
+ s.world.room='park';s.clock.minutes=17*60+15;
+ for(const [topic,energy] of [['quiet-company',80],['n3-space',35],['n3-release',80],['n3-offer',80],['n3-check-in',80]]){
+  s.clock.day++;Object.assign(s.npcNeeds.roxy,{energy,hunger:80,social:20});Object.assign(s.npcNeeds.lumi,{energy:80,hunger:80,social:20});
+  s.lumiActivityPlan=null;s.npcActivityPlans={};
+  assert.equal(runAmbientExchange(s,beat),true);const c=s.conversations.at(-1);assert.equal(c.topic,topic);
+  assert.equal(readConversation(c,'milo'),null);s=migrateState(JSON.parse(JSON.stringify(s)));
+ }
+ assert.equal(readRelationshipPilot(s).phase,'kept');assert.equal(readRelationshipPilot(s).comfort,53);
+ assert.equal(selectMemory(s.socialMemory,'milo').events.filter(e=>e.kind==='relationship_exchange').length,0);
 });
