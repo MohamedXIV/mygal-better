@@ -112,8 +112,8 @@ export function createAppRenderer({ getState, getLanguage, getCharacterName, adv
         'player-deferred':['Conversation set aside.','أجلت المحادثة لوقت تاني.']};
       const closureLabel=closureLabels[closure.reason]?.[ar?1:0];
       const replyLabels = {
-        waiting:[`Waiting for ${getCharacterName(bid)} to return…`,bid==='roxy'?'في انتظار رجوع روكسي…':'في انتظار رجوع ميرا…'],
-        composing:[`${getCharacterName(bid)} is composing a reply…`,bid==='roxy'?'روكسي بتكتب رد…':'ميرا بتكتب رد…'],
+        waiting:[`Waiting for ${getCharacterName(bid)} to return…`,{roxy:'في انتظار رجوع روكسي…',mira:'في انتظار رجوع ميرا…',luca:'في انتظار رجوع لوكا…'}[bid]],
+        composing:[`${getCharacterName(bid)} is composing a reply…`,{roxy:'روكسي بتكتب رد…',mira:'ميرا بتكتب رد…',luca:'لوكا بيكتب رد…'}[bid]],
         paused:['Conversation paused','المحادثة متوقفة مؤقتًا'],
         ready:['Reply pending…','الرد قيد الانتظار…'],
       };
@@ -121,7 +121,11 @@ export function createAppRenderer({ getState, getLanguage, getCharacterName, adv
       if (b.unread > 0) acknowledgeMessengerThread(state, bid);
       const stMap = { online: '🟢 Online', away: '🌙 Away', busy: '🎧 Busy' };
       const presenceLabels = {available:['Available','متاحة'],away:['Away','بعيدة'],busy:['Busy','مشغولة'],offline:['Offline','غير متصلة']};
-      const contactStatus = id=>presenceLabels[readChannelAvailability(state,id,'knock')] ?? presenceLabels.offline;
+      const contactStatus = id=>{
+        const status=readChannelAvailability(state,id,'knock');
+        if (id==='luca') return {available:['Available','متاح'],away:['Away','بعيد'],busy:['Busy','مشغول'],offline:['Offline','غير متصل']}[status] ?? ['Offline','غير متصل'];
+        return presenceLabels[status] ?? presenceLabels.offline;
+      };
       body.innerHTML = `<div class="os-knock-grid">
         <div style="border-right:1px solid #c5bfb0;padding-right:6px;display:flex;flex-direction:column;gap:5px;">
           <button class="os-btn" id="pl-status">${stMap[or.status] || stMap.online}</button>

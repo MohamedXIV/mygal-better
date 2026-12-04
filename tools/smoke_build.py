@@ -320,6 +320,34 @@ def main():
             }""")
             page.locator('[data-preply="knock.mira.bye"]').click()
             page.locator("#knock-wait").click()
+            # Luca is away at the cafe, unlike the two available contacts.
+            page.locator('[data-pbud="luca"]').click()
+            expect(page.locator('[data-pbud="luca"]')).to_contain_text("بعيد")
+            page.locator('[data-preply="knock.luca.study"]').click()
+            expect(page.locator('#knock-reply-status')).to_have_attribute('data-phase','waiting')
+            page.reload(wait_until="load")
+            page.locator("#btn-continue").click()
+            page.evaluate("""() => {
+                const s=window.MYGAL_TEST.getState();
+                window.MYGAL_TEST.advanceMinutes(20*60-s.clock.minutes);
+            }""")
+            open_knock()
+            page.locator('[data-pbud="luca"]').click()
+            expect(page.locator('[data-pbud="luca"]')).to_contain_text("متاح")
+            expect(page.locator('#knock-reply-status')).to_have_attribute('data-phase','composing')
+            expect(page.locator('#knock-reply-status')).to_contain_text('لوكا بيكتب رد')
+            expect(page.locator('#knock-wait')).to_contain_text('7')
+            page.locator("#knock-wait").click()
+            expect(page.locator('[data-preply="knock.luca.stay"]')).to_be_visible()
+            assert page.evaluate("""() => {
+                const s=window.MYGAL_TEST.getState();
+                const c=s.conversations.find(c=>c.channel==='knock' && c.participants.includes('luca'));
+                return c.history.length===2 && c.history[1].contentId==='knock.luca.study.reply'
+                    && c.history[1].audience.join(',')==='milo'
+                    && s.maxos.chats.luca.msgs.filter(m=>m.id===c.history[1].id).length===1
+                    && ['mira','roxy'].every(a=>!s.maxos.chats[a].msgs.some(m=>m.id===c.history[1].id));
+            }""")
+            page.locator("#knock-defer").click()
             page.locator('[data-pbud="roxy"]').click()
             # Set up the authored post-reunion apartment state without replaying every Ink chapter.
             page.evaluate("""() => {

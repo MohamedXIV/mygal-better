@@ -1,0 +1,58 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createInitialState,migrateState } from '../src/simulation/state.js';
+import { getContextualKnock,advanceKnockTiming,expireKnockSessions,syncKnockContacts } from '../src/communication/contextual-knock.js';
+const luca=getContextualKnock('luca'),mira=getContextualKnock('mira'),roxy=getContextualKnock('roxy');
+function step(s,minutes){advanceKnockTiming(s,minutes);const total=s.clock.minutes+minutes;s.clock.day+=Math.floor(total/1440);s.clock.minutes=total%1440;expireKnockSessions(s);return syncKnockContacts(s);}
+test('three contacts retain independent pending clocks and private transcripts',()=>{
+  let s=createInitialState();s.clock.minutes=9*60;
+  assert.equal(luca.sendChoice(s,'knock.luca.study'),true);
+  assert.equal(mira.sendChoice(s,'knock.mira.photos'),true);
+  assert.equal(roxy.sendChoice(s,'knock.hello'),true);
+  assert.equal(step(s,5),2);
+  assert.equal(luca.readReplyStatus(s).phase,'waiting');
+  s=migrateState(JSON.parse(JSON.stringify(s)));
+  assert.equal(step(s,20*60-s.clock.minutes),0);
+  assert.deepEqual(luca.readReplyStatus(s),{phase:'composing',waitMinutes:7});
+  assert.equal(step(s,6),0);
+  assert.equal(step(s,1),1);
+  const c=s.conversations.find(c=>c.participants.includes('luca'));
+  assert.equal(c.history[1].contentId,'knock.luca.study.reply');
+  assert.deepEqual(c.history[1].audience,['milo']);
+  for(const a of ['mira','roxy']) assert.equal(s.maxos.chats[a].msgs.some(m=>m.id===c.history[1].id),false);
+  assert.equal(syncKnockContacts(s),0);
+  assert.equal(getContextualKnock('lumi'),null);
+});
+test('Luca reciprocal conversation fulfills social need without relationship rewards',()=>{
+  let s=createInitialState();s.clock.minutes=20*60;
+  const relations=structuredClone(s.relationships);
+  assert.equal(luca.sendChoice(s,'knock.luca.hello'),true);
+  assert.equal(step(s,7),1);
+  const social=s.npcNeeds.luca.social;
+  assert.equal(luca.sendChoice(s,'knock.luca.stay'),true);
+  assert.equal(step(s,7),1);
+  assert.equal(s.npcNeeds.luca.social,social+5);
+  s=migrateState(s);
+  assert.equal(syncKnockContacts(s),0);
+  assert.equal(s.npcNeeds.luca.social,social+5);
+  assert.equal(luca.sendChoice(s,'knock.luca.more'),true);
+  assert.equal(step(s,7),1);
+  assert.equal(s.npcNeeds.luca.social,social+9);
+  assert.deepEqual(s.relationships,relations);
+});
+test('Luca respects loyalty, self-care, outreach gap and idle expiry',()=>{
+  const s=createInitialState();s.clock.minutes=20*60;
+  assert.equal(luca.sendChoice(s,'knock.luca.hello'),true);
+  assert.equal(step(s,7),1);
+  assert.equal(luca.sendChoice(s,'knock.luca.bye'),true);
+  assert.equal(step(s,7),1);
+  s.clock.day++;s.clock.minutes=20*60;s.npcNeeds.luca.social=20;
+  s.relationships.luca.loyalty=10;assert.equal(luca.planOutreach(s),null);
+  s.relationships.luca.loyalty=85;s.npcNeeds.luca.energy=15;assert.equal(luca.planOutreach(s),null);
+  s.npcNeeds.luca.energy=80;assert.ok(luca.planOutreach(s));
+  assert.equal(luca.initiate(s),1);
+  assert.equal(step(s,179),0);assert.equal(luca.readClosure(s).canDefer,true);
+  assert.equal(step(s,1),0);assert.equal(luca.readClosure(s).reason,'idle');
+  assert.equal(luca.initiate(s),0);
+  assert.equal(luca.sendChoice(s,'knock.luca.study'),true);
+});
