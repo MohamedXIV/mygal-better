@@ -1,6 +1,6 @@
 # Active engineering roadmap
 
-Status as of 2026-12-03: pre-pre-alpha. [F0 is accepted](https://github.com/MohamedXIV/mygal-better/issues/1); [N1 is accepted](https://github.com/MohamedXIV/mygal-better/issues/2) after PR #42 (111 tests and owner Dialogue Lab acceptance); N2 is active. [Save policy](SAVE_POLICY.md) supersedes historical compatibility requirements. This document supersedes the v2 roadmap as the active engineering plan; historical gameplay decisions are preserved.
+Status as of 2026-12-04: pre-alpha. [F0 is accepted](https://github.com/MohamedXIV/mygal-better/issues/1); [N1 is accepted](https://github.com/MohamedXIV/mygal-better/issues/2) after PR #42 (111 tests and owner Dialogue Lab acceptance); N2 foundation accepted by owner; integration and technical/playtest verification remain open. N3 runtime work is approved on the N2 candidate; the pre-alpha reset is tracked separately. [Save policy](SAVE_POLICY.md) supersedes historical compatibility requirements. This document supersedes the v2 roadmap as the active engineering plan; historical gameplay decisions are preserved.
 
 ## F0 — Solid engineering foundation ([#1](https://github.com/MohamedXIV/mygal-better/issues/1))
 
@@ -32,13 +32,19 @@ Acceptance: Milo/Roxy/Lumi can sustain a coherent group conversation, remember w
 
 See [active N2 design](N2_LIVING_CHARACTERS.md) and [Character Voice Bible](CHARACTER_VOICE_BIBLE.md). #44 voice/facets merged in #51 (115 tests); #45 activity in progress; #46 reusable sessions; #47 timing/typing/outreach; #48 physical/group dialogue; #49 ambient storylets; #50 playable-day acceptance. English natural writing first, Arabic semantic parity and progressive polish. N1 is a completed slice, not complete game-wide coverage.
 
+## N2 continuation / N3 and reset (2026-12-04)
+
+- N2 #43/#45–#50: integration PR [#76](https://github.com/MohamedXIV/mygal-better/pull/76) consolidates #72–#75; local 204/204 and source audit. The owner approved the foundation, not a fabricated browser result. Exact-head CI fails after exhausted quota; full browser and human playtest remain unverified. Preserve #76, do not close its source PRs prematurely.
+- [#77 — N3 Emergent Relationships](https://github.com/MohamedXIV/mygal-better/issues/77): owner approved actual runtime integration. Standalone 57-test prototype is a reference, not a shipped feature. First runtime pilot is tracked on a branch based on #76, with bounded Roxy/Lumi dialogue, a directional comfort edge, boundaries and explicit check-ins. Broader interpretation, reciprocal relationships, Lab traces and browser/owner verification remain.
+- [#78 — Pre-alpha Reset](https://github.com/MohamedXIV/mygal-better/issues/78): new owner decisions on the home, rainy opening, delayed disclosure, slow burn, illustrations and HUD/phone/MaxOS UX. See [PRE_ALPHA_RESET.md](PRE_ALPHA_RESET.md). Do not replace or lose the original engineering backlog; carry open gates into the revised canon.
+
 ## Approved digital-life design (2026-12-02)
 
 Read [DIGITAL_LIFE_DESIGN.md](DIGITAL_LIFE_DESIGN.md) before the next OS/communication work. MaxOS, Knock, PostDesk and Horizon are approved player-facing names; rename obsolete IDs where useful; historical save compatibility is optional. Lumi has no initial phone/account or remote-communication literacy. Study OrionOS and Away Message without wholesale reuse. F0 completed desktop and branding/canon work; N1 demonstrated multi-turn sessions and persistent replies in a targeted slice. N2 expands that behavior into ordinary gameplay.
 
 ## Deferred
 
-New rooms, additional jobs, character creator, new endings and more assets are not N2 requirements. Preserve existing features and prioritize the playable-day slice. Do not migrate Phaser, adopt a runtime LLM, or rewrite the game wholesale without a separate decision.
+New rooms, additional jobs, character creator, new endings and more assets are not original N2 requirements. Home topology and story illustrations are now separately approved in #78; other scope remains deferred. Preserve existing features and prioritize the playable-day slice. Do not migrate Phaser, adopt a runtime LLM, or rewrite the game wholesale without a separate decision.
 
 ## Tracking
 
