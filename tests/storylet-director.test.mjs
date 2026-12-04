@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { getRoomNPCs } from '../src/characters/presence.js';
 import { STORY_SEQUENCE, nextStoryBeat } from '../src/narrative/story-sequence.js';
+import { runAmbientExchange } from '../src/narrative/ambient-conversation.js';
+import { applyStoryEffect } from '../src/simulation/effects.js';
 import { createInitialState, migrateState } from '../src/simulation/state.js';
 import { openApartmentConversation, chooseApartmentTurn } from '../src/narrative/apartment-conversation.js';
 import { queueStorylets, dispatchStorylet, finishStorylet, storyletChecks, validStoryletCheckpoint } from '../src/narrative/storylet-director.js';
@@ -77,4 +79,38 @@ test('the evening visit supplies the real eligible dusk audience after a morning
   s.clock.minutes=17*60;
   assert.deepEqual(new Set(ctx().audience),new Set(present.audience));
   assert.equal(dispatchStorylet(s,ctx()).knot,'storylet_dusk_window');
+});
+
+
+function morningFixture(witness=true) {
+  const s=createInitialState();
+  s.facts.lumi_sheltered=true;
+  for(const b of STORY_SEQUENCE.slice(0,5)) applyStoryEffect(s,{unlockedEndings:[]},'complete:'+b.id);
+  s.clock.minutes=9*60;s.npcNeeds.mira.social=20;
+  s.world.room=witness?'apartment_living':'cafe';
+  assert.equal(nextStoryBeat(s).id,'a2_3_luca_visit');
+  assert.equal(runAmbientExchange(s,nextStoryBeat(s),{attentive:true}),true);
+  s.world.room='apartment_living';
+  return s;
+}
+const morningContext=s=>({audience:['milo',...getRoomNPCs(s,nextStoryBeat(s),s.world.room).map(n=>n.id)],requiredHere:nextStoryBeat(s)?.room===s.world.room,activityLocked:false});
+test('morning sounds is reachable between real story beats and persists exactly once',()=>{
+  let s=morningFixture();const ctx=morningContext(s);
+  assert.deepEqual(new Set(ctx.audience),new Set(['milo','mira','lumi']));
+  assert.equal(dispatchStorylet(s,{...ctx,activityLocked:true}),null);
+  assert.equal(s.storylets.queue[0].id,'morning-sounds');
+  s=migrateState(JSON.parse(JSON.stringify(s)));
+  const token=dispatchStorylet(s,morningContext(s));
+  assert.equal(token.knot,'storylet_morning_sounds');
+  assert.equal(validStoryletCheckpoint(migrateState(s),token.knot),true);
+  assert.equal(finishStorylet(s,token.knot),true);
+  assert.equal(dispatchStorylet(migrateState(s),morningContext(s)),null);
+});
+test('morning sounds requires recent witnessed light dialogue and preserves story priority',()=>{
+  const offscreen=morningFixture(false);assert.equal(dispatchStorylet(offscreen,morningContext(offscreen)),null);
+  const stale=morningFixture();stale.clock.minutes+=91;assert.equal(dispatchStorylet(stale,morningContext(stale)),null);
+  const fire=morningFixture();fire.lumi.state='fire';assert.equal(dispatchStorylet(fire,morningContext(fire)),null);
+  const gone=morningFixture();gone.facts.mira_voluntarily_left=true;assert.equal(dispatchStorylet(gone,morningContext(gone)),null);
+  const required=morningFixture();applyStoryEffect(required,{unlockedEndings:[]},'complete:a2_3_luca_visit');
+  assert.equal(dispatchStorylet(required,morningContext(required)),null);
 });

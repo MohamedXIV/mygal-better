@@ -870,3 +870,27 @@ VAR mem_freelance_great = false
     # speaker: lumi_light
     شكرًا. أظن إني عايزة أتفرّج على آخر حتّة لوحدي.
     -> END
+
+=== storylet_morning_sounds ===
+# speaker: narrator
+صوت التلاجة بيهدى لحد ما تسكت. للحظة، صوت الشقة بيتغير.
+# speaker: mira
+أهي! سمعتوا؟ أخيرًا سكتت.
+# speaker: lumi_light
+دلوقتي سامعة صوت الشارع. كنت فاكرة الأوضة سكتت، بس لأ.
+* [اسمع معاهم شوية.]
+    # speaker: milo
+    نشوف نقدر نسمع إيه تاني.
+    # speaker: mira
+    عربية، حد على السلم... ومفيش أي صوت لحد بيعمل قهوة. مأساة.
+    # speaker: lumi_light
+    بحب اللعبة الصغيرة دي.
+    -> END
+* [قول لهم إنك لازم تمشي.]
+    # speaker: milo
+    هسيبكم تكملوا. ورايا كام حاجة.
+    # speaker: mira
+    يلا روح. إحنا هنكمل الموسيقى.
+    # speaker: lumi_light
+    أشوفك بعدين يا ميلو.
+    -> END

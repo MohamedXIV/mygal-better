@@ -28,7 +28,7 @@ const effects = steps => steps.flatMap(s => s.tags || []).filter(t => t.startsWi
 
 test('build compiler produces equivalent bilingual Ink JSON and deterministic content revisions', () => {
   assert.deepEqual(knots('en'), knots('ar'));
-  assert.equal(knots('en').length, 43);
+  assert.equal(knots('en').length, 44);
   for (const lang of langs) {
     assert.match(payload.stories[lang].revision, /^[a-f0-9]{64}$/);
     assert.deepEqual(payload.stories[lang].story, JSON.parse(new Compiler(sources[lang]).Compile().ToJson()));
@@ -143,5 +143,15 @@ test('dusk storylet offers the same authored branches and optional effect in EN 
       assert.equal(steps.find(row=>row.choices?.length).choices.length,2);
       assert.deepEqual(effects(steps),expected);
     }
+  }
+});
+
+
+test('morning sounds branches are bilingual, finite and free of stat or story effects',()=>{
+  for (const lang of langs) for (const choice of [0,1]) {
+    const adapter=make(); adapter.start(lang,'storylet_morning_sounds',createInitialState());
+    const steps=traverse(adapter,()=>choice);
+    assert.equal(steps.find(row=>row.choices?.length).choices.length,2);
+    assert.deepEqual(effects(steps),[]);
   }
 });

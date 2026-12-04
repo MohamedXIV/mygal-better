@@ -874,3 +874,27 @@ There it is again. Wait... the light isn’t leaving. It’s just getting thinne
     # speaker: lumi_light
     Thanks. I think I want to watch the last bit on my own.
     -> END
+
+=== storylet_morning_sounds ===
+# speaker: narrator
+The fridge hums, then clicks off. For a moment, the apartment sounds different.
+# speaker: mira
+There! Did you hear that? It finally stopped.
+# speaker: lumi_light
+Now I can hear the street. I thought the room had gone quiet, but it hasn't.
+* [Listen with them for a moment.]
+    # speaker: milo
+    Let's see what else we can hear.
+    # speaker: mira
+    A car, someone on the stairs... and absolutely no coffee being made. Tragic.
+    # speaker: lumi_light
+    I like this little game.
+    -> END
+* [Tell them you need to get going.]
+    # speaker: milo
+    I'll leave you two to it. I've got things to do.
+    # speaker: mira
+    Go on, then. We'll keep the soundtrack going.
+    # speaker: lumi_light
+    See you later, Milo.
+    -> END
