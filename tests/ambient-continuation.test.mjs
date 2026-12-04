@@ -1,0 +1,49 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createInitialState,migrateState } from '../src/simulation/state.js';
+import { runAmbientExchange } from '../src/narrative/ambient-conversation.js';
+import { ambientContinuationOptions,chooseAmbientContinuation,readAmbientContinuation } from '../src/narrative/ambient-continuation.js';
+import { selectMemory } from '../src/narrative/social-memory.js';
+function fixture(witness=true){
+  const s=createInitialState();Object.assign(s.facts,{lumi_sheltered:true,mira_visiting:true,mira_voluntarily_left:false});
+  s.narrative.completedEvents.push('a2_1_mira_arrival');s.clock.minutes=9*60;s.npcNeeds.mira.social=30;
+  if(!witness)s.world.room='cafe';
+  assert.equal(runAmbientExchange(s,null,{attentive:true}),true);
+  s.world.room='apartment_living';return s;
+}
+test('witnessed ambient continuation preserves original conversation and records only explicit player speech',()=>{
+  let s=fixture();const id=s.conversations[0].id,original=structuredClone(s.conversations[0]),needs=structuredClone(s.npcNeeds);
+  assert.deepEqual(ambientContinuationOptions(s,null,id,'mira').map(c=>c.id),['ambient.comment','ambient.redirect','ambient.listen']);
+  assert.equal(chooseAmbientContinuation(s,null,id,'ambient.listen'),false);
+  assert.equal(s.conversations.length,1);
+  assert.equal(chooseAmbientContinuation(s,null,id,'ambient.comment','mira'),true);
+  assert.deepEqual(s.conversations[0],original);
+  assert.deepEqual(readAmbientContinuation(s,id).history.map(t=>t.actor),['milo','mira','lumi']);
+  assert.deepEqual(s.npcNeeds,needs);
+  s=migrateState(JSON.parse(JSON.stringify(s)));
+  assert.equal(chooseAmbientContinuation(s,null,id,'ambient.comment'),false);
+  assert.equal(readAmbientContinuation(s,id).history.length,3);
+  for(const a of ['roxy','luca'])assert.equal(selectMemory(s.socialMemory,a).events.length,0);
+});
+test('redirect is a new topic with two NPC responses and facet-sensitive speech',()=>{
+  const s=fixture(),id=s.conversations[0].id;s.lumi.state='fire';
+  assert.equal(chooseAmbientContinuation(s,null,id,'ambient.redirect'),true);
+  const c=readAmbientContinuation(s,id);
+  assert.equal(c.topic,'next-activity');
+  assert.equal(c.history[2].contentId,'ambient.followup.lumi.redirect.fire');
+  assert.equal(c.history[2].addressee,'mira');
+  assert.equal(c.owner,null);
+});
+test('offscreen speech, stale opportunities, extra audience and mandatory story never become joinable',()=>{
+  const hidden=fixture(false),hiddenId=hidden.conversations[0].id;
+  assert.deepEqual(ambientContinuationOptions(hidden,null,hiddenId),[]);
+  assert.equal(chooseAmbientContinuation(hidden,null,hiddenId,'ambient.comment'),false);
+  assert.equal(readAmbientContinuation(hidden,hiddenId),null);
+  const s=fixture(),id=s.conversations[0].id;
+  assert.deepEqual(ambientContinuationOptions(s,null,id,'roxy'),[]);
+  assert.deepEqual(ambientContinuationOptions(s,{id:'a2_4_mira_leaves',room:'apartment_living'},id),[]);
+  s.facts.roxy_returned=true;assert.deepEqual(ambientContinuationOptions(s,null,id),[]);
+  s.facts.roxy_returned=false;s.clock.minutes+=11;
+  assert.equal(chooseAmbientContinuation(s,null,id,'ambient.redirect'),false);
+  assert.equal(s.conversations.length,1);
+});
