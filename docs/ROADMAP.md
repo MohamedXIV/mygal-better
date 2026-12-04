@@ -36,7 +36,7 @@ See [active N2 design](N2_LIVING_CHARACTERS.md) and [Character Voice Bible](CHAR
 
 - N2 #43/#45–#50: integration PR [#76](https://github.com/MohamedXIV/mygal-better/pull/76) consolidates #72–#75; local 204/204 and source audit. The owner approved the foundation, not a fabricated browser result. Exact-head CI fails after exhausted quota; full browser and human playtest remain unverified. Preserve #76, do not close its source PRs prematurely.
 - [#77 — N3 Emergent Relationships](https://github.com/MohamedXIV/mygal-better/issues/77): owner approved actual runtime integration. Standalone 57-test prototype is a reference, not a shipped feature. First runtime pilot is tracked on a branch based on #76, with bounded Roxy/Lumi dialogue, a directional comfort edge, boundaries and explicit check-ins. Broader interpretation, reciprocal relationships, Lab traces and browser/owner verification remain.
-- [#78 — Pre-alpha Reset](https://github.com/MohamedXIV/mygal-better/issues/78): new owner decisions on the home, rainy opening, delayed disclosure, slow burn, illustrations and HUD/phone/MaxOS UX. See [PRE_ALPHA_RESET.md](PRE_ALPHA_RESET.md). Do not replace or lose the original engineering backlog; carry open gates into the revised canon.
+- [#78 — Pre-alpha Reset](https://github.com/MohamedXIV/mygal-better/issues/78): new owner decisions on the home, rainy opening, delayed disclosure, slow burn, illustrations and HUD/phone/MaxOS UX. See [PRE_ALPHA_RESET.md](PRE_ALPHA_RESET.md) and [HOME_RESET_SPEC.md](HOME_RESET_SPEC.md). Do not replace or lose the original engineering backlog; carry open gates into the revised canon.
 
 ## Approved digital-life design (2026-12-02)
 

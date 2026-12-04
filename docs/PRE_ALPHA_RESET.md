@@ -10,7 +10,7 @@ The game is slow-burn. A stranger should speak as a stranger, a guest as a guest
 
 ## Home
 
-Main floor: living room with small kitchenette, Milo's bedroom, bathroom. Front garden is the exterior encounter location. Optional upstairs: Mira's room (potentially shared with Lumi when appropriate) and another bathroom. Owner permits this upstairs arrangement, but exact floor plan, stairs, room access and sleeping arrangements require implementation design. Update navigation, spawn points, NPC schedules and Ink staging together.
+**Canonical home layout v2 (owner correction):** both bedrooms upstairs. Ground floor: living room + small kitchenette, internal stairs, and the main bathroom replacing Milo's former bedroom in its entirety. Upper floor: Milo's bedroom, Mira's original room (Lumi may be accommodated there as a temporary guest), and upstairs bathroom. Front garden is the exterior encounter location. See [HOME_RESET_SPEC.md](HOME_RESET_SPEC.md) for topology and staging requirements. Exact geometry remains a level-design task. Update navigation, spawn points, NPC schedules and Ink staging together.
 
 ## Illustrations
 
