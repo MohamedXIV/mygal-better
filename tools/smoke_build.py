@@ -198,7 +198,10 @@ def main():
             # The completed session does not lock out a subsequent conversation.
             assert page.locator('[data-preply="knock.checkin"]').count() == 0
             page.locator('[data-preply="knock.day"]').click()
+            expect(page.locator('#knock-reply-status')).to_have_attribute('data-phase','composing')
+            expect(page.locator('#knock-reply-status')).to_contain_text('روكسي بتكتب رد')
             page.locator("#knock-wait").click()
+            expect(page.locator('#knock-reply-status')).to_have_count(0)
             before_social = page.evaluate("window.MYGAL_TEST.getState().npcNeeds.roxy.social")
             page.locator('[data-preply="knock.stay"]').click()
             assert page.evaluate("window.MYGAL_TEST.getState().npcNeeds.roxy.social") == before_social
@@ -250,10 +253,33 @@ def main():
             page.locator('[data-preply="knock.bye"]').click()
             page.locator("#knock-wait").click()
             expect(page.locator('[data-preply="knock.day"]')).to_be_visible()
+            # Separate reachability from willingness through a real browser exchange.
+            page.evaluate("""() => {
+                const key='mygal_save_v2_auto';
+                const save=JSON.parse(localStorage.getItem(key));
+                save.state.relationships.roxy.suspicion=70;
+                localStorage.setItem(key,JSON.stringify(save));
+            }""")
+            page.reload(wait_until="load")
+            page.locator("#btn-continue").click()
+            open_knock()
+            expect(page.locator('[data-pbud="roxy"]')).to_contain_text("متاحة")
+            page.locator('[data-preply="knock.day"]').click()
+            expect(page.locator('#knock-reply-status')).to_have_attribute('data-phase','composing')
+            page.locator("#knock-wait").click()
+            assert page.evaluate("""() => {
+                const c=window.MYGAL_TEST.getState().conversations.filter(s=>s.channel==='knock').at(-1);
+                return c.owner===null && c.history.at(-1).contentId.startsWith('knock.roxy.boundary.space');
+            }""")
+            expect(page.locator('#knock-reply-status')).to_have_count(0)
+            expect(page.locator('[data-pbud="roxy"]')).to_contain_text("متاحة")
+            # Restore the baseline relationship for subsequent unrelated scenario.
+            page.evaluate("""() => { window.MYGAL_TEST.getState().relationships.roxy.suspicion=15; }""")
             # Set up the authored post-reunion apartment state without replaying every Ink chapter.
             page.evaluate("""() => {
                 const key='mygal_save_v2_auto';
                 const save=JSON.parse(localStorage.getItem(key));
+                save.state.relationships.roxy.suspicion=15;
                 Object.assign(save.state.facts,{lumi_sheltered:true,roxy_returned:true,mira_visiting:false});
                 Object.assign(save.state.world,{room:'apartment_living',activePov:'milo'});
                 save.state.clock.minutes=17*60; // Both Roxy and Lumi are physically present during the evening visit.

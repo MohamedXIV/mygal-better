@@ -1,0 +1,9 @@
+# N2 #47 — Roxy's willingness to chat
+
+Availability (device/activity), motive (character mind) and directional willingness are separate. The first authored policy concerns Roxy talking to Milo on Knock. Low trust/affection (<30), suspicion >=65, or urgent energy/hunger (<20) can override company motivation. These provisional thresholds are internal and do not expose private stats in the messenger.
+
+An available but unwilling character does not initiate outreach. If a queued player message becomes deliverable, willingness is reevaluated then; the CNE selects a bilingual boundary appropriate to the reason, commits one normal turn, ends the session, and does not grant social fulfillment. Offline messages remain pending until reachable. Player goodbyes remain honored. A later fresh player chat can be accepted when the state changes. Existing outreach still requires a completed eligible prior chat and cooldown.
+
+No new schema, dependencies, relationship mutations, public presence labels or digital access for Lumi. No automatic promise, refusal timer, or separate persistent mood system. Repeated player contacts can still be attempted; anti-spam and longer-term deferral remain future work. Three tests cover independence from reachability and need, actual delivery after reload, recovery and unavailable delivery. Existing browser smoke is a regression check for the normal path; no dedicated boundary browser scenario yet. Exact-head CI pending.
+
+Integrated from #58 atop merged #57. Added a browser refusal scenario (available status unchanged) and a live reply status projection. Composing is a coarse world-time window while available; offline interrupts the displayed status, not a persisted keystroke/progress counter. The original due-time semantics remain: once overdue and available, the reply can commit immediately. No fake typing timers or new schema. Unit and browser regression verification pending.

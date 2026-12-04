@@ -39,3 +39,17 @@ export const ROXY_KNOCK_OUTREACH = [
   {...base,id:'knock.roxy.outreach.later',act:'ask',continuity:{topic:'catch-up'},lines:{en:'Hey, you said we’d talk later. Is now a better time?',ar:'هاي، قلت نتكلم بعدين. الوقت مناسب دلوقتي؟'}},
   {...base,id:'knock.roxy.outreach.company',act:'ask',continuity:{topic:'catch-up'},preferGoal:'seek-company',lines:{en:'Hey, you around? I could use a little company.',ar:'هاي، إنت موجود؟ نفسي في شوية ونس.'}},
 ];
+
+// These are private, authored boundaries, not an exposed relationship score.
+// They can close any pending catch-up turn without claiming hidden facts.
+const boundary=(id,en,ar)=>({...base,id,act:'decline',continuity:{topic:'catch-up'},lines:{en,ar}});
+export const ROXY_KNOCK_BOUNDARIES={
+  space:[
+    boundary('knock.roxy.boundary.space','I think I need a little space right now. Let’s leave it there for today.','حاسّة إني محتاجة مساحة لنفسي دلوقتي. خلينا نكتفي بكده النهارده.'),
+    boundary('knock.roxy.boundary.space.alt','I saw your message. I’m not really up for talking right now.','شفت رسالتك. مش في مزاج للكلام دلوقتي بصراحة.'),
+  ],
+  'self-care':[
+    boundary('knock.roxy.boundary.rest','I need to take care of myself for a bit. Can we talk another time?','محتاجة أهتم بنفسي شوية. نتكلم وقت تاني؟'),
+    boundary('knock.roxy.boundary.rest.alt','I’m going to take a break now. We can catch up some other time.','هاخد راحة دلوقتي. نبقى نتكلم وقت تاني.'),
+  ],
+};

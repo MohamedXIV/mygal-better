@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createInitialState, migrateState } from '../src/simulation/state.js';
+import { readRoxyKnockWillingness } from '../src/characters/communication-willingness.js';
 import { selectMemory } from '../src/narrative/social-memory.js';
 import { sendPhoneInitiative, replyToPhoneMessage, deliverPendingPhoneReplies } from '../src/communication/phone.js';
-import { knockRoxyOptions, sendRoxyKnockChoice, deliverPendingKnockReplies, isRoxyAtKnock, planRoxyKnockOutreach, initiateRoxyKnock } from '../src/communication/contextual-knock.js';
+import { knockRoxyOptions, sendRoxyKnockChoice, deliverPendingKnockReplies, isRoxyAtKnock, planRoxyKnockOutreach, initiateRoxyKnock, readRoxyKnockReplyStatus } from '../src/communication/contextual-knock.js';
 
 const ids=s=>knockRoxyOptions(s).map(c=>c.id);
 test('Knock can mention a work claim only after the intended contact actually reads the SMS',()=>{
@@ -199,4 +200,69 @@ test('social fulfillment clamps at 100 without rounding fractional needs',()=>{
   s.npcNeeds.roxy.social=98.5;
   finishPlayerChat(s,'knock.wrap');
   assert.equal(s.npcNeeds.roxy.social,100);
+});
+
+test('available and lonely Roxy may decline company from Milo when she wants space',()=>{
+  const s=createInitialState();
+  finishPlayerChat(s,'knock.wrap');
+  s.clock.minutes=17*60;s.npcNeeds.roxy.social=20;s.relationships.roxy.suspicion=70;
+  const before=structuredClone(s);
+  assert.equal(isRoxyAtKnock(s),true);
+  assert.deepEqual(readRoxyKnockWillingness(s),{willing:false,reason:'space'});
+  assert.equal(planRoxyKnockOutreach(s),null);
+  assert.deepEqual(s,before);
+  assert.equal(sendRoxyKnockChoice(s,'knock.day'),true);
+  s.clock.minutes+=5;
+  assert.equal(deliverPendingKnockReplies(s),1);
+  assert.match(s.conversations.at(-1).history.at(-1).contentId,/^knock.roxy.boundary.space/);
+  assert.equal(s.conversations.at(-1).owner,null);
+  assert.equal(s.npcNeeds.roxy.social,20);
+  assert.deepEqual(s.relationships,before.relationships);
+  assert.equal(isRoxyAtKnock(s),true);
+});
+test('willingness is re-evaluated after a pending turn and reload, not at send time',()=>{
+  let s=createInitialState();s.clock.minutes=9*60;s.npcNeeds.roxy.social=30;
+  assert.equal(sendRoxyKnockChoice(s,'knock.hello'),true);
+  s.clock.minutes+=5;assert.equal(deliverPendingKnockReplies(s),1);
+  assert.equal(sendRoxyKnockChoice(s,'knock.stay'),true);
+  s.npcNeeds.roxy.energy=15;
+  s=migrateState(JSON.parse(JSON.stringify(s)));s.clock.minutes+=5;
+  assert.equal(deliverPendingKnockReplies(s),1);
+  assert.match(s.conversations.at(-1).history.at(-1).contentId,/^knock.roxy.boundary.rest/);
+  assert.equal(s.conversations.at(-1).owner,null);
+  assert.equal(s.npcNeeds.roxy.social,30);
+  s=migrateState(JSON.parse(JSON.stringify(s)));
+  assert.equal(deliverPendingKnockReplies(s),0);
+  s.npcNeeds.roxy.energy=60;
+  assert.equal(readRoxyKnockWillingness(s).willing,true);
+  assert.equal(sendRoxyKnockChoice(s,'knock.day'),true);
+  s.clock.minutes+=5;assert.equal(deliverPendingKnockReplies(s),1);
+  assert.equal(s.conversations.at(-1).owner,'milo');
+});
+test('an unavailable character does not send a boundary message until reachable',()=>{
+  const s=createInitialState();s.clock.minutes=11*60+58;s.relationships.roxy.trust=10;
+  assert.equal(sendRoxyKnockChoice(s,'knock.hello'),true);
+  s.clock.minutes=12*60+3;assert.equal(deliverPendingKnockReplies(s),0);
+  s.clock.minutes=17*60;assert.equal(deliverPendingKnockReplies(s),1);
+  assert.match(s.conversations.at(-1).history.at(-1).contentId,/^knock.roxy.boundary.space/);
+});
+
+test('Knock composing status projects the live pending turn, time and availability without side effects',()=>{
+  let s=createInitialState();s.clock.minutes=11*60+58;
+  assert.deepEqual(readRoxyKnockReplyStatus(s),{phase:'idle',waitMinutes:0});
+  assert.equal(sendRoxyKnockChoice(s,'knock.hello'),true);
+  assert.deepEqual(readRoxyKnockReplyStatus(s),{phase:'composing',waitMinutes:5});
+  s.clock.minutes++;
+  assert.deepEqual(readRoxyKnockReplyStatus(s),{phase:'composing',waitMinutes:4});
+  s.clock.minutes++;
+  assert.deepEqual(readRoxyKnockReplyStatus(s),{phase:'waiting',waitMinutes:5});
+  s=migrateState(JSON.parse(JSON.stringify(s)));
+  const before=structuredClone(s);
+  assert.deepEqual(readRoxyKnockReplyStatus(s),{phase:'waiting',waitMinutes:5});
+  assert.deepEqual(s,before);
+  assert.equal(deliverPendingKnockReplies(s),0);
+  s.clock.minutes=17*60;
+  assert.deepEqual(readRoxyKnockReplyStatus(s),{phase:'ready',waitMinutes:1});
+  assert.equal(deliverPendingKnockReplies(s),1);
+  assert.deepEqual(readRoxyKnockReplyStatus(s),{phase:'idle',waitMinutes:0});
 });
