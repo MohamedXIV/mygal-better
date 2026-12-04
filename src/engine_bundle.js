@@ -25,6 +25,7 @@ import { canOpenApartmentConversation, openApartmentConversation, leaveApartment
 import { dispatchStorylet, finishStorylet, validStoryletCheckpoint } from './narrative/storylet-director.js';
 import { runAmbientExchange, readWitnessedAmbientExchange } from './narrative/ambient-conversation.js';
 import { ambientContinuationOptions, chooseAmbientContinuation, readAmbientContinuation } from './narrative/ambient-continuation.js';
+import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiateLumiPhysical, leaveLumiPhysical, viewLumiPhysical, lumiPhysicalOptions, chooseLumiPhysical, expireLumiPhysical } from './narrative/lumi-conversation.js';
 
 // =========================================================================
 // MYGAL v2 (Phase 1) — Core Game Engine
@@ -731,6 +732,7 @@ import { ambientContinuationOptions, chooseAmbientContinuation, readAmbientConti
     state.clock.period = periodFromMinutes(state.clock.minutes);
     decayNeeds(state, deltaMins, opts);
     const ambient = deltaMins>0 && !VN.active && runAmbientExchange(state,getNextStoryBeat(),{attentive:!UI.activeModal&&!MaxOS.isOpen});
+    const physicalExpired=expireLumiPhysical(state,getNextStoryBeat());
     syncDynamicMessages();
     const nextLight = getLightingPeriod();
     const nextRoster = getActiveNPCsForRoom(state.world.room).map(n=>n.id).join(',');
@@ -738,7 +740,7 @@ import { ambientContinuationOptions, chooseAmbientContinuation, readAmbientConti
     UI.updateHUD();
     if (!opts.skipClosingCheck) checkVenueClosingKickout();
     // Persist a postponed deadline together with the clock that caused it.
-    if (timingChanged || ambient) autoSave();
+    if (timingChanged || ambient || physicalExpired) autoSave();
   }
 
   function getLightingPeriod() { return lightingPeriod(state); }
@@ -1155,7 +1157,7 @@ import { ambientContinuationOptions, chooseAmbientContinuation, readAmbientConti
 
     chooseNextGoal(ag) {
       this.releaseSlot(ag);
-      const wantsInit = wantsInitiative(state, ag, getNextStoryBeat(), this.roomId, this.globalInitCooldown);
+      const wantsInit = ag.id==='lumi' ? this.globalInitCooldown<=0&&ag.initCooldown<=0&&canInitiateLumiPhysical(state,getNextStoryBeat()) : wantsInitiative(state, ag, getNextStoryBeat(), this.roomId, this.globalInitCooldown);
 
       if (wantsInit && state.world.activePov === 'milo') {
         const path = NavGrid.findPath(this.roomId, ag.x, ag.y, state.world.miloX, state.world.miloY + 28);
@@ -1192,6 +1194,12 @@ import { ambientContinuationOptions, chooseAmbientContinuation, readAmbientConti
       ag.path = [];
       ag.initCooldown = 48;
       this.globalInitCooldown = 28;
+      if(ag.id==='lumi'){
+        const view=initiateLumiPhysical(state,getNextStoryBeat());
+        ag.mode='idle';ag.bubble='';ag.initKnot=null;ag.timer=6;
+        if(view){UI.toast(view.history[0][meta.settings.lang]);autoSave();}
+        return;
+      }
       const needs = state.npcNeeds[ag.id];
       rewardNpcSocial(needs);
 
@@ -1353,6 +1361,7 @@ import { ambientContinuationOptions, chooseAmbientContinuation, readAmbientConti
       if (isCityTravel && !checkNeedGuard('travel', roomId)) return false;
       if (isCityTravel) { addNeed('hydration', -4); addNeed('rest', -3); }
       state.world.room = roomId; state.world.miloX = destX; state.world.miloY = destY; this.walkTarget = null;
+      if(expireLumiPhysical(state,getNextStoryBeat()))autoSave();
       const r = ROOM_DATA[roomId]; if (r && r.music) AudioEngine.setMusic(r.music);
       if (this.refreshScene) this.refreshScene();
       UI.updateHUD();
@@ -2492,7 +2501,7 @@ import { ambientContinuationOptions, chooseAmbientContinuation, readAmbientConti
       clearTimeout(this._toastTimer); this._toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
     },
     openModal(modalId) { if (modalId === 'pc-modal') { AudioEngine.playSfx('ui'); MaxOS.open(); return; } AudioEngine.playSfx('ui'); this.activeModal = modalId; WorldManager.paused = true; this.renderModalContent(modalId); document.getElementById('modal-backdrop').classList.remove('hidden'); },
-    closeModal() { if (this.activeModal === 'group-chat-modal' && leaveApartmentConversation(state)) autoSave(); if (this._mgTimer) { clearInterval(this._mgTimer); this._mgTimer = null; } if (this._mgRaf) { cancelAnimationFrame(this._mgRaf); this._mgRaf = null; } this.activeModal = null; document.getElementById('modal-backdrop').classList.add('hidden'); document.getElementById('modal-panel')?.classList.remove('map-wide'); if (!VN.active && document.getElementById('title-screen').classList.contains('hidden')) WorldManager.paused = false; },
+    closeModal() { if (this.activeModal === 'group-chat-modal' && leaveApartmentConversation(state)) autoSave(); if(this.activeModal==='lumi-physical-modal'&&leaveLumiPhysical(state))autoSave(); if (this._mgTimer) { clearInterval(this._mgTimer); this._mgTimer = null; } if (this._mgRaf) { cancelAnimationFrame(this._mgRaf); this._mgRaf = null; } this.activeModal = null; document.getElementById('modal-backdrop').classList.add('hidden'); document.getElementById('modal-panel')?.classList.remove('map-wide'); if (!VN.active && document.getElementById('title-screen').classList.contains('hidden')) WorldManager.paused = false; },
 
     renderModalContent(modalId) {
       const panel = document.getElementById('modal-panel'), lang = meta.settings.lang;
@@ -2936,6 +2945,19 @@ import { ambientContinuationOptions, chooseAmbientContinuation, readAmbientConti
           };
           choices.append(button);
         }
+      } else if (modalId === 'lumi-physical-modal') {
+        const ar=lang==='ar',view=viewLumiPhysical(state);
+        panel.innerHTML=`<div class="modal-hdr"><h3>Lumi · ${ar?'حديث يومي':'Everyday conversation'}</h3><button class="icon-btn" id="m-close">✕</button></div><div id="lumi-physical-transcript"></div><div id="lumi-physical-choices" class="clerk-topics"></div>`;
+        const transcript=panel.querySelector('#lumi-physical-transcript');
+        for(const row of view?.history??[]){
+          const line=document.createElement('p');line.className='msg-bubble';line.dataset.speaker=row.actor;
+          line.textContent=`${row.actor==='lumi'?'Lumi':t('chars').milo}: ${ar?row.ar:row.en}`;transcript.append(line);
+        }
+        for(const choice of lumiPhysicalOptions(state,getNextStoryBeat())){
+          const button=document.createElement('button');button.className='clerk-topic-btn';button.dataset.physicalChoice=choice.id;button.textContent=ar?choice.ar:choice.en;
+          button.onclick=()=>{if(chooseLumiPhysical(state,getNextStoryBeat(),choice.id)){autoSave();this.renderModalContent('lumi-physical-modal');}};
+          panel.querySelector('#lumi-physical-choices').append(button);
+        }
       } else if (modalId === 'main-chat-modal') {
         const cid = this._activeMainNpc || 'lumi';
         const def = CharacterSystem.getDef(cid);
@@ -2971,6 +2993,7 @@ import { ambientContinuationOptions, chooseAmbientContinuation, readAmbientConti
               </div>
               <div style="display:flex;flex-direction:column;gap:5px;">
                 <button class="town-sub-btn" id="mc-gift">🎁 ${t('giveGiftBtn')}</button>
+                ${cid==='lumi'&&canOpenLumiPhysical(state,getNextStoryBeat())?`<button class="town-sub-btn" id="mc-physical">${viewLumiPhysical(state)?.owner==='milo'?(ar?'كمّل الحديث':'Continue conversation'):(ar?'حديث يومي':'Everyday conversation')}</button>`:''}
                 ${['roxy','lumi'].includes(cid) && canOpenApartmentConversation(state, getNextStoryBeat())
                   ? `<button class="town-sub-btn" id="mc-group">${ar ? 'اقعدوا سوا عند الشباك' : 'Sit Together by the Window'}</button>` : ''}
                 ${readWitnessedAmbientExchange(state,cid)
@@ -2986,6 +3009,7 @@ import { ambientContinuationOptions, chooseAmbientContinuation, readAmbientConti
             if (!openApartmentConversation(state, getNextStoryBeat())) return;
             autoSave(); this.openModal('group-chat-modal');
           });
+          panel.querySelector('#mc-physical')?.addEventListener('click',()=>{if(openLumiPhysical(state,getNextStoryBeat())){autoSave();this.openModal('lumi-physical-modal');}});
           panel.querySelector('#mc-ambient')?.addEventListener('click',()=>this.openModal('ambient-chat-modal'));
           const bSc = panel.querySelector('#mc-scene');
           if (bSc) bSc.addEventListener('click', () => { const k = this._activeMainKnot; this.closeModal(); if (k) VN.start(k); });
