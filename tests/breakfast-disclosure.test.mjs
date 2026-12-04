@@ -1,3 +1,4 @@
+import { sendRoxyKnockChoice,deliverPendingKnockReplies } from '../src/communication/contextual-knock.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createInitialState,migrateState } from '../src/simulation/state.js';
@@ -42,5 +43,37 @@ test('missing source, belief, witness or willingness falls back to ordinary dial
   if(scenario==='flicker')s.lumi.state='flicker';
   if(scenario==='motive'){s.npcNeeds.lumi.social=80;s.npcNeeds.roxy.social=20;}
   assert.equal(runAmbientExchange(s,null,{attentive:true}),true);assert.equal(s.conversations.at(-1).topic,'quiet-company');assert.equal(selectMemory(s.socialMemory,'roxy').beliefs.length,0);
+ }
+});
+
+function sendAndWait(s,choice){
+ assert.equal(sendRoxyKnockChoice(s,choice),true);s.clock.minutes+=5;assert.equal(deliverPendingKnockReplies(s),1);
+}
+function readyChat(s){s.clock.minutes=21*60;sendAndWait(s,'knock.hello');sendAndWait(s,'knock.stay');}
+test('Roxy attributes her offscreen knowledge in a later Knock reply, once, even after reload',()=>{
+ let s=fixture(false);assert.equal(runAmbientExchange(s,null),true);const source=s.conversations.at(-1);
+ readyChat(s);assert.equal(sendRoxyKnockChoice(s,'knock.more'),true);
+ s=migrateState(JSON.parse(JSON.stringify(s)));s.clock.minutes+=5;
+ assert.equal(deliverPendingKnockReplies(s),1);const reply=s.conversations.at(-1).history.at(-1);
+ assert.equal(reply.contentId,'knock.roxy.more.breakfast');assert.match(reply.en,/Lumi mentioned/);
+ assert.equal(s.conversations.at(-1).owner,null);assert.equal(readConversation(source,'milo'),null);
+ assert.equal(selectMemory(s.socialMemory,'milo').events.some(e=>e.id===source.id+':heard'),false);
+ assert.equal(deliverPendingKnockReplies(s),0);
+ s.clock.day++;readyChat(s);sendAndWait(s,'knock.more');assert.notEqual(s.conversations.at(-1).history.at(-1).contentId,reply.contentId);
+});
+test('callback requires Roxy’s own current evidence at delivery and respects her boundaries',()=>{
+ for(const scenario of ['no-disclosure','lost-belief','lost-witness','contradiction','boundary']){
+  const s=fixture(false);if(scenario!=='no-disclosure')assert.equal(runAmbientExchange(s,null),true);
+  readyChat(s);assert.equal(sendRoxyKnockChoice(s,'knock.more'),true);
+  if(scenario==='lost-belief')s.socialMemory.beliefs=s.socialMemory.beliefs.filter(b=>b.observer!=='roxy');
+  if(scenario==='lost-witness')s.socialMemory.events.find(e=>e.kind==='ambient_conversation').witnesses=['lumi'];
+  if(scenario==='contradiction'){
+   assert.equal(recordEvent(s.socialMemory,{id:'test:correction',kind:'correction',actor:'lumi',day:s.clock.day,minute:s.clock.minutes,location:'apartment_living',participants:['roxy','lumi'],witnesses:['roxy','lumi'],assertion:{key:KEY,value:false,mode:'claim'}}),true);
+   assert.equal(rememberAssertion(s.socialMemory,'roxy','test:correction',70),true);
+  }
+  if(scenario==='boundary')s.relationships.roxy.suspicion=80;
+  s.clock.minutes+=5;assert.equal(deliverPendingKnockReplies(s),1);
+  const id=s.conversations.at(-1).history.at(-1).contentId;
+  assert.notEqual(id,'knock.roxy.more.breakfast');if(scenario==='boundary')assert.match(id,/^knock.roxy.boundary/);
  }
 });
