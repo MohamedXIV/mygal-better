@@ -2,6 +2,8 @@
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from subprocess import run
+from sys import executable
 from threading import Thread
 from playwright.sync_api import sync_playwright, expect
 
@@ -9,8 +11,8 @@ ROOT = Path(__file__).resolve().parents[1]
 ROOMS = {"apartment_living", "apartment_bedroom", "cafe", "fast_food_diner", "corner_mart"}
 
 
-def verify_reset_opening(browser, url, lang):
-    page = browser.new_page()
+def verify_reset_opening(browser, url, lang, *, fixture=False):
+    page = browser.new_page(**({"viewport": {"width": 430, "height": 860}, "has_touch": True} if fixture else {}))
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.route("https://**/*", lambda route: route.abort())
@@ -21,6 +23,10 @@ def verify_reset_opening(browser, url, lang):
     page.locator("#btn-new-game").click()
     overlay = page.locator("#vn-overlay")
     choice = page.locator(".vn-choice-btn").first
+    illustration = page.locator("#story-illustration")
+    skip = page.locator("#story-illustration-skip")
+    fixture_label = page.locator("#story-illustration-fixture")
+    save_expression = "JSON.parse(localStorage.getItem('mygal_save_v2_auto'))"
 
     def advance_until(expression):
         page.evaluate("""condition => {
@@ -59,6 +65,24 @@ def verify_reset_opening(browser, url, lang):
     page.wait_for_function("window.MYGAL_TEST.getState().world.room === 'apartment_hall'")
     page.evaluate("window.MYGAL_TEST.interactWithNpc('lumi')")
     expect(overlay).to_be_visible()
+    if fixture:
+        expect(illustration).to_have_attribute("data-illustration", "rainy-garden")
+        expect(fixture_label).to_have_text("صورة اختبار")
+        expect(page.locator(".vn-stage")).to_be_hidden()
+        assert page.locator("#game-hud").evaluate("(hud) => hud.inert")
+        saved = page.evaluate(save_expression)
+        assert saved["scene"]["illustration"] == {"seen": ["rainy-garden"], "active": "rainy-garden"}
+        page.evaluate("window.MYGAL_TEST.startBeat('inspect_tv')")
+        assert page.evaluate(save_expression)["scene"]["ink"] == saved["scene"]["ink"]
+        page.reload(wait_until="load")
+        page.locator("#btn-continue").click()
+        expect(illustration).to_have_attribute("data-illustration", "rainy-garden")
+        page.locator("#story-illustration-next").tap()
+        expect(illustration).to_be_hidden()
+        expect(page.locator("#vn-text")).to_have_text(saved["scene"]["presenter"]["text"])
+        assert page.evaluate(save_expression)["scene"]["illustration"]["active"] is None
+    else:
+        expect(illustration).to_be_hidden()
     advance_until("document.querySelector('.vn-choice-btn')")
     choice.click()
     finish_scene()
@@ -96,9 +120,20 @@ def verify_reset_opening(browser, url, lang):
     checkpoint = page.evaluate("JSON.parse(localStorage.getItem('mygal_save_v2_auto'))")
     assert checkpoint["scene"]["ink"]["knotId"] == "a1_4_private_reveal"
     assert all(not checkpoint["state"]["beliefs"][npc]["knows_alien"] for npc in ("mira", "roxy", "luca"))
+    if fixture:
+        expect(illustration).to_have_attribute("data-illustration", "private-revelation")
+        expect(page.locator(".vn-stage")).to_be_visible()
+        assert checkpoint["scene"]["illustration"]["active"] == "private-revelation"
     page.reload(wait_until="load")
     page.locator("#btn-continue").click()
     expect(overlay).to_be_visible()
+    if fixture:
+        expect(illustration).to_have_attribute("data-illustration", "private-revelation")
+        expect(skip).to_have_text("تخطّي الصورة")
+        skip.tap()
+        expect(illustration).to_be_hidden()
+        assert page.evaluate(save_expression)["scene"]["illustration"]["active"] is None
+        expect(page.locator("#vn-text")).to_have_text(checkpoint["scene"]["presenter"]["text"])
     advance_until("document.querySelector('.vn-choice-btn')")
     choice.click()
     finish_scene()
@@ -109,6 +144,25 @@ def verify_reset_opening(browser, url, lang):
             s.clock.act === 2 && s.lumi.state === 'light' && s.beliefs.milo.knows_alien &&
             !Object.hasOwn(s.phone.threads, 'lumi');
     }""")
+    if fixture:
+        # Use the existing Act IV beat with a deliberately corrupt embedded asset.
+        page.evaluate("""() => {
+            const game = window.MYGAL_TEST;
+            game.getState().narrative.completedEvents.push(
+                'a2_1_mira_arrival', 'a2_2_mira_lumi_friendship', 'a2_3_luca_visit',
+                'a2_4_mira_leaves', 'mira_interlude_1', 'a3_1_roxy_returns',
+                'a3_2_same_couch', 'a3_3_fire_in_living_room', 'a3_4_conflicting_claims',
+                'mira_interlude_2', 'a3_5_breathing_room'
+            );
+            game.startBeat('a4_1_definitions_of_love');
+        }""")
+        page.wait_for_function("""() => {
+            const cue = JSON.parse(localStorage.getItem('mygal_save_v2_auto')).scene?.illustration;
+            return cue?.seen.includes('act-four') && cue.active === null;
+        }""")
+        expect(illustration).to_be_hidden()
+        finish_scene()
+        assert page.evaluate("window.MYGAL_TEST.getState().narrative.completedEvents.includes('a4_1_definitions_of_love')")
     assert not errors, errors
     page.close()
 
@@ -116,6 +170,7 @@ def verify_reset_opening(browser, url, lang):
 def main():
     output = ROOT / "dist" / "mygal.html"
     assert output.is_file(), "Run npm run build first"
+    run([executable, str(ROOT / "tools/build_canvas_html.py"), "--illustration-fixtures"], cwd=ROOT, check=True)
     handler = partial(SimpleHTTPRequestHandler, directory=str(output.parent))
     server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
     Thread(target=server.serve_forever, daemon=True).start()
@@ -125,6 +180,8 @@ def main():
             url = f"http://127.0.0.1:{server.server_port}/mygal.html"
             for lang in ("en", "ar"):
                 verify_reset_opening(browser, url, lang)
+            fixture_url = f"http://127.0.0.1:{server.server_port}/mygal-illustration-fixture.html"
+            verify_reset_opening(browser, fixture_url, "ar", fixture=True)
             page = browser.new_page()
             errors = []
             page.on("pageerror", lambda error: errors.append(str(error)))
@@ -726,7 +783,7 @@ def main():
             expect(lab.locator("#ink-preview")).to_contain_text("Blocked: prerequisite")
             lab.close()
             browser.close()
-        print("Browser smoke passed: rainy garden encounter, first-day privacy, later revelation and reload, bundled runtimes, five modular rooms, EN/AR precompiled stories, title, RTL, new game, canvas, choice/line reload, effect non-replay, completed-scene save, MaxOS/Knock/PostDesk desktop, bilingual Roxy SMS sent after pending save/reload with Phone closed, SMS to two-turn Knock with a private claim, no Lumi phone contact, paused and resumed apartment group conversation, eligible dusk Ink storylet with saved effect, witnessed pair/trio ambient dialogue, Lumi physical answer/pause/reload/recall in EN/AR, standalone offline Dialogue Lab controls")
+        print("Browser smoke passed: fullscreen illustration and dialogue overlay, touch controls, illustration reload and corrupt-asset fallback, rainy garden encounter, first-day privacy, later revelation and reload, bundled runtimes, five modular rooms, EN/AR precompiled stories, title, RTL, new game, canvas, choice/line reload, effect non-replay, completed-scene save, MaxOS/Knock/PostDesk desktop, bilingual Roxy SMS sent after pending save/reload with Phone closed, SMS to two-turn Knock with a private claim, no Lumi phone contact, paused and resumed apartment group conversation, eligible dusk Ink storylet with saved effect, witnessed pair/trio ambient dialogue, Lumi physical answer/pause/reload/recall in EN/AR, standalone offline Dialogue Lab controls")
     finally:
         server.shutdown()
         server.server_close()

@@ -1,0 +1,73 @@
+{
+  "rainy-garden": {
+    "knot": "a1_2_lumi_arrival",
+    "mode": "fullscreen"
+  },
+  "private-revelation": {
+    "knot": "a1_4_private_reveal",
+    "mode": "dialogue",
+    "knowledge": "knows_alien"
+  },
+  "mira-interlude-one": {
+    "knot": "mira_interlude_1",
+    "mode": "fullscreen",
+    "pov": "mira"
+  },
+  "mira-interlude-two": {
+    "knot": "mira_interlude_2",
+    "mode": "fullscreen",
+    "pov": "mira"
+  },
+  "act-four": {
+    "knot": "a4_1_definitions_of_love",
+    "mode": "dialogue"
+  },
+  "ending-roxy": {
+    "knot": "ending_roxy",
+    "scene": "a4_2_decision_about_truth",
+    "mode": "dialogue",
+    "knowledge": "knows_alien"
+  },
+  "ending-lumi": {
+    "knot": "ending_lumi",
+    "scene": "a4_2_decision_about_truth",
+    "mode": "dialogue",
+    "knowledge": "knows_alien"
+  },
+  "ending-chosen-family": {
+    "knot": "ending_chosen_family",
+    "scene": "a4_2_decision_about_truth",
+    "mode": "dialogue",
+    "knowledge": "knows_alien"
+  },
+  "ending-triad": {
+    "knot": "ending_triad",
+    "scene": "a4_2_decision_about_truth",
+    "mode": "dialogue",
+    "knowledge": "knows_alien"
+  },
+  "ending-fire-luca": {
+    "knot": "ending_fire_luca",
+    "scene": "a4_2_decision_about_truth",
+    "mode": "dialogue",
+    "knowledge": "knows_alien"
+  },
+  "ending-fire-roxy": {
+    "knot": "ending_fire_roxy",
+    "scene": "a4_2_decision_about_truth",
+    "mode": "dialogue",
+    "knowledge": "knows_alien"
+  },
+  "ending-fire-mira": {
+    "knot": "ending_fire_mira",
+    "scene": "a4_2_decision_about_truth",
+    "mode": "dialogue",
+    "knowledge": "knows_alien"
+  },
+  "ending-fire-milo": {
+    "knot": "ending_fire_milo",
+    "scene": "a4_2_decision_about_truth",
+    "mode": "dialogue",
+    "knowledge": "knows_alien"
+  }
+}

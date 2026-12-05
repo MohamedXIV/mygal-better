@@ -40,6 +40,8 @@ See [active N2 design](N2_LIVING_CHARACTERS.md) and [Character Voice Bible](CHAR
 
 - R1-B implements the rainy front-garden meeting, first-night boundaries, and Lumi's later voluntary disclosure on top of #80. [R1-B verification](verification/r1-b-narrative-reset.md) records the scene gates, current save contract, and remaining N2/N3, CI and playtest acceptance.
 
+- R2 adds the renderer-independent [story illustration runtime](STORY_ILLUSTRATION_SYSTEM.md) on top of R1-B. The initial hooks cover the garden, private revelation, interludes, Act IV and the eight existing endings. Production artwork and human acceptance remain open. See the [R2 verification record](verification/r2-story-illustrations.md).
+
 ## Approved digital-life design (2026-12-02)
 
 Read [DIGITAL_LIFE_DESIGN.md](DIGITAL_LIFE_DESIGN.md) before the next OS/communication work. MaxOS, Knock, PostDesk and Horizon are approved player-facing names; rename obsolete IDs where useful; historical save compatibility is optional. Lumi has no initial phone/account or remote-communication literacy. Study OrionOS and Away Message without wholesale reuse. F0 completed desktop and branding/canon work; N1 demonstrated multi-turn sessions and persistent replies in a targeted slice. N2 expands that behavior into ordinary gameplay.

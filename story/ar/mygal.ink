@@ -78,7 +78,7 @@ VAR mem_freelance_great = false
 -> END
 
 === a1_2_lumi_arrival ===
-# speaker:narrator # music:lumi_light
+# speaker:narrator # music:lumi_light # illustration:rainy-garden
 المطر بيخبط على بوابة الحديقة الأمامية. ست في سنك تقريبًا واقفة جوّه البوابة، بترتعش ومعطفها غرقان. ترجع خطوة لما تخرج من البيت.
 # speaker:milo # expr:concerned
 إنتِ اتعورتي؟ ممكن تقفي تحت السقف هنا لو حابة.
@@ -134,7 +134,7 @@ VAR mem_freelance_great = false
 شفتك عملت كده المرة اللي فاتت. ممكن نتكلم شوية هنا؟ لوحدنا.
 # speaker:milo # expr:neutral
 طبعًا. فيه إيه؟
-# speaker:lumi_light # expr:flicker # sfx:lumi_flicker # effect:lumi_state:flicker # effect:set_belief:milo:knows_alien:true
+# speaker:lumi_light # expr:flicker # sfx:lumi_flicker # effect:lumi_state:flicker # effect:set_belief:milo:knows_alien:true # illustration:private-revelation
 لما لقيتني، سيبتك تفتكر إني جاية من مكان قريب. أنا جيت من أبعد من كده. أنا مش من الأرض.
 # speaker:narrator
 تبعد شعرها عن وشّها. يظهر قرنا استشعار رفيعان بيلمعوا دهبي. تعرف اللمعة اللي شفتها جنب الأباجورة.
@@ -283,7 +283,7 @@ VAR mem_freelance_great = false
 // =========================================================================
 
 === mira_interlude_1 ===
-# speaker:narrator # music:mira
+# speaker:narrator # music:mira # illustration:mira-interlude-one
 [أنت تلعب الآن بشخصية ميرا موريتي] بعد عودتكِ لبيت أمكِ، تستمتعين بعطلة الصيف في مقهى الحي حين يدخل لوكا مصادفة.
 # speaker:luca # expr:calm
 أوه—أهلًا يا ميرا. لم أتوقع رؤيتك في هذا الجانب من المدينة. ما زلتِ تحتفلين بالنجاة من الثانوية؟
@@ -436,7 +436,7 @@ VAR mem_freelance_great = false
 // =========================================================================
 
 === mira_interlude_2 ===
-# speaker:narrator # music:park
+# speaker:narrator # music:park # illustration:mira-interlude-two
 [أنت تلعب الآن بشخصية ميرا موريتي] عصر ذهبي في حديقة الجامعة. تلتقين بلوكا قرب البحيرة—لكن الجو مختلف هذه المرة.
 {fire_escalated_luca:
   # speaker:luca # expr:tired
@@ -489,7 +489,7 @@ VAR mem_freelance_great = false
 // =========================================================================
 
 === a4_1_definitions_of_love ===
-# speaker:narrator # music:quiet_night
+# speaker:narrator # music:quiet_night # illustration:act-four
 يهدأ الليل فوق أفق المدينة. تجلس لومي قرب النافذة في ضوء المصابيح الدافئ.
 # speaker:lumi_light # expr:reflective
 ميلو... في عالمي الرغبة بسيطة مثل الجاذبية. هنا يفصل البشر بين أن تريد أحدًا وبين أن تثق به وتختاره كل صباح.
@@ -546,7 +546,7 @@ VAR mem_freelance_great = false
   -> ending_fire_milo
 
 === ending_roxy ===
-# speaker:roxy # expr:affectionate # music:roxy # effect:unlock_ending:roxy_romance # effect:complete:a4_3_resolution
+# speaker:roxy # expr:affectionate # music:roxy # effect:unlock_ending:roxy_romance # effect:complete:a4_3_resolution # illustration:ending-roxy
 تتنهد روكسي وتميل نحو كتفك: «أخيرًا. ميلو الصادق أجمل بكثير من ميلو المرتبك.»
 # speaker:lumi_light # expr:delighted
 «لومي سعيدة جدًا لكما! وقد وعدتني روكسي بتعليمي التسوق!»
@@ -561,7 +561,7 @@ VAR mem_freelance_great = false
 -> END
 
 === ending_lumi ===
-# speaker:roxy # expr:tired # music:lumi_light
+# speaker:roxy # expr:tired # music:lumi_light # illustration:ending-lumi
 تومئ روكسي بشجاعة وهدوء: «هذا مؤلم يا ميلو، لكن شكرًا لاحترامك لي وقول الحقيقة. اعتني به يا لومي.»
 # speaker:lumi_light # expr:delighted
 عند نافذة الغروب، تمسك لومي يدك بثبات: «ليست جاذبية وليست غريزة. أنا لومي—وأنا أختارك يا ميلو.»
@@ -570,7 +570,7 @@ VAR mem_freelance_great = false
 -> END
 
 === ending_chosen_family ===
-# speaker:lumi_light # expr:delighted # music:home # effect:unlock_ending:chosen_family # effect:complete:a4_3_resolution
+# speaker:lumi_light # expr:delighted # music:home # effect:unlock_ending:chosen_family # effect:complete:a4_3_resolution # illustration:ending-chosen-family
 «عائلة لا تُشترط فيها الرومانسية... لم تعرف لومي أن الأرض تملك هذا الجمال.»
 # speaker:roxy # expr:teasing
 تضحك روكسي بهدوء: «انظروا لميلو يتصرف بنضج أخيرًا. مقعد دائم للومي على الأريكة.»
@@ -579,7 +579,7 @@ VAR mem_freelance_great = false
 -> END
 
 === ending_triad ===
-# speaker:roxy # expr:affectionate # music:home
+# speaker:roxy # expr:affectionate # music:home # illustration:ending-triad
 تحمر وجنتا روكسي خلف ابتسامتها الواثقة: «لا أريد الاختيار بين بقائي معك يا ميلو وبقاء لومي قريبة منّا.»
 # speaker:lumi_fire # expr:gentle # effect:lumi_state:fire
 «إذن لا تختاري—بشرط واحد: صدق تام، حدود واضحة، ولا يُترك أحد خارج الدائرة.»
@@ -590,7 +590,7 @@ VAR mem_freelance_great = false
 -> END
 
 === ending_fire_luca ===
-# speaker:lumi_fire # expr:playful # music:lumi_fire # effect:lumi_state:fire # effect:unlock_ending:fire_luca # effect:complete:a4_3_resolution
+# speaker:lumi_fire # expr:playful # music:lumi_fire # effect:lumi_state:fire # effect:unlock_ending:fire_luca # effect:complete:a4_3_resolution # illustration:ending-fire-luca
 تجد الأريكة فارغة—وعلى الطاولة رسالة بخط أنيق واثق: «كنتَ مشغولًا عن إبقاء لايت دافئة يا ميلو. لا تقلق—أفضل أصدقائك يجيد الاهتمام بي جيدًا.»
 # speaker:narrator
 على رصيف قطار الليل السريع، تضحك فاير لومي بنعومة بينما يحمل لوكا المسحور حقيبتين متجهين بعيدًا عن المدينة—ناسيًا الجامعة وميرا تمامًا.
@@ -599,7 +599,7 @@ VAR mem_freelance_great = false
 -> END
 
 === ending_fire_roxy ===
-# speaker:lumi_fire # expr:incisive # music:lumi_fire # effect:lumi_state:fire # effect:unlock_ending:fire_roxy # effect:complete:a4_3_resolution
+# speaker:lumi_fire # expr:incisive # music:lumi_fire # effect:lumi_state:fire # effect:unlock_ending:fire_roxy # effect:complete:a4_3_resolution # illustration:ending-fire-roxy
 يصلك إشعار بصورة سيلفي من صالة المطار: فاير لومي بنظارة شمسية، وبجانبها روكسي تبتسم بانتصار ومعهما تذكرتا سفر!
 {not roxy_knows_alien:
   # speaker:roxy # expr:surprised # effect:set_belief:roxy:knows_alien:true # effect:set_belief:roxy:lumi_relation:known_alien
@@ -612,7 +612,7 @@ VAR mem_freelance_great = false
 -> END
 
 === ending_fire_mira ===
-# speaker:lumi_fire # expr:playful # music:lumi_fire # effect:lumi_state:fire # effect:unlock_ending:fire_mira # effect:complete:a4_3_resolution
+# speaker:lumi_fire # expr:playful # music:lumi_fire # effect:lumi_state:fire # effect:unlock_ending:fire_mira # effect:complete:a4_3_resolution # illustration:ending-fire-mira
 تصل رسالة صوتية صاخبة من ميرا وسط صوت هواء سيارة مكشوفة على الطريق السريع!
 # speaker:mira # expr:excited
 (رسالة صوتية) «ميلو! لا تقلق! لومي ذات العيون الذهبية قالت إنني أستحق رحلة تخرج حقيقية! ذاهبتان لأكل الوافل في مدينة أخرى—أحبك، باي!!»
@@ -621,7 +621,7 @@ VAR mem_freelance_great = false
 -> END
 
 === ending_fire_milo ===
-# speaker:lumi_fire # expr:confident # music:lumi_fire # effect:lumi_state:fire # effect:unlock_ending:fire_milo # effect:complete:a4_3_resolution
+# speaker:lumi_fire # expr:confident # music:lumi_fire # effect:lumi_state:fire # effect:unlock_ending:fire_milo # effect:complete:a4_3_resolution # illustration:ending-fire-milo
 تسترخي فاير لومي على الأريكة كملكة، وعيناها الذهبيتان تلمعان بينما تضع أنت الشاي المفضل لها تلقائيًا.
 # speaker:lumi_fire # expr:playful
 «حاولتَ إرضائي بكل شيء بدافع الخوف يا ميلو... وانظر كيف انتهى بك المطاف في قبضة يدي بسهولة. لا تقلق—سأعتني بتسليتك جيدًا.»

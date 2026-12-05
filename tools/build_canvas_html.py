@@ -5,6 +5,7 @@ Builds the self-contained Canvas-playable MYGAL HTML game:
 - Inlines all deterministic procedural pixel art (18 rooms, 6 spritesheets, 45 portraits) as base64 data URIs
 - Compiles both authored Ink scripts at build time and embeds their runtime JSON
 """
+import argparse
 import base64
 import json
 import subprocess
@@ -21,6 +22,11 @@ def to_data_uri(path: Path) -> str:
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--illustration-fixtures", action="store_true",
+                        help="build a separately named game with marked illustration fixtures")
+    fixture = parser.parse_args().illustration_fixtures
+    output = OUT_HTML.with_name("mygal-illustration-fixture.html") if fixture else OUT_HTML
     manifest = json.loads((ROOT / "assets" / "generated" / "manifest.json").read_text(encoding="utf-8"))
 
     assets = {"rooms": {}, "sprites": {}, "portraits": {}}
@@ -93,6 +99,23 @@ def main():
         ["node", str(ROOT / "tools" / "compile_ink.mjs")],
         cwd=ROOT, check=True, capture_output=True, encoding="utf-8",
     ).stdout)
+    illustration_catalog = json.loads((ROOT / "src/narrative/illustration-catalog.json").read_text(encoding="utf-8"))
+    illustration_root = ROOT / "assets" / "story_illustrations"
+    illustrations = {}
+    for cue in illustration_catalog:
+        image_path = (illustration_root / f"{cue}.webp").resolve()
+        if not image_path.is_relative_to(illustration_root.resolve()):
+            raise ValueError(f"Illustration must be inside {illustration_root}: {cue}")
+        if image_path.is_file():
+            image_data = base64.b64encode(image_path.read_bytes()).decode("ascii")
+            illustrations[cue] = f"data:image/webp;base64,{image_data}"
+    if fixture:
+        illustrations = {
+            "rainy-garden": assets["rooms"]["apartment_hall"]["day"],
+            "private-revelation": assets["rooms"]["apartment_living"]["day"],
+            "act-four": "data:image/webp;base64,AA==",
+        }
+    illustrations_json = json.dumps(illustrations, separators=(",", ":"))
     engine_js = subprocess.run(
         ["node", str(ROOT / "tools" / "bundle_runtime.mjs")],
         cwd=ROOT, check=True, capture_output=True, encoding="utf-8",
@@ -259,7 +282,22 @@ def main():
       padding: 12px 14px 16px;
       background: linear-gradient(180deg, rgba(16, 13, 11, 0.08) 0%, rgba(16, 13, 11, 0.52) 100%);
     }}
+    #story-illustration {{
+      position: absolute; inset: 0; background: #191512; pointer-events: none;
+    }}
+    #story-illustration-image {{ display: block; width: 100%; height: 100%; object-fit: contain; }}
+    #story-illustration[data-mode="fullscreen"] ~ .vn-stage {{ visibility: hidden; }}
+    #story-illustration-controls {{
+      position: absolute; inset-inline-end: 12px; inset-block-start: 12px;
+      z-index: 1; display: flex; gap: 8px;
+    }}
+    #story-illustration-controls button {{ min-height: 44px; padding-inline: 12px; }}
+    #story-illustration-fixture {{
+      position: absolute; inset-inline-start: 12px; inset-block-start: 12px;
+      color: white; background: #191512; padding: 4px 8px;
+    }}
     .vn-stage {{
+      position: relative;
       width: min(860px, 98%);
       display: flex; flex-direction: column; gap: 8px;
     }}
@@ -768,6 +806,14 @@ def main():
 
     <!-- VN Dialogue Overlay -->
     <div id="vn-overlay" class="hidden">
+      <div id="story-illustration" class="hidden">
+        <img id="story-illustration-image" alt="" />
+        <span id="story-illustration-fixture" class="hidden"></span>
+      </div>
+      <div id="story-illustration-controls" class="hidden">
+        <button id="story-illustration-next" class="vn-tool-btn" type="button">Continue</button>
+        <button id="story-illustration-skip" class="vn-tool-btn" type="button">Skip illustration</button>
+      </div>
       <div class="vn-stage">
         <div class="vn-portrait-row">
           <img id="vn-portrait" class="hidden" alt="Character portrait" />
@@ -848,6 +894,8 @@ def main():
     window.MYGAL_ASSETS = {assets_json};
     window.MYGAL_MODULAR = {modular_json};
     window.MYGAL_INK_COMPILED = {ink_json};
+    window.MYGAL_ILLUSTRATIONS = {illustrations_json};
+    window.MYGAL_ILLUSTRATION_FIXTURE = {json.dumps(fixture)};
   </script>
   <script>
 {engine_js}
@@ -856,8 +904,8 @@ def main():
 </html>
 """
 
-    OUT_HTML.write_text(html, encoding="utf-8")
-    print(f"Built self-contained game: {OUT_HTML} ({OUT_HTML.stat().st_size / 1024:.1f} KB)")
+    output.write_text(html, encoding="utf-8")
+    print(f"Built self-contained game: {output} ({output.stat().st_size / 1024:.1f} KB)")
 
 
 if __name__ == "__main__":

@@ -182,6 +182,7 @@ test('every existing ending is reachable through bilingual authored progression'
   for(const lang of ['en','ar']){
    const state=createInitialState();
    const meta={unlockedEndings:[]};
+   const endingCues=[];
    const adapter=createInkAdapter({Story,payload});
    for(const beat of STORY_SEQUENCE){
     if(beat.id===reveal.id)advanceClock(state,24*60-state.clock.minutes+8*60);
@@ -204,6 +205,7 @@ test('every existing ending is reachable through bilingual authored progression'
     for(let i=0;i<250;i++){
      const step=adapter.nextStep();
      if(step.done)break;
+     endingCues.push(...step.tags.filter(tag=>tag.startsWith('illustration:ending-')));
      for(const tag of step.tags.filter(tag=>tag.startsWith('effect:'))){
       if(applyStoryEffect(state,meta,tag.slice(7))==='advance_time'){
        advanceClock(state,180);decayNeeds(state,180);
@@ -218,6 +220,8 @@ test('every existing ending is reachable through bilingual authored progression'
     assert.ok(state.narrative.completedEvents.includes(beat.id==='a4_2_decision_about_truth'?'a4_3_resolution':beat.id),beat.id);
    }
    assert.deepEqual(meta.unlockedEndings,[ending],lang+':'+ending);
+   const cue = { roxy_romance:'roxy', lumi_romance:'lumi', consensual_triad:'triad' }[ending] ?? ending.replaceAll('_','-');
+   assert.deepEqual(endingCues,['illustration:ending-'+cue],lang+':'+ending);
    states.push({beliefs:state.beliefs,facts:state.facts,relationships:state.relationships,lumi:state.lumi});
   }
   assert.deepEqual(states[0],states[1],ending+' effect parity');
