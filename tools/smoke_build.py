@@ -5,7 +5,7 @@ from pathlib import Path
 from subprocess import run
 from sys import executable
 from threading import Thread
-from playwright.sync_api import sync_playwright, expect
+from playwright.sync_api import sync_playwright, expect, TimeoutError as PlaywrightTimeout
 
 ROOT = Path(__file__).resolve().parents[1]
 ROOMS = {"apartment_living", "apartment_bedroom", "cafe", "fast_food_diner", "corner_mart"}
@@ -89,8 +89,9 @@ def verify_ordinary_digital_day(browser, url):
     page.close()
 
 
-def verify_reset_opening(browser, url, lang, *, fixture=False, ordinary=False):
-    page = browser.new_page(**({"viewport": {"width": 430, "height": 860}, "has_touch": True} if fixture else {}))
+def verify_reset_opening(browser, url, lang, *, fixture=False, ordinary=False, late=False, viewport=None):
+    options = {"viewport": viewport or {"width": 430, "height": 860}, "has_touch": True, "is_mobile": True} if fixture else {}
+    page = browser.new_page(**options)
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.route("https://**/*", lambda route: route.abort())
@@ -241,6 +242,8 @@ def verify_reset_opening(browser, url, lang, *, fixture=False, ordinary=False):
     }""")
     if ordinary:
         verify_shared_morning(page, lang, advance_until, finish_scene)
+    if late:
+        verify_late_game(page, lang, advance_until, finish_scene, start_pilot=lang=="en")
     if fixture:
         # Use the existing Act IV beat with a deliberately corrupt embedded asset.
         page.evaluate("""() => {
@@ -269,6 +272,8 @@ def interact(page, actor):
 
 
 def home_room(page, room):
+    if page.evaluate("window.MYGAL_TEST.getState().world.room") == room:
+        return
     page.locator("#hud-travel-btn").click()
     page.locator('[data-node="apartment"]').click()
     page.locator(f'[data-homeroom="{room}"]').click()
@@ -386,6 +391,193 @@ def verify_shared_morning(page, lang, advance_until, finish_scene):
     }""", pending)
     print(f"Ordinary day passed ({lang}): deferred SMS, park friendship, witnessed kitchen callback and checkpoints", flush=True)
 
+def travel_to(page, node):
+    page.locator("#hud-travel-btn").click()
+    page.locator(f'[data-node="{node}"]').click()
+    page.locator("#town-go-btn").click()
+
+
+def verify_late_game(page, lang, advance_until, finish_scene, *, start_pilot):
+    state = "window.MYGAL_TEST.getState()"
+    overlay = page.locator("#vn-overlay")
+
+    def finish_optional_window():
+        # The café break can naturally dispatch as Milo returns from the
+        # interlude. Let that optional storylet yield back to town controls.
+        if page.evaluate(f"{state}.world.room") != "cafe":
+            return
+        try:
+            page.wait_for_function("""()=> {
+                const game=window.MYGAL_TEST;
+                const r=game.readActivity('luca');
+                return r.activity!=='coffee'||game.getState().storylets.active?.id==='luca-coffee-break'||
+                    game.getState().storylets.history.some(h=>h.id==='luca-coffee-break');
+            }""", timeout=1500)
+        except PlaywrightTimeout:
+            return
+        if page.evaluate(f"{state}.storylets.active?.id") == "luca-coffee-break":
+            advance_until("document.querySelector('.vn-choice-btn')")
+            page.locator(".vn-choice-btn").last.click()
+            finish_scene()
+
+    def story(actor, knot, selected=0):
+        interact(page, actor)
+        expect(overlay).to_be_visible()
+        assert page.evaluate("JSON.parse(localStorage.getItem('mygal_save_v2_auto')).scene.ink.knotId") == knot
+        advance_until("document.querySelector('.vn-choice-btn') || document.querySelector('#vn-overlay').classList.contains('hidden')")
+        choices = page.locator(".vn-choice-btn")
+        if choices.count():
+            choices.nth(selected).click()
+            finish_scene()
+        assert page.evaluate(f"{state}.narrative.completedEvents.includes('{knot}')") or knot == "a4_2_decision_about_truth"
+
+    travel_to(page, "cafe")
+    story("luca", "a2_3_luca_visit", selected=1)
+    assert not page.evaluate(f"{state}.beliefs.luca.knows_alien")
+    home_room(page, "apartment_living")
+    story("mira", "a2_4_mira_leaves")
+    assert page.evaluate(f"{state}.world.activePov") == "mira"
+    expect(page.locator("#hud-phone-btn")).to_be_disabled()
+    expect(page.locator("#phone-badge")).to_be_hidden()
+    assert page.locator("#hud-lumi-state").get_attribute("data-state") is None
+    story("luca", "mira_interlude_1")
+    assert page.evaluate(f"{state}.world.activePov") == "milo"
+    finish_optional_window()
+    home_room(page, "apartment_living")
+    story("roxy", "a3_1_roxy_returns", selected=1)
+    story("roxy", "a3_2_same_couch")
+    story("lumi", "a3_3_fire_in_living_room")
+    story("roxy", "a3_4_conflicting_claims", selected=1)
+    assert not page.evaluate(f"{state}.beliefs.roxy.knows_alien")
+    assert page.evaluate(f"{state}.world.activePov") == "mira"
+    if start_pilot:
+        verify_natural_pilot(page)
+        home_room(page, "apartment_living")
+        page.evaluate("window.MYGAL_TEST.interactWithObject('kitchen')")
+        page.locator("#k-cook").click()
+        page.evaluate("window.MYGAL_TEST.interactWithObject('kitchen')")
+        page.locator("#k-tea").click()
+        home_room(page, "apartment_bedroom")
+        page.evaluate("window.MYGAL_TEST.interactWithObject('bed')")
+        page.locator("#sl-morning").click()
+    if page.evaluate(f"{state}.world.room") != "park":
+        travel_to(page, "park")
+    story("luca", "mira_interlude_2", selected=1)
+    assert page.evaluate(f"{state}.world.activePov") == "milo"
+    home_room(page, "apartment_living")
+    page.evaluate("window.MYGAL_TEST.interactWithObject('kitchen')")
+    page.locator("#k-tea").click()
+    home_room(page, "apartment_bedroom")
+    page.evaluate("window.MYGAL_TEST.interactWithObject('bed')")
+    page.locator("#sl-morning").click()
+    travel_to(page, "cafe")
+    story("roxy", "a3_5_breathing_room")
+    assert not page.evaluate(f"{state}.facts.roxy_date_kept")
+    home_room(page, "apartment_living")
+    story("lumi", "a4_1_definitions_of_love")
+    story("roxy", "a4_2_decision_about_truth", selected=2)
+    assert page.evaluate(f"{state}.narrative.completedEvents.includes('a4_3_resolution')")
+    assert "chosen_family" in page.evaluate("window.MYGAL_TEST.getMeta().unlockedEndings")
+    print(f"Fresh-game ending route passed ({lang}): both POV handoffs and Chosen Family", flush=True)
+
+
+def verify_natural_pilot(page):
+    state = "window.MYGAL_TEST.getState()"
+    home_room(page, "apartment_hall")
+    # Remain away from the living room and let the characters' real schedules
+    # run. Record the evening contact and the first morning recovery window.
+    def advance_to(day, hour):
+        target = (day - 1) * 1440 + hour * 60
+        while True:
+            now = page.evaluate(f"({state}.clock.day-1)*1440+{state}.clock.minutes")
+            left = target - now
+            if left < 30:
+                break
+            wait_world(page, 180 if left >= 180 else 60 if left >= 60 else 30)
+
+    first = page.evaluate(f"{state}.clock.day")
+    expected = ['quiet-company', 'n3-space', 'n3-release', 'n3-offer', 'n3-check-in', 'n3-quiet-recall']
+    for index, topic in enumerate(expected):
+        day = first + index + 1
+        if topic == 'n3-space':
+            # In the living room, Mira cannot observe or trigger this private pair route.
+            home_room(page, "apartment_living")
+            advance_to(day, 19)
+            home_room(page, "apartment_hall")
+        advance_to(day, 20 if topic == 'n3-space' else 10)
+        read = page.evaluate(f"{state}.conversations.filter(c=>c.id.startsWith('ambient:roxy-lumi:'))")
+        assert any(c["topic"] == topic for c in read), page.evaluate(f"({{clock:{state}.clock, needs:{state}.npcNeeds, conversations:{state}.conversations.filter(c=>c.id.startsWith('ambient:roxy-lumi:')).map(c=>c.topic)}})")
+        if topic == 'n3-space':
+            page.reload(wait_until="load")
+            page.locator("#btn-continue").click()
+            assert page.evaluate(f"{state}.world.activePov") == "mira"
+    assert page.evaluate("""() => {
+        const s=window.MYGAL_TEST.getState();
+        const events=s.socialMemory.events.filter(e=>e.kind==='relationship_exchange');
+        return events.length===5 && new Set(events.map(e=>e.id)).size===5 &&
+            events.every(e=>[...e.witnesses].sort().join(',')==='lumi,roxy');
+    }""")
+    print("Act III N3 passed: scheduled offscreen request, recovery, check-in and private witnesses", flush=True)
+
+
+def verify_mobile_controls(browser, url, viewport, *, lang):
+    page = browser.new_page(viewport=viewport, has_touch=True, is_mobile=True, device_scale_factor=1)
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.route("https://**/*", lambda route: route.abort())
+    page.goto(url, wait_until="load")
+    if lang == "ar":
+        page.locator("#btn-title-lang").tap()
+        expect(page.locator("html")).to_have_attribute("dir", "rtl")
+    page.locator("#btn-new-game").tap()
+    choose = page.locator(".vn-choice-btn").first
+    card = page.locator("#vn-text")
+    overlay = page.locator("#vn-overlay")
+    for _ in range(25):
+        if choose.is_visible():
+            choose.tap()
+        elif overlay.is_visible():
+            card.tap()
+        else:
+            break
+    expect(overlay).to_be_hidden()
+    page.locator("#hud-phone-btn").tap()
+    page.locator('[data-sms-choice="sms.roxy.day"]').tap()
+    expect(page.locator('[data-sms-phase="roxy"]')).to_have_attribute("data-phase", "queued")
+    page.locator("#m-close").tap()
+    page.locator("#hud-travel-btn").tap()
+    page.locator('[data-node="apartment"]').tap()
+    page.locator('[data-homeroom="apartment_bedroom"]').tap()
+    page.evaluate("window.MYGAL_TEST.interactWithObject('pc')")
+    expect(page.locator("#maxos-boot")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(page.locator("#maxos-overlay")).to_be_hidden()
+    expect(page.locator("#modal-backdrop")).to_be_hidden()
+    page.evaluate("window.MYGAL_TEST.interactWithObject('pc')")
+    page.locator("#maxos-boot").tap()
+    page.locator(".maxos-wbtn.cls").first.tap(timeout=4000)
+    page.locator("#maxos-start-btn").tap()
+    page.locator('[data-smapp="knock"]').tap()
+    page.locator("#maxos-start-btn").tap()
+    page.locator("#maxos-stand-up").tap()
+    expect(page.locator("#maxos-overlay")).to_be_hidden()
+    expect(page.locator("#modal-backdrop")).to_be_hidden()
+    page.locator("#hud-save-btn").tap()
+    page.locator('[data-save="1"]').tap()
+    expect(page.locator('[data-load="1"]')).to_be_visible()
+    page.reload(wait_until="load")
+    page.locator("#btn-title-load").tap()
+    page.locator('[data-load="1"]').tap()
+    assert page.evaluate("window.MYGAL_TEST.getState().world.room") == "apartment_bedroom"
+    assert page.evaluate("""() => {
+        const s=window.MYGAL_TEST.getState();
+        return s.conversations.some(c=>c.id==='sms:roxy:catch-up' && c.pending);
+    }""")
+    assert not errors, errors
+    print(f"Touch controls passed ({lang} {viewport['width']}×{viewport['height']})", flush=True)
+    page.close()
+
+
 def main():
     output = ROOT / "dist" / "mygal.html"
     assert output.is_file(), "Run npm run build first"
@@ -399,9 +591,12 @@ def main():
             url = f"http://127.0.0.1:{server.server_port}/mygal.html"
             verify_ordinary_digital_day(browser, url)
             for lang in ("en", "ar"):
-                verify_reset_opening(browser, url, lang, ordinary=True)
+                verify_reset_opening(browser, url, lang, ordinary=True, late=True)
+            for width, height, lang in ((360,740,"en"), (740,360,"ar")):
+                verify_mobile_controls(browser, url, {"width":width,"height":height}, lang=lang)
             fixture_url = f"http://127.0.0.1:{server.server_port}/mygal-illustration-fixture.html"
             verify_reset_opening(browser, fixture_url, "ar", fixture=True)
+            verify_reset_opening(browser, fixture_url, "ar", fixture=True, viewport={"width":740,"height":360})
             page = browser.new_page()
             errors = []
             page.on("pageerror", lambda error: errors.append(str(error)))

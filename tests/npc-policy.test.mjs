@@ -241,3 +241,19 @@ test('Luca rests or reviews notes according to needs only after the mandatory ca
   s.npcNeeds.luca.energy=7;
   assert.equal(readCharacterActivity(s,'luca',null).activity,'rest');
 });
+
+test('an overnight story appointment preserves recovery and remains staged and unavailable',()=>{
+  const s=createInitialState();
+  s.narrative.completedEvents=STORY_SEQUENCE.slice(0,STORY_SEQUENCE.findIndex(b=>b.id==='mira_interlude_2')).map(b=>b.id);
+  s.world.activePov='mira';
+  s.clock.minutes=0;
+  s.npcNeeds.luca.energy=0;
+  s.npcNeeds.luca.social=60;
+  advanceNpcNeeds(s,7*60);
+  assert.equal(s.npcNeeds.luca.energy,84);
+  s.clock.minutes=7*60;
+  const activity=readCharacterActivity(s,'luca');
+  assert.equal(activity.activity,'story-appointment');
+  assert.equal(activity.location,'park');
+  assert.equal(activity.sms,'busy');
+});

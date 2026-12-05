@@ -103,11 +103,18 @@ export function advanceNpcNeeds(state, deltaMinutes, advanceCommunication, digit
     const spanToHour=MINUTES_PER_HOUR-minute%MINUTES_PER_HOUR;
     const hour=Math.floor(minute/MINUTES_PER_HOUR);
     // Commit all interval decisions before advancing either communication or needs.
-    const projectedByActor=new Map();
+    const activities=new Map();
     for (const actor of Object.keys(state.npcNeeds)) {
       const projected=readCharacterActivity(snapshot,actor,beat);
       if (!projected || projected.activity==='unintroduced') continue;
-      projectedByActor.set(actor,projected);
+      let activity=projected.activity;
+      if (activity==='story-appointment') {
+        // A staged encounter reserves access to the scene. It cannot keep
+        // its cast awake on every night spent waiting for the player.
+        const routine=readCharacterActivity(snapshot,actor,null)?.activity;
+        if (routine==='sleep'||routine==='rest') activity=routine;
+      }
+      activities.set(actor,activity);
       if (actor==='lumi' && projected.activity!=='story-appointment') {
         const plan=readLumiActivityPlan(snapshot);
         state.lumiActivityPlan=plan;
@@ -118,9 +125,8 @@ export function advanceNpcNeeds(state, deltaMinutes, advanceCommunication, digit
     const span=Math.min(remaining,spanToHour,digital?.untilNext(snapshot)??Infinity);
     if (advanceCommunication?.(snapshot,span)) timingChanged=true;
     for (const [actor,needs] of Object.entries(state.npcNeeds)) {
-      const projected=projectedByActor.get(actor);
-      if (!projected) continue;
-      const activity=projected.activity;
+      const activity=activities.get(actor);
+      if (!activity) continue;
       const rates={...BASE,...RATES[activity]};
       if (MEAL_HOURS.has(hour) && !['sleep','rest','breakfast','meal'].includes(activity)) rates.hunger=MEAL_RECOVERY_PER_HOUR;
       for (const [key,rate] of Object.entries(rates)) {

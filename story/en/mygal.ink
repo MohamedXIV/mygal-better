@@ -29,6 +29,7 @@ VAR luca_knows_alien = false
 VAR luca_disclosed_crush = false
 VAR mira_luca_dating = false
 VAR roxy_date_kept = false
+VAR roxy_date_promised = false
 VAR fire_escalated_luca = false
 VAR fire_escalated_roxy = false
 VAR fire_escalated_mira = false
@@ -326,10 +327,10 @@ Then Roxy's gaze glides past your shoulder to the sofa, where Light Lumi is blin
 Uh—Roxy, this is Lumi! She's... my cousin. Visiting from overseas. Temporarily!
 # speaker:roxy # expr:annoyed # effect:fact:roxy_away:false # effect:fact:roxy_returned:true # effect:set_belief:roxy:lumi_relation:overseas_cousin
 Let me get this straight. While I was away, your "cousin from overseas" moved into your apartment.
-* [Stay calm and promise a date: "I'm sorry I didn't warn you—let me take you to the café tomorrow, just us."]
+* [Stay calm and promise a date: "I'm sorry I didn't warn you—let me take you to the café, just us."]
   # speaker:milo # expr:smiling # effect:rel:roxy:affection:+8 # effect:rel:roxy:suspicion:-4 # effect:promise:roxy_cafe_date
   # speaker:roxy # expr:teasing
-  Hmph. Smooth deflection, Moretti. Fine—you owe me coffee tomorrow. Don't oversleep.
+  Hmph. Smooth deflection, Moretti. Fine—you owe me coffee. Don't oversleep.
 * [Get defensive: "She needed a place to crash, Roxy. Stop interrogating her."]
   # speaker:milo # expr:concerned # effect:rel:roxy:suspicion:+10 # effect:rel:roxy:jealousy:+8
   # speaker:roxy # expr:jealous
@@ -466,18 +467,22 @@ Before Milo meets Roxy at the café, we check in with Mira for one pivotal after
     Luca nods with quiet grace. "Always coffee buddies, Mira. Thanks for being honest with me."
 -
   # speaker:narrator # effect:complete:mira_interlude_2 # effect:set_pov:milo # effect:advance_time
-  Mira's choice is made—freely, on her own terms. Back to Milo for the café date with Roxy!
+  Mira's choice is made—freely, on her own terms. Back to Milo and his conversation with Roxy at the café.
   -> END
 
 === a3_5_breathing_room ===
 # speaker:narrator # music:cafe
 A golden afternoon at the Neighborhood Café. Roxy stirs her latte without her campus-queen armor.
-{mem_overslept_roxy_date:
+{
+- roxy_date_promised and mem_overslept_roxy_date:
   # speaker:roxy # expr:annoyed
   You overslept earlier because you've been running yourself ragged, Milo! I was worried—glad you actually made it now.
-- else:
+- roxy_date_promised:
   # speaker:roxy # expr:tired # effect:fact:roxy_date_kept:true # effect:rel:roxy:affection:+10 # effect:rel:roxy:trust:+8
   Thanks for keeping our coffee date, Milo. With you, I didn't have to perform... so the thought of losing you made me panic.
+- else:
+  # speaker:roxy # expr:tired
+  Thanks for coming to talk, Milo. With you, I didn't have to perform... so the thought of losing you made me panic.
 }
 # speaker:milo # expr:smiling
 You're not losing me because I'm hiding things anymore, Roxy. I care about the real, tired-at-2pm version of you too.
@@ -503,12 +508,12 @@ Whether you're quiet or bold... you're Lumi.
 # speaker:lumi_light # expr:delighted # effect:lumi_state:light # effect:rel:lumi:affection:+10 # effect:rel:lumi:trust:+10
 "I'm Lumi." ...Yes. I like how that sounds.
 # speaker:narrator # effect:complete:a4_1_definitions_of_love # effect:advance_time
-Tomorrow morning is the final turning point.
+There is one more conversation to have.
 -> END
 
 === a4_2_decision_about_truth ===
 # speaker:narrator # music:home
-Morning light fills the living room. Every promise, gift, and moment of balance—or neglect—has led right here.
+Light fills the living room. Every promise, gift, and moment of balance—or neglect—has led right here.
 // Layer C: Fire Lumi Escalation Check!
 {lumi_stability < 40 and fire_escalated_luca:
   -> ending_fire_luca
