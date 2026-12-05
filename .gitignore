@@ -1,5 +1,6 @@
 # Dependencies
 /node_modules/
+/spikes/babylon/node_modules/
 /.pnp
 .pnp.*
 # Build output and reports
