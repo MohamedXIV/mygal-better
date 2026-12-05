@@ -103,6 +103,7 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
       noPromises: 'No active promises yet.',
       promiseActive: 'Upcoming',
       promiseKept: 'Kept',
+      promiseMissed: 'Missed',
       journalTitle: "Milo's Notes, Inventory & Knowledge",
       objectiveLabel: 'Current Intention',
       inventoryLabel: 'Inventory & Rent',
@@ -346,6 +347,7 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
       noPromises: 'لا توجد وعود نشطة حاليًا.',
       promiseActive: 'قادم',
       promiseKept: 'تم الوفاء به',
+      promiseMissed: 'فات الموعد',
       journalTitle: 'مفكرة ميلو، الحقيبة وسجل المعرفة',
       objectiveLabel: 'الهدف الحالي',
       inventoryLabel: 'المقتنيات والإيجار',
@@ -2599,11 +2601,17 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
       }
 
       const lumiPill = document.getElementById('hud-lumi-state');
-      if (state.facts.lumi_sheltered) { lumiPill.classList.remove('hidden'); lumiPill.textContent = state.beliefs.milo.knows_alien ? t('lumiBadge')[state.lumi.state] : t('chars').lumi_light; lumiPill.dataset.state = state.lumi.state; }
-      else lumiPill.classList.add('hidden');
+      const miloPov = state.world.activePov === 'milo';
+      const knowsLumi = state.beliefs[state.world.activePov]?.knows_alien;
+      lumiPill.classList.toggle('hidden', !state.facts.lumi_sheltered);
+      lumiPill.textContent = knowsLumi ? t('lumiBadge')[state.lumi.state] : t('chars').lumi_light;
+      if (knowsLumi) lumiPill.dataset.state = state.lumi.state;
+      else delete lumiPill.dataset.state;
 
+      document.getElementById('hud-phone-btn').disabled = !miloPov;
       const unread = document.getElementById('phone-badge');
-      if (state.phone.unread > 0) { unread.textContent = state.phone.unread; unread.classList.remove('hidden'); } else unread.classList.add('hidden');
+      unread.textContent = miloPov && state.phone.unread > 0 ? state.phone.unread : '';
+      unread.classList.toggle('hidden', !unread.textContent);
 
       const beat = getNextStoryBeat();
       document.getElementById('hud-objective').textContent = t('objectives')[beat ? beat.objKey : 'done'];
@@ -2617,7 +2625,7 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
       const el = document.getElementById('toast'); el.textContent = msg; el.classList.remove('hidden');
       clearTimeout(this._toastTimer); this._toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
     },
-    openModal(modalId) { if (state.world.activePov !== 'milo' && ['phone-modal', 'pc-modal'].includes(modalId)) return; if (VN.active && (modalId !== 'backlog-modal' || illustrations.busy)) return; if (modalId === 'pc-modal') { AudioEngine.playSfx('ui'); MaxOS.open(); return; } AudioEngine.playSfx('ui'); this.activeModal = modalId; WorldManager.paused = true; this.renderModalContent(modalId); document.getElementById('modal-backdrop').classList.remove('hidden'); },
+    openModal(modalId) { if (MaxOS.isOpen) return; if (state.world.activePov !== 'milo' && ['phone-modal', 'pc-modal'].includes(modalId)) return; if (VN.active && (modalId !== 'backlog-modal' || illustrations.busy)) return; if (modalId === 'pc-modal') { AudioEngine.playSfx('ui'); MaxOS.open(); return; } AudioEngine.playSfx('ui'); this.activeModal = modalId; WorldManager.paused = true; this.renderModalContent(modalId); document.getElementById('modal-backdrop').classList.remove('hidden'); },
     closeModal() { if (this.activeModal === 'backlog-modal' && VN.active) VN.scheduleAuto(); if (this.activeModal === 'group-chat-modal' && leaveApartmentConversation(state)) autoSave(); if(this.activeModal==='lumi-physical-modal'&&leaveLumiPhysical(state))autoSave(); if(this.activeModal==='ambient-chat-modal'&&suspendAmbientContinuation(state))autoSave(); if (this._mgTimer) { clearInterval(this._mgTimer); this._mgTimer = null; } if (this._mgRaf) { cancelAnimationFrame(this._mgRaf); this._mgRaf = null; } this.activeModal = null; document.getElementById('modal-backdrop').classList.add('hidden'); document.getElementById('modal-panel')?.classList.remove('map-wide'); if (!VN.active && document.getElementById('title-screen').classList.contains('hidden')) WorldManager.paused = false; },
 
     renderModalContent(modalId) {
@@ -3321,7 +3329,7 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
         }
       } else if (modalId === 'phone-modal') {
         state.phone.unread = 0; this.updateHUD();
-        panel.innerHTML = `<div class="modal-hdr"><h3>📱 ${t('phoneTitle')}</h3><button class="icon-btn" id="m-close">✕</button></div><div class="phone-section"><h4>${t('phoneMessages')}</h4>${['roxy', 'mira', 'luca'].map(c => renderPhoneThread(state, c, t('chars'), lang)).join('')}<h4>${t('phonePromises')}</h4>${state.promises.length ? state.promises.map((p) => `<div class="msg-bubble"><strong>${p.status === 'kept' ? '✓ ' + t('promiseKept') : '• ' + t('promiseActive')}:</strong> ${lang === 'ar' ? p.ar : p.en}</div>`).join('') : `<p class="muted">${t('noPromises')}</p>`}</div>`;
+        panel.innerHTML = `<div class="modal-hdr"><h3>📱 ${t('phoneTitle')}</h3><button class="icon-btn" id="m-close">✕</button></div><div class="phone-section"><h4>${t('phoneMessages')}</h4>${['roxy', 'mira', 'luca'].map(c => renderPhoneThread(state, c, t('chars'), lang)).join('')}<h4>${t('phonePromises')}</h4>${state.promises.length ? state.promises.map((p) => `<div class="msg-bubble"><strong>${p.status === 'kept' ? '✓ ' + t('promiseKept') : p.status === 'missed' ? t('promiseMissed') : '• ' + t('promiseActive')}:</strong> ${lang === 'ar' ? p.ar : p.en}</div>`).join('') : `<p class="muted">${t('noPromises')}</p>`}</div>`;
         panel.querySelectorAll('[data-phr]').forEach((b) => b.addEventListener('click', () => {
           const c = b.dataset.phc, mid = b.dataset.phm, rid = b.dataset.phr;
           if (!replyToPhoneMessage(state, c, mid, rid)) return;
@@ -3497,6 +3505,10 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
       document.getElementById('vn-auto-btn').addEventListener('click', (e) => { e.stopPropagation(); VN.autoMode = !VN.autoMode; e.currentTarget.classList.toggle('active-pill', VN.autoMode); if (VN.autoMode) VN.scheduleAuto(); });
       document.getElementById('modal-backdrop').addEventListener('click', (e) => { if (e.target.id === 'modal-backdrop') this.closeModal(); });
       window.addEventListener('keydown', (e) => {
+        if (MaxOS.isOpen) {
+          if (e.code === 'Escape') MaxOS.close();
+          return;
+        }
         if (e.code === 'Escape') { if (this.activeModal) this.closeModal(); else if (!VN.active && document.getElementById('title-screen').classList.contains('hidden')) this.openModal('settings-modal'); return; }
         if (this.activeModal) return;
         if (VN.active) {

@@ -91,3 +91,18 @@ test('recall cannot precede check-in, bypass a boundary, or survive missing sour
  const bad=throughCheckIn();later(bad,80);bad.socialMemory.events=bad.socialMemory.events.filter(e=>e.assertion?.value!=='n3-check-in');
  assert.equal(planRelationshipExchange(bad,['roxy','lumi']).reason,'quarantined');assert.equal(appraiseQuietContact(bad,'roxy').checkInEventId,null);
 });
+
+test('evening fatigue within the normal schedule still requires evidence and ends after recovery',()=>{
+ let s=fixture();
+ s.clock.minutes=19*60;
+ needs(s,68,20,20);
+ assert.equal(planRelationshipExchange(s,['roxy','lumi']),null);
+ exchange(s,'quiet-company');
+ later(s,68);exchange(s,'n3-space');
+ s=migrateState(s);
+ later(s,68);
+ assert.equal(planRelationshipExchange(s,['roxy','lumi']).reason,'active-boundary');
+ assert.equal(runAmbientExchange(s,nextStoryBeat(s)),false);
+ s.clock.minutes=9*60;
+ assert.equal(planRelationshipExchange(s,['roxy','lumi']).topic.id,'n3-release');
+});

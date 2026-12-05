@@ -20,7 +20,7 @@ export function applyStoryEffect(state, meta, raw) {
     const [, holder, key, val] = parts;
     if (state.beliefs[holder]) state.beliefs[holder][key] = val === 'true' ? true : val === 'false' ? false : val;
   } else if (cmd === 'lumi_stability') {
-    state.lumi.stability = clampStat((state.lumi.stability || 70) + (parseInt(parts[1], 10) || 0));
+    state.lumi.stability = clampStat(state.lumi.stability + (parseInt(parts[1], 10) || 0));
   } else if (cmd === 'set_pov') {
     state.world.activePov = parts[1] === 'mira' ? 'mira' : 'milo';
     if (state.world.activePov === 'mira') return 'resolve_pov';
@@ -35,7 +35,10 @@ export function applyStoryEffect(state, meta, raw) {
     if (evId === 'a1_2_lumi_arrival') state.narrative.lumiArrivalDay = state.clock.day;
     if (evId === 'a1_3_house_rules') state.narrative.houseRulesDay = state.clock.day;
     if (evId === 'a2_1_mira_arrival') state.facts.mira_visiting = true;
-    if (evId === 'a3_5_breathing_room') { const p = state.promises.find((x) => x.id === 'roxy_cafe_date'); if (p) p.status = 'kept'; }
+    if (evId === 'a3_5_breathing_room') {
+      const date = state.promises.find(p => p.id === 'roxy_cafe_date' && p.status === 'active');
+      if (date) date.status = state.facts.roxy_date_kept ? 'kept' : 'missed';
+    }
     return 'sync_and_save';
   } else if (cmd === 'promise') {
     const pid = parts[1];

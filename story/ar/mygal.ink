@@ -26,6 +26,7 @@ VAR luca_knows_alien = false
 VAR luca_disclosed_crush = false
 VAR mira_luca_dating = false
 VAR roxy_date_kept = false
+VAR roxy_date_promised = false
 VAR fire_escalated_luca = false
 VAR fire_escalated_roxy = false
 VAR fire_escalated_mira = false
@@ -323,10 +324,10 @@ VAR mem_freelance_great = false
 أه—روكسي، هذه لومي! إنها... ابنة عمي. تزورنا من الخارج. مؤقتًا!
 # speaker:roxy # expr:annoyed # effect:fact:roxy_away:false # effect:fact:roxy_returned:true # effect:set_belief:roxy:lumi_relation:overseas_cousin
 في غيابي انتقلت «ابنة عمك من الخارج» للسكن في شقتك؟!
-* [حافظ على هدوئك وعدها بموعد: «آسف لم أخبرك مبكرًا—دعيني أعزمكِ على المقهى غدًا، وحدنا.»]
+* [حافظ على هدوئك وعدها بموعد: «آسف لم أخبرك مبكرًا—خلّيني أعزمك على المقهى، إحنا بس.»]
   # speaker:milo # expr:smiling # effect:rel:roxy:affection:+8 # effect:rel:roxy:suspicion:-4 # effect:promise:roxy_cafe_date
   # speaker:roxy # expr:teasing
-  همم. محاولة لطيفة يا موريتي. تدين لي بقهوة غدًا—ولا يفوتك النوم.
+  همم. محاولة لطيفة يا موريتي. عليك قهوة ليا. ما تفوّتش المعاد وإنت نايم.
 * [دافع بتوتر: «كانت تحتاج مكانًا تقيم فيه يا روكسي. كفى تحقيقًا.»]
   # speaker:milo # expr:concerned # effect:rel:roxy:suspicion:+10 # effect:rel:roxy:jealousy:+8
   # speaker:roxy # expr:jealous
@@ -463,18 +464,22 @@ VAR mem_freelance_great = false
     يومئ لوكا بهدوء ورقّي: «دائمًا رفاق قهوة يا ميرا. شكرًا لصدقكِ.»
 -
   # speaker:narrator # effect:complete:mira_interlude_2 # effect:set_pov:milo # effect:advance_time
-  حسمت ميرا قرارها بحريتها الكاملة. والآن نعود إلى ميلو لموعد المقهى مع روكسي!
+  حسمت ميرا قرارها بحريتها الكاملة. والآن نعود إلى ميلو وحديثه مع روكسي في المقهى.
   -> END
 
 === a3_5_breathing_room ===
 # speaker:narrator # music:cafe
 مساء ذهبي في مقهى الحي. تقلّب روكسي قهوتها بعيدًا عن درع ملكة الجامعة.
-{mem_overslept_roxy_date:
+{
+- roxy_date_promised and mem_overslept_roxy_date:
   # speaker:roxy # expr:annoyed
   فاتك النوم صباحًا لأنك ترهق نفسك بلا توقف يا ميلو! قلقت عليك—الحمد لله أنك جئت الآن.
-- else:
+- roxy_date_promised:
   # speaker:roxy # expr:tired # effect:fact:roxy_date_kept:true # effect:rel:roxy:affection:+10 # effect:rel:roxy:trust:+8
   شكرًا لالتزامك بموعد القهوة يا ميلو. معك لم أضطر للتمثيل... لذلك أفزعني احتمال خسارتك.
+- else:
+  # speaker:roxy # expr:tired
+  شكرًا إنك جيت نتكلم يا ميلو. معاك مكنتش بحتاج أمثّل... عشان كده فكرة إني أخسرك خوّفتني.
 }
 # speaker:milo # expr:smiling
 لن تخسريني بسبب الأسرار بعد اليوم يا روكسي. أنا أحب النسخة الحقيقية المتعبة منكِ أيضًا.
@@ -500,12 +505,12 @@ VAR mem_freelance_great = false
 # speaker:lumi_light # expr:delighted # effect:lumi_state:light # effect:rel:lumi:affection:+10 # effect:rel:lumi:trust:+10
 «أنا لومي.» ...نعم. يعجبني هذا جدًا.
 # speaker:narrator # effect:complete:a4_1_definitions_of_love # effect:advance_time
-غدًا صباحًا هو لحظة الحسم النهائية.
+لسه فيه كلام أخير لازم يتقال.
 -> END
 
 === a4_2_decision_about_truth ===
 # speaker:narrator # music:home
-يملأ ضوء الصباح غرفة المعيشة. كل وعد، هدية، وتوازن—أو إهمال—أوصلك إلى هذه اللحظة.
+يملأ الضوء غرفة المعيشة. كل وعد، هدية، وتوازن—أو إهمال—أوصلك إلى هذه اللحظة.
 {lumi_stability < 40 and fire_escalated_luca:
   -> ending_fire_luca
 }

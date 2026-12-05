@@ -71,6 +71,7 @@ test('completed beats and promises remain unique and request runtime synchroniza
   assert.equal(state.promises[0].status, 'active');
   assert.equal(apply('complete:a2_1_mira_arrival'), 'sync_and_save');
   assert.equal(state.facts.mira_visiting, true);
+  apply('fact:roxy_date_kept:true');
   assert.equal(apply('complete:a3_5_breathing_room'), 'sync_and_save');
   assert.equal(apply('complete:a3_5_breathing_room'), 'sync_and_save');
   assert.equal(state.promises[0].status, 'kept');
@@ -90,4 +91,12 @@ test('POV, clock and ending persistence are explicit follow-up requests', () => 
   assert.equal(apply('unlock_ending:chosen_family'), undefined);
   assert.deepEqual(meta.unlockedEndings, ['chosen_family']);
   assert.equal(apply('unknown_command'), undefined);
+});
+
+test('stability effects recover from a real zero without resetting escalation eligibility', ()=>{
+  const {state,apply}=setup();
+  apply('lumi_stability:-100');
+  assert.equal(state.lumi.stability,0);
+  apply('lumi_stability:+8');
+  assert.equal(state.lumi.stability,8);
 });

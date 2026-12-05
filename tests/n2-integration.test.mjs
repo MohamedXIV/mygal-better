@@ -255,3 +255,24 @@ test('disclosure branches change only the listeners who actually hear Lumi or he
   if(listener==='luca')assert.equal(run(false,0).beliefs.luca.knows_alien,false);
  }
 });
+
+test('the bilingual café scene honors an actual date promise and gives the date reward only when kept',()=>{
+  for(const lang of ['en','ar'])for(const outcome of ['none','kept','missed']){
+    const s=createInitialState(),meta={unlockedEndings:[]};
+    if(outcome!=='none')applyStoryEffect(s,meta,'promise:roxy_cafe_date');
+    if(outcome==='missed')s.memories.push('mem_overslept_roxy_date');
+    const before={...s.relationships.roxy};
+    const adapter=createInkAdapter({Story,payload});
+    adapter.start(lang,'a3_5_breathing_room',s);
+    for(let n=0;n<40;n++){
+      const step=adapter.nextStep();
+      if(step.done)break;
+      for(const tag of step.tags.filter(t=>t.startsWith('effect:')))applyStoryEffect(s,meta,tag.slice(7));
+    }
+    assert.ok(s.narrative.completedEvents.includes('a3_5_breathing_room'));
+    assert.equal(s.promises[0]?.status,outcome==='none'?undefined:outcome);
+    assert.equal(s.facts.roxy_date_kept,outcome==='kept');
+    assert.equal(s.relationships.roxy.affection,before.affection+(outcome==='kept'?10:0));
+    assert.equal(s.relationships.roxy.trust,before.trust+(outcome==='kept'?8:0));
+  }
+});

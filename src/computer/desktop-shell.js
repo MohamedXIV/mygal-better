@@ -35,6 +35,8 @@ export function createDesktopShell({
     close(shutdown = false) {
       const ov = document.getElementById('maxos-overlay');
       if (ov) ov.classList.add('hidden');
+      const bootEl = document.getElementById('maxos-boot');
+      if (bootEl) bootEl.onclick = null;
       document.getElementById('maxos-start-menu')?.classList.add('hidden');
       if (shutdown) {
         getVM().booted = false;
@@ -63,10 +65,9 @@ export function createDesktopShell({
         'Welcome, Milo Moretti. (Click anywhere to skip)',
       ];
       let idx = 0;
-      let done = false;
       const finish = () => {
-        if (done) return;
-        done = true;
+        if (!this.isOpen || bootEl.onclick !== finish) return;
+        bootEl.onclick = null;
         vm.booted = true;
         bootEl.classList.add('hidden');
         if (this.windows.length === 0) this.launchApp('knock');
@@ -74,7 +75,7 @@ export function createDesktopShell({
       };
       bootEl.onclick = finish;
       const tick = () => {
-        if (done || !this.isOpen) return;
+        if (!this.isOpen || bootEl.onclick !== finish) return;
         if (idx < lines.length) {
           const row = document.createElement('div');
           row.textContent = lines[idx++];

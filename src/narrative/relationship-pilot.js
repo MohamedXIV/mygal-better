@@ -3,6 +3,7 @@
 const ROOM='apartment_living';
 const PAIR=['roxy','lumi'];
 const POLICY=Object.freeze({baseline:50,ackDelta:3,tired:40,selfCare:20,recovered:60,company:45});
+const EVENING_QUIET=Object.freeze({from:17*60,until:21*60,roxy:70,lumi:65});
 const same=(a,b)=>Array.isArray(a)&&a.length===b.length&&new Set(a).size===b.length&&b.every(x=>a.includes(x));
 const exactCast=a=>same(a,PAIR)||same(a,[...PAIR,'milo']);
 const at=s=>(s.clock.day-1)*1440+s.clock.minutes;
@@ -118,8 +119,12 @@ export function appraiseQuietContact(state,actor,view=readRelationshipPilot(stat
  if(!n||!Number.isFinite(n.energy)||!Number.isFinite(n.hunger)||!Number.isFinite(n.social))return null;
  const comfort=view.status==='ok'?(actor==='roxy'?view.comfort:view.reverseComfort):null;
  const checkIn=actor==='roxy'&&view.status==='ok'?view.receipts.find(r=>r.topic==='n3-check-in'):null;
+ const minute=state.clock.minutes;
+ // Evening visits follow Roxy's work and Lumi's household activities. Their
+ // normal schedules recover overnight before either hits general exhaustion.
+ const needsQuiet=n.energy<=POLICY.tired||(minute>=EVENING_QUIET.from&&minute<EVENING_QUIET.until&&n.energy<=EVENING_QUIET[actor]);
  return {familiarQuiet:priorQuiet(state,at(state)),comfort,checkInEventId:checkIn?.eventId??null,ready:n.energy>=POLICY.selfCare&&n.hunger>=POLICY.selfCare,
-  needsQuiet:n.energy<=POLICY.tired,recovered:n.energy>=POLICY.recovered,company:n.social<POLICY.company};
+  needsQuiet,recovered:n.energy>=POLICY.recovered&&!needsQuiet,company:n.social<POLICY.company};
 }
 // Called only after ambient route's canonical cast, story, activity and cooldown checks.
 // An interpretation is a candidate, not knowledge or a stat change.

@@ -10,6 +10,7 @@ export function syncVarsToStory(story, state) {
   v['roxy_believes_cousin'] = state.beliefs.roxy.lumi_relation === 'overseas_cousin'; v['roxy_cousin_challenged'] = state.beliefs.roxy.cousin_challenged;
   v['roxy_knows_alien'] = state.beliefs.roxy.knows_alien; v['luca_knows_alien'] = state.beliefs.luca.knows_alien;
   v['luca_disclosed_crush'] = state.beliefs.luca.disclosed_crush_to_milo; v['mira_luca_dating'] = state.facts.mira_luca_dating;
+  v['roxy_date_promised'] = state.promises.some(p => p.id==='roxy_cafe_date' && p.status==='active');
   v['roxy_date_kept'] = state.facts.roxy_date_kept; v['roxy_affection'] = state.relationships.roxy.affection;
   v['roxy_trust'] = state.relationships.roxy.trust; v['lumi_affection'] = state.relationships.lumi.affection;
   v['lumi_trust'] = state.relationships.lumi.trust; v['lumi_comfort'] = state.relationships.lumi.comfort; v['roxy_lumi_rapport'] = state.relationships.roxy_lumi.rapport;
