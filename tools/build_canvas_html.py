@@ -25,8 +25,12 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--illustration-fixtures", action="store_true",
                         help="build a separately named game with marked illustration fixtures")
-    fixture = parser.parse_args().illustration_fixtures
-    output = OUT_HTML.with_name("mygal-illustration-fixture.html") if fixture else OUT_HTML
+    parser.add_argument('--babylon-experiment', action='store_true', help='separate opt-in Babylon world-host experiment')
+    args = parser.parse_args()
+    fixture = args.illustration_fixtures
+    if fixture and args.babylon_experiment:
+        parser.error('Use separate illustration and Babylon experiment builds')
+    output = OUT_HTML.with_name('mygal-babylon.html') if args.babylon_experiment else (OUT_HTML.with_name('mygal-illustration-fixture.html') if fixture else OUT_HTML)
     manifest = json.loads((ROOT / "assets" / "generated" / "manifest.json").read_text(encoding="utf-8"))
 
     assets = {"rooms": {}, "sprites": {}, "portraits": {}}
@@ -126,7 +130,10 @@ def main():
         if not path.is_file():
             raise FileNotFoundError(f"Missing runtime {rel}; run npm install first")
         return path.read_text(encoding="utf-8").replace("</script", "<\\/script")
-    phaser_js = vendor_script("phaser/dist/phaser.min.js")
+    if args.babylon_experiment:
+        phaser_js = subprocess.run(["node", str(ROOT / "tools" / "bundle_babylon.mjs"), "compat"], cwd=ROOT, check=True, capture_output=True, encoding="utf-8").stdout.replace("</script", "<\\/script")
+    else:
+        phaser_js = vendor_script("phaser/dist/phaser.min.js")
     ink_js = vendor_script("inkjs/dist/ink-full.js")
 
     # Escape </script> safely inside embedded JSON/JS
@@ -904,6 +911,9 @@ def main():
 </html>
 """
 
+    if args.babylon_experiment:
+        # The experiment must not contact an external font provider.
+        html = "\n".join(line for line in html.split("\n") if "fonts.googleapis.com" not in line)
     output.write_text(html, encoding="utf-8")
     print(f"Built self-contained game: {output} ({output.stat().st_size / 1024:.1f} KB)")
 

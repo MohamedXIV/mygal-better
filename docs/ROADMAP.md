@@ -54,6 +54,10 @@ The integrated candidate now has a standalone local build, a fresh-game browser 
 
 Read [DIGITAL_LIFE_DESIGN.md](DIGITAL_LIFE_DESIGN.md) before the next OS/communication work. MaxOS, Knock, PostDesk and Horizon are approved player-facing names; rename obsolete IDs where useful; historical save compatibility is optional. Lumi has no initial phone/account or remote-communication literacy. Study OrionOS and Away Message without wholesale reuse. F0 completed desktop and branding/canon work; N1 demonstrated multi-turn sessions and persistent replies in a targeted slice. N2 expands that behavior into ordinary gameplay.
 
+## Renderer experiment (owner approved, 2026-12-05)
+
+Separate Babylon B0/B1 trial on top of the integrated candidate; see [BABYLON_MIGRATION.md](BABYLON_MIGRATION.md). Phaser production remains intact until actual Babylon browser, visual and real-device acceptance. No wholesale engine rewrite or lost N2/N3 gates. R3/R4 remain in scope.
+
 ## Deferred
 
 New rooms, additional jobs, character creator, new endings and more assets are not original N2 requirements. Home topology and story illustrations are now separately approved in #78; other scope remains deferred. Preserve existing features and prioritize the playable-day slice. Do not migrate Phaser, adopt a runtime LLM, or rewrite the game wholesale without a separate decision.
