@@ -8,6 +8,8 @@ import { createInkAdapter } from './narrative/ink-adapter.js';
 import { parseNarrativeTag } from './narrative/tag-contract.js';
 import { STORY_SEQUENCE, canStartStoryBeat, isStoryBeatReady, nextStoryBeat } from './narrative/story-sequence.js';
 import { makeSceneCheckpoint, restoreSceneCheckpoint } from './narrative/scene-checkpoint.js';
+import { createIllustrationPlayer } from './presentation/illustration-player.js';
+import { createIllustrationView } from './presentation/illustration-view.js';
 import { getCharacterDefinition, getCharacterScale } from './characters/definitions.js';
 import { getRoomNPCs } from './characters/presence.js';
 import { wantsInitiative, selectSmartObject, initiativeResponse, advanceNpcNeeds, rewardNpcSocial } from './characters/npc-policy.js';
@@ -2344,10 +2346,21 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
   // -----------------------------------------------------------------------
   // 9. VISUAL NOVEL PRESENTER
   // -----------------------------------------------------------------------
+  let illustrations;
+
+  function setStoryInput(locked) {
+    document.getElementById('game-hud').inert = locked;
+    document.getElementById('mobile-controls').inert = locked;
+    if (locked) for (const direction of Object.keys(WorldManager.dpad)) WorldManager.dpad[direction] = false;
+  }
+
   const VN = {
+    knotId: null,
+    get illustrationCheckpoint() { return illustrations?.snapshot(); },
     active: false, currentSpeaker: 'narrator', currentExpr: 'neutral', fullText: '', displayedLen: 0,
     typeTimer: null, autoMode: false, autoTimer: null, pendingChoices: [], processing: false,
     start(knotId) {
+      if (this.active || this.processing || UI.activeModal || MaxOS.isOpen) return;
       if (STORY_SEQUENCE.some(beat => beat.id === knotId) && !canStartStoryBeat(state, knotId)) return;
       clearInterval(this.typeTimer); clearTimeout(this.autoTimer);
       WorldManager.paused = true; this.active = true; this.currentSpeaker = 'narrator'; this.currentExpr = 'neutral'; this.pendingChoices = [];
@@ -2355,6 +2368,9 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
       document.getElementById('vn-choices').classList.add('hidden');
       document.getElementById('vn-overlay').classList.remove('hidden');
       document.getElementById('interact-pill').classList.add('hidden');
+      this.knotId = knotId;
+      illustrations.reset();
+      setStoryInput(true);
       InkBridge.startKnot(knotId); this.advance();
     },
     resume(presenter) {
@@ -2362,6 +2378,9 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
       this.active = true; this.processing = false; this.autoMode = false;
       this.currentSpeaker = presenter.speaker; this.currentExpr = presenter.expression;
       this.pendingChoices = presenter.choices;
+      this.knotId = presenter.knotId;
+      illustrations.restore(presenter.illustration, this.knotId);
+      setStoryInput(true);
       WorldManager.paused = true;
       document.getElementById('vn-overlay').classList.remove('hidden');
       document.getElementById('interact-pill').classList.add('hidden');
@@ -2370,27 +2389,43 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
       if (this.pendingChoices.length) this.renderChoices(this.pendingChoices);
     },
     close() {
+      illustrations.reset();
+      setStoryInput(false);
       this.active = false; this.pendingChoices = []; InkBridge.close(); clearInterval(this.typeTimer); clearTimeout(this.autoTimer);
       document.getElementById('vn-overlay').classList.add('hidden');
       WorldManager.paused = false; if (WorldManager.refreshScene) WorldManager.refreshScene(); UI.updateHUD();
     },
     applyTags(tags) {
       // Validate the whole batch before applying any effects.
-      for (const { key: k, value: v } of tags.map(parseNarrativeTag)) {
+      const parsed = tags.map(parseNarrativeTag);
+      const cues = parsed.filter(tag => tag.key === 'illustration');
+      if (cues.length > 1) throw new Error('Multiple illustrations at one Ink boundary');
+      for (const { key: k, value: v } of parsed) {
         if (k === 'speaker') this.currentSpeaker = v;
         else if (k === 'expr') this.currentExpr = v;
         else if (k === 'sfx') AudioEngine.playSfx(v);
         else if (k === 'music') AudioEngine.setMusic(v);
         else if (k === 'effect') applyEffect(v);
       }
+      if (cues.length) illustrations.cue(cues[0].value, this.knotId);
     },
-    advance() {
-      if (!this.active || this.processing) return; clearTimeout(this.autoTimer);
+    advance(automatic = false) {
+      if (!this.active || this.processing || UI.activeModal) return;
+      clearTimeout(this.autoTimer);
+      if (illustrations.mode === 'fullscreen') {
+        illustrations.advance(automatic);
+        return;
+      }
+      if (illustrations.blocked) {
+        if (automatic) this.scheduleAuto();
+        return;
+      }
       if (this.displayedLen < this.fullText.length) {
         clearInterval(this.typeTimer); this.displayedLen = this.fullText.length;
-        document.getElementById('vn-text').textContent = this.fullText; return;
+        document.getElementById('vn-text').textContent = this.fullText; this.scheduleAuto(); return;
       }
       if (this.pendingChoices.length > 0) return;
+      if (illustrations.advance(automatic, () => this.advance())) return;
       // Do not persist a partial tag batch (complete may request autosave).
       this.processing = true;
       try {
@@ -2402,7 +2437,7 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
         }
         else if (step.choices && step.choices.length > 0) {
           this.pendingChoices = step.choices; this.renderChoices(step.choices);
-        } else this.renderLine(step.text || '');
+        } else this.renderLine(step.text || '', { instant: illustrations.mode === 'fullscreen' });
       } finally { this.processing = false; }
       autoSave();
     },
@@ -2431,8 +2466,9 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
       }
     },
     scheduleAuto() {
-      if (!this.autoMode || this.pendingChoices.length > 0) return;
-      this.autoTimer = setTimeout(() => { if (this.active && this.autoMode && this.pendingChoices.length === 0) this.advance(); }, 1700);
+      clearTimeout(this.autoTimer);
+      if (!this.autoMode || this.pendingChoices.length > 0 || illustrations.mode === 'fullscreen') return;
+      this.autoTimer = setTimeout(() => { if (this.active && this.autoMode && this.pendingChoices.length === 0) this.advance(true); }, 1700);
     },
     renderChoices(choices) {
       const box = document.getElementById('vn-choices'); box.innerHTML = ''; box.classList.remove('hidden');
@@ -2477,7 +2513,19 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
 
   const UI = {
     activeModal: null,
-    init() { this.applyLanguage(); this.bindEvents(); WorldManager.start(); },
+    init() {
+      illustrations = createIllustrationPlayer({
+        view: createIllustrationView(document, {
+          reducedMotion: () => window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+          fixture: window.MYGAL_ILLUSTRATION_FIXTURE === true,
+        }),
+        assetFor: id => window.MYGAL_ILLUSTRATIONS?.[id],
+        stateFor: () => state,
+        onChange: () => { autoSave(); VN.scheduleAuto(); },
+        now: () => performance.now(),
+      });
+      this.applyLanguage(); this.bindEvents(); WorldManager.start();
+    },
     onEngineReady() {
       const badge = document.getElementById('engine-badge');
       if (badge) badge.textContent = t('engineBadge')(WorldManager.usingPhaser, InkBridge.usingInkjs);
@@ -2489,6 +2537,9 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
       document.body.classList.toggle('rtl-mode', lang === 'ar');
       const map = { 'title-subtitle': 'subtitle', 'title-tagline': 'tagline', 'btn-new-game': 'newGame', 'btn-continue': 'continueGame', 'btn-title-load': 'loadGame', 'btn-title-endings': 'endings', 'btn-title-settings': 'settings', 'btn-title-lang': 'langToggle', 'hud-phone-lbl': 'hudPhone', 'hud-journal-lbl': 'hudJournal', 'hud-gift-lbl': 'giveGiftBtn', 'hud-travel-lbl': 'hudTravel', 'hud-save-lbl': 'hudSave', 'hud-menu-lbl': 'hudMenu', 'hud-wait-lbl': 'hudAdvance', 'vn-backlog-btn': 'backlog', 'vn-auto-btn': 'auto' };
       for (const [elId, key] of Object.entries(map)) { const el = document.getElementById(elId); if (el) el.textContent = t(key); }
+      document.getElementById('story-illustration-next').textContent = lang === 'ar' ? 'متابعة' : 'Continue';
+      document.getElementById('story-illustration-skip').textContent = lang === 'ar' ? 'تخطّي الصورة' : 'Skip illustration';
+      document.getElementById('story-illustration-fixture').textContent = lang === 'ar' ? 'صورة اختبار' : 'TEST FIXTURE';
       const badge = document.getElementById('engine-badge'); if (badge) badge.textContent = t('engineBadge')(WorldManager.usingPhaser, InkBridge.usingInkjs);
       this.updateHUD();
     },
@@ -2545,8 +2596,8 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
       const el = document.getElementById('toast'); el.textContent = msg; el.classList.remove('hidden');
       clearTimeout(this._toastTimer); this._toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
     },
-    openModal(modalId) { if (modalId === 'pc-modal') { AudioEngine.playSfx('ui'); MaxOS.open(); return; } AudioEngine.playSfx('ui'); this.activeModal = modalId; WorldManager.paused = true; this.renderModalContent(modalId); document.getElementById('modal-backdrop').classList.remove('hidden'); },
-    closeModal() { if (this.activeModal === 'group-chat-modal' && leaveApartmentConversation(state)) autoSave(); if(this.activeModal==='lumi-physical-modal'&&leaveLumiPhysical(state))autoSave(); if (this._mgTimer) { clearInterval(this._mgTimer); this._mgTimer = null; } if (this._mgRaf) { cancelAnimationFrame(this._mgRaf); this._mgRaf = null; } this.activeModal = null; document.getElementById('modal-backdrop').classList.add('hidden'); document.getElementById('modal-panel')?.classList.remove('map-wide'); if (!VN.active && document.getElementById('title-screen').classList.contains('hidden')) WorldManager.paused = false; },
+    openModal(modalId) { if (VN.active && (modalId !== 'backlog-modal' || illustrations.busy)) return; if (modalId === 'pc-modal') { AudioEngine.playSfx('ui'); MaxOS.open(); return; } AudioEngine.playSfx('ui'); this.activeModal = modalId; WorldManager.paused = true; this.renderModalContent(modalId); document.getElementById('modal-backdrop').classList.remove('hidden'); },
+    closeModal() { if (this.activeModal === 'backlog-modal' && VN.active) VN.scheduleAuto(); if (this.activeModal === 'group-chat-modal' && leaveApartmentConversation(state)) autoSave(); if(this.activeModal==='lumi-physical-modal'&&leaveLumiPhysical(state))autoSave(); if (this._mgTimer) { clearInterval(this._mgTimer); this._mgTimer = null; } if (this._mgRaf) { cancelAnimationFrame(this._mgRaf); this._mgRaf = null; } this.activeModal = null; document.getElementById('modal-backdrop').classList.add('hidden'); document.getElementById('modal-panel')?.classList.remove('map-wide'); if (!VN.active && document.getElementById('title-screen').classList.contains('hidden')) WorldManager.paused = false; },
 
     renderModalContent(modalId) {
       const panel = document.getElementById('modal-panel'), lang = meta.settings.lang;
@@ -3396,6 +3447,8 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
       document.getElementById('hud-menu-btn').addEventListener('click', () => this.openModal('settings-modal'));
       document.getElementById('hud-wait-btn').addEventListener('click', () => { AudioEngine.playSfx('ui'); this.openModal('wait-modal'); });
       document.getElementById('interact-pill').addEventListener('click', () => WorldManager.triggerInteract());
+      document.getElementById('story-illustration-next').addEventListener('click', () => VN.advance());
+      document.getElementById('story-illustration-skip').addEventListener('click', () => illustrations.skip());
       document.getElementById('vn-card').addEventListener('click', () => VN.advance());
       document.getElementById('vn-backlog-btn').addEventListener('click', (e) => { e.stopPropagation(); this.openModal('backlog-modal'); });
       document.getElementById('vn-auto-btn').addEventListener('click', (e) => { e.stopPropagation(); VN.autoMode = !VN.autoMode; e.currentTarget.classList.toggle('active-pill', VN.autoMode); if (VN.autoMode) VN.scheduleAuto(); });
@@ -3404,6 +3457,8 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
         if (e.code === 'Escape') { if (this.activeModal) this.closeModal(); else if (!VN.active && document.getElementById('title-screen').classList.contains('hidden')) this.openModal('settings-modal'); return; }
         if (this.activeModal) return;
         if (VN.active) {
+          if (e.repeat) return;
+          if (['Space', 'Enter'].includes(e.code) && e.target instanceof HTMLElement && e.target.closest('#vn-overlay button')) return;
           if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE') { e.preventDefault(); VN.advance(); }
           else if (VN.pendingChoices.length > 0 && ['Digit1', 'Digit2', 'Digit3', 'Digit4'].includes(e.code)) {
             const idx = parseInt(e.code.slice(5), 10) - 1;

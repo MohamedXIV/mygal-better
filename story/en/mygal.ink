@@ -81,7 +81,7 @@ I'll take a look at the front garden before I head out. It's coming down pretty 
 -> END
 
 === a1_2_lumi_arrival ===
-# speaker:narrator # music:lumi_light
+# speaker:narrator # music:lumi_light # illustration:rainy-garden
 Rain rattles the gate of your front garden. A woman about your age stands just inside it, shivering in a coat that's soaked through. She moves back when you step outside.
 # speaker:milo # expr:concerned
 Are you hurt? You can stay under the eaves if you like.
@@ -137,7 +137,7 @@ On a later day, you find two mugs set out in the living room. Lumi turns one so 
 I watched how you did that last time. Could we talk here for a minute? Just us.
 # speaker:milo # expr:neutral
 Of course. What is it?
-# speaker:lumi_light # expr:flicker # sfx:lumi_flicker # effect:lumi_state:flicker # effect:set_belief:milo:knows_alien:true
+# speaker:lumi_light # expr:flicker # sfx:lumi_flicker # effect:lumi_state:flicker # effect:set_belief:milo:knows_alien:true # illustration:private-revelation
 When you found me, I let you assume I was from somewhere down the road. I came from farther away than that. I'm not from Earth.
 # speaker:narrator
 She pushes her hair back. Two fine gold antennae catch the light. You recognize the same glint you saw by the lamp.
@@ -286,7 +286,7 @@ With a wave, Mira heads home on her own whim—and for a brief summer afternoon,
 // =========================================================================
 
 === mira_interlude_1 ===
-# speaker:narrator # music:mira
+# speaker:narrator # music:mira # illustration:mira-interlude-one
 [PLAYING AS MIRA MORETTI] After heading back to Mom's, you're enjoying post-graduation freedom at the Neighborhood Café when a familiar dark-blond head walks in.
 # speaker:luca # expr:calm
 Oh—hey, Mira. Didn't expect to see you this side of town. Still celebrating surviving high school?
@@ -439,7 +439,7 @@ Before Milo meets Roxy at the café, we check in with Mira for one pivotal after
 // =========================================================================
 
 === mira_interlude_2 ===
-# speaker:narrator # music:park
+# speaker:narrator # music:park # illustration:mira-interlude-two
 [PLAYING AS MIRA MORETTI] Golden afternoon in University Park. You meet Luca by the pond—only this time, the air feels different.
 {fire_escalated_luca:
   # speaker:luca # expr:tired
@@ -492,7 +492,7 @@ Act III complete. Act IV awaits back at the apartment—where every choice, gift
 // =========================================================================
 
 === a4_1_definitions_of_love ===
-# speaker:narrator # music:quiet_night
+# speaker:narrator # music:quiet_night # illustration:act-four
 Night settles over the city skyline. Lumi sits by the window, lamps casting warm amber pools across the rug.
 # speaker:lumi_light # expr:reflective
 Milo... on my world, desire is simple—like gravity. Here, humans separate wanting someone from trusting them, protecting them, and choosing them every morning.
@@ -550,7 +550,7 @@ Whatever we choose, Lumi wants it freely chosen—not instinct, not fear, not gu
   -> ending_fire_milo
 
 === ending_roxy ===
-# speaker:roxy # expr:affectionate # music:roxy # effect:unlock_ending:roxy_romance # effect:complete:a4_3_resolution
+# speaker:roxy # expr:affectionate # music:roxy # effect:unlock_ending:roxy_romance # effect:complete:a4_3_resolution # illustration:ending-roxy
 Roxy exhales, leaning against your shoulder. "Finally. Honest Milo is way better than panicking Milo."
 # speaker:lumi_light # expr:delighted
 Lumi beams over her tea. "Lumi is so happy for you both! And Roxy promised to teach me thrift-shopping!"
@@ -565,7 +565,7 @@ ENDING 1/8 UNLOCKED: Honest Hearts (Roxy Romance).
 -> END
 
 === ending_lumi ===
-# speaker:roxy # expr:tired # music:lumi_light
+# speaker:roxy # expr:tired # music:lumi_light # illustration:ending-lumi
 Roxy nods quietly, brave and composed. "That hurts, Milo. But thank you for finally respecting me enough to tell the truth. Take care of him, Lumi."
 # speaker:lumi_light # expr:delighted
 By the sunset window, Lumi takes your hand—steady and bright. "Not gravity. Not instinct. I'm Lumi—and I choose you, Milo."
@@ -574,7 +574,7 @@ ENDING 2/8 UNLOCKED: Choosing Gravity (Lumi Romance).
 -> END
 
 === ending_chosen_family ===
-# speaker:lumi_light # expr:delighted # music:home # effect:unlock_ending:chosen_family # effect:complete:a4_3_resolution
+# speaker:lumi_light # expr:delighted # music:home # effect:unlock_ending:chosen_family # effect:complete:a4_3_resolution # illustration:ending-chosen-family
 "A family you don't have to earn with romance... Lumi didn't know Earth had that."
 # speaker:roxy # expr:teasing
 Roxy chuckles. "Look at Milo being mature for once. Permanent couch privileges for Lumi."
@@ -583,7 +583,7 @@ ENDING 3/8 UNLOCKED: Different Worlds, Found Family (Friendship).
 -> END
 
 === ending_triad ===
-# speaker:roxy # expr:affectionate # music:home
+# speaker:roxy # expr:affectionate # music:home # illustration:ending-triad
 Roxy blushes beneath her confident smirk. "I actually don't want to choose between keeping Milo and keeping you around, Lumi."
 # speaker:lumi_fire # expr:gentle # effect:lumi_state:fire
 "Then don't—on one condition: total honesty, clear boundaries, and nobody left out."
@@ -594,7 +594,7 @@ ENDING 4/8 UNLOCKED: Different Worlds, Same Couch (Consensual Triad).
 -> END
 
 === ending_fire_luca ===
-# speaker:lumi_fire # expr:playful # music:lumi_fire # effect:lumi_state:fire # effect:unlock_ending:fire_luca # effect:complete:a4_3_resolution
+# speaker:lumi_fire # expr:playful # music:lumi_fire # effect:lumi_state:fire # effect:unlock_ending:fire_luca # effect:complete:a4_3_resolution # illustration:ending-fire-luca
 You find an empty sofa—and a note on the coffee table in neat, confident handwriting: "You were too busy to keep Light warm, Milo. Don't worry—your best friend is wonderfully attentive."
 # speaker:narrator
 At the night train platform, Fire Lumi laughs softly as a completely starstruck Luca carries two suitcases onto the coastal express—forgetting all about university and Mira.
@@ -603,7 +603,7 @@ ENDING 5/8 UNLOCKED: The Best Friend Fall (Fire Lumi × Luca — Chaos Ending).
 -> END
 
 === ending_fire_roxy ===
-# speaker:lumi_fire # expr:incisive # music:lumi_fire # effect:lumi_state:fire # effect:unlock_ending:fire_roxy # effect:complete:a4_3_resolution
+# speaker:lumi_fire # expr:incisive # music:lumi_fire # effect:lumi_state:fire # effect:unlock_ending:fire_roxy # effect:complete:a4_3_resolution # illustration:ending-fire-roxy
 Your phone pings with a selfie from the airport lounge: Fire Lumi wearing sunglasses, and Roxy grinning beside her with two boarding passes!
 {not roxy_knows_alien:
   # speaker:roxy # expr:surprised # effect:set_belief:roxy:knows_alien:true # effect:set_belief:roxy:lumi_relation:known_alien
@@ -616,7 +616,7 @@ ENDING 6/8 UNLOCKED: Conquering the Queen (Fire Lumi × Roxy — Chaos Ending).
 -> END
 
 === ending_fire_mira ===
-# speaker:lumi_fire # expr:playful # music:lumi_fire # effect:lumi_state:fire # effect:unlock_ending:fire_mira # effect:complete:a4_3_resolution
+# speaker:lumi_fire # expr:playful # music:lumi_fire # effect:lumi_state:fire # effect:unlock_ending:fire_mira # effect:complete:a4_3_resolution # illustration:ending-fire-mira
 A chaotic voice note arrives from Mira over the roar of a convertible highway wind!
 # speaker:mira # expr:excited
 (Voice Note) "Milo! Don't freak out! Cool-Gold-Eyes Lumi said I needed a REAL post-graduation road trip! We're getting waffles in another city—love you, bye!!"
@@ -625,7 +625,7 @@ ENDING 7/8 UNLOCKED: Wild Summer Escape (Fire Lumi × Mira — Chaos Ending).
 -> END
 
 === ending_fire_milo ===
-# speaker:lumi_fire # expr:confident # music:lumi_fire # effect:lumi_state:fire # effect:unlock_ending:fire_milo # effect:complete:a4_3_resolution
+# speaker:lumi_fire # expr:confident # music:lumi_fire # effect:lumi_state:fire # effect:unlock_ending:fire_milo # effect:complete:a4_3_resolution # illustration:ending-fire-milo
 Fire Lumi stretches across the sofa like royalty, amber eyes gleaming as you automatically set down her favorite tea.
 # speaker:lumi_fire # expr:playful
 "You tried so hard to appease me out of fear, Milo... and look how effortlessly you ended up right in the palm of my hand. Don't worry—I'll keep you very well entertained."

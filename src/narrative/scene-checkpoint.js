@@ -1,3 +1,4 @@
+import { ILLUSTRATIONS } from './illustration-catalog.js';
 import { parseNarrativeTag } from './tag-contract.js';
 
 // An optional envelope field; state and consumed narrative cursor are stored
@@ -5,7 +6,8 @@ import { parseNarrativeTag } from './tag-contract.js';
 export function makeSceneCheckpoint(adapter, presenter) {
   const ink = adapter.snapshot();
   if (!ink) throw new Error('No active Ink session');
-  return { version: 1, ink, presenter: {
+  const illustration = presenter.illustrationCheckpoint;
+  return { version: 1, ink, ...(illustration ? { illustration } : {}), presenter: {
     speaker: presenter.currentSpeaker, expression: presenter.currentExpr,
     text: presenter.fullText,
     choices: presenter.pendingChoices.map(({index,text}) => ({index,text})),
@@ -21,6 +23,14 @@ export function restoreSceneCheckpoint(adapter, saved) {
   }
   parseNarrativeTag('speaker:' + p.speaker);
   parseNarrativeTag('expr:' + p.expression);
+  const cue = saved.illustration;
+  if (cue !== undefined && (!cue || !Array.isArray(cue.seen) || !cue.seen.length ||
+      cue.seen.some(id => typeof id !== 'string' || ILLUSTRATIONS[id]?.scene !== saved.ink?.knotId) ||
+      new Set(cue.seen).size !== cue.seen.length ||
+      (cue.active !== null && (!cue.seen.includes(cue.active) || p.choices.length)))) {
+    throw new Error('Invalid illustration checkpoint');
+  }
   adapter.restore(saved.ink, p.choices.length ? p.choices : undefined);
-  return { speaker:p.speaker, expression:p.expression, text:p.text, choices:p.choices.map(c => ({...c})) };
+  return { knotId:saved.ink.knotId, ...(cue ? { illustration: { seen: [...cue.seen], active: cue.active } } : {}),
+    speaker:p.speaker, expression:p.expression, text:p.text, choices:p.choices.map(c => ({...c})) };
 }

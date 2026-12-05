@@ -32,3 +32,8 @@ Species is an objective world fact. Knowledge remains in the observer's authored
 | [#78](https://github.com/MohamedXIV/mygal-better/issues/78) | R1-B opening, knowledge, revised pacing and existing ending routes are covered by automated tests. | Exact-head CI and default browser smoke, plus owner pacing review. R2 illustrations, R3 UX and R4 integrated playtest stay tracked. |
 
 GitHub reported the build check failed on #76, #79 and #80. The #80 Actions job returned zero executed steps. The earlier #76 notes report a quota blocker. Current local results apply to this stack only. See the prior [N2 verification record](n2-integration-acceptance.md).
+
+
+## Carry-forward into R2
+
+[PR #81](https://github.com/MohamedXIV/mygal-better/pull/81) records a subsequent passing run of the full R1-A and R1-B browser smoke, including the original standalone file URL, with local Playwright 1.58 and Chromium 145. The locked Chromium 134 remains incompatible with this cloud image. Subsequent renderer-independent illustration checks are recorded in [R2 verification](r2-story-illustrations.md). The N2/N3 owner playtest, breadth and integration gates in the table remain open.
