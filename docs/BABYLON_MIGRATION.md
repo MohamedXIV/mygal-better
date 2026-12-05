@@ -14,11 +14,11 @@ The current world host has a concentrated Phaser scene in src/engine_bundle.js; 
 
 ## Experimental build
 
-The root dependency lock remains unchanged. Install Babylon separately from spikes/babylon/package.json (exact version 9.37.1 selected for this spike; create and review a lock for the isolated experiment before production):
+The root dependency lock remains unchanged. Install the separately locked Babylon 9.37.1 runtime before building the experiment.
 ```sh
 npm ci
 python -m pip install -r requirements-build.txt numpy
-npm install --prefix spikes/babylon --ignore-scripts
+npm ci --prefix spikes/babylon --ignore-scripts
 python tools/build_babylon_experiment.py
 ```
 
@@ -26,8 +26,6 @@ python tools/build_babylon_experiment.py
 - dist/mygal-babylon-room.html: independent actual live room lab; touch/WASD, day/night/lamp, hidden blockers, Low 320x180 / Balanced 480x270 / High 640x360. Compare blocker toggle on Balanced/High. Measure actual device frame intervals over sustained play, shader compilation errors and visual quality.
 - npm run build: unchanged Phaser production artifact dist/mygal.html.
 
-## Verification status
+## Feasibility result
 
-This branch is experimental and unmerged. The environment cannot resolve registry.npmjs.org; Babylon package is not installed here. No Babylon bundle, browser rendering, new engine game run or mobile FPS is claimed. The unchanged source geometry blob e36e6a17bd174c1c8f7bcbd864e7e0b280c0b646 was inspected in both GitHub and a local source archive. Local Python geometry exporter produced 27 original object groups, 1938 triangles including the aperture and hidden blockers, 132 deduplicated textures, 1024x256 RGBA atlas. Mesh counts, finite data, indices, UV range, atlas dimensions and two blocker quads were checked. This validates export data, not Babylon rendering. Two focused renderer-frame projection tests passed under Node 22 using a byte-identical copy of the world-frame module (Git blob a128fdb7e631bf3d5a92fc655079b7c3117da326). The exporter also matches the locally checked Git blob b556133657a57840052a2205060aa89285bc75b9. Full exact-head suite and real browser must run in a network-enabled environment. B0 deliberately uses the existing Canvas fallback simulation loop rather than claiming feature parity with Phaser's additional clerk visuals, secondary prompts and post-FX.
-
-Acceptance: build both standalone outputs, verify no runtime requests required, no Phaser global, genuine gameplay from fresh game (garden, private reveal, phone, save/resume, MaxOS, both POVs), actual game smoke on new host, real GPU room lighting with hidden roof, contact shadow, actor occlusion and touch, no visual regression before choosing the engine. Record exact tested head and real phone 30/60 FPS targets separately from desktop/browser emulation. No merge or closure on these preliminary checks.
+The compatibility host and one real-time Gemini living room now run offline in Chromium 145 on WebGL2. The [feasibility record](verification/babylon-feasibility.md) covers issues found during first render, the tested gameplay paths, visual evidence, and the software-rendered timing samples. The next decision is a connected floor slice with real Android measurements. The existing Phaser reference, canonical story, home and gameplay work remain available in the stack.
