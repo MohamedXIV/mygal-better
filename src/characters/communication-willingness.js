@@ -1,4 +1,4 @@
-// A directional policy for the first supported contextual relationship.
+// Directional boundaries shared by the two contextual digital channels.
 // Reachability belongs to presence.js; motivation belongs to mind.js.
 // Reasons are internal policy outcomes, not public presence labels.
 const ROXY_MILO_KNOCK=Object.freeze({minimumTrust:30,minimumAffection:30,maximumSuspicion:65,urgentNeed:20});

@@ -32,6 +32,8 @@ Acceptance: Milo/Roxy/Lumi can sustain a coherent group conversation, remember w
 
 See [active N2 design](N2_LIVING_CHARACTERS.md) and [Character Voice Bible](CHARACTER_VOICE_BIBLE.md). #44 voice/facets merged in #51 (115 tests); #45 activity in progress; #46 reusable sessions; #47 timing/typing/outreach; #48 physical/group dialogue; #49 ambient storylets; #50 playable-day acceptance. English natural writing first, Arabic semantic parity and progressive polish. N1 is a completed slice, not complete game-wide coverage.
 
+Repeatable Phone and Knock sessions now cover Roxy, Mira and Luca. The shared world-time lifecycle includes scoped recall, persistent replies and contextual outreach. See [digital communication lifecycle](DIGITAL_COMMUNICATION_RUNTIME.md) and [#46/#47 verification and remaining acceptance](verification/n2-digital-life.md).
+
 ## N2 continuation / N3 and reset (2026-12-04)
 
 - N2 #43/#45–#50: integration PR [#76](https://github.com/MohamedXIV/mygal-better/pull/76) consolidates #72–#75; local 204/204 and source audit. The owner approved the foundation, not a fabricated browser result. Exact-head CI fails after exhausted quota; full browser and human playtest remain unverified. Preserve #76, do not close its source PRs prematurely.

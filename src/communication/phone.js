@@ -1,4 +1,7 @@
 import { isContextualSms, startContextualSms } from './contextual-sms.js';
+import { readChannelAvailability, readCharacterActivity } from '../characters/presence.js';
+import { readRoxyKnockWillingness, readMiraKnockWillingness } from '../characters/communication-willingness.js';
+import { initiateRepeatableSms } from './repeatable-sms.js';
 import { canInitiateDigitalContact } from './coordination.js';
 export { deliverPendingPhoneReplies } from './contextual-sms.js';
 import { recordEvent } from '../narrative/social-memory.js';
@@ -32,22 +35,23 @@ export function syncStoryPhoneMessages(state) {
   return added;
 }
 
-export function sendPhoneInitiative(state, present) {
+// Original authored prompts have stable IDs and one-shot choice effects.
+export function sendPhoneInitiative(state, present, eligible = () => true) {
   // Off-room interactive phone initiatives (strictly timeline-safe!)
-  if (!present.has('roxy') && canInitiateDigitalContact(state,'roxy') && state.facts.roxy_away && !state.phone.threads.roxy.some((m) => m.id === 'r_init1')) {
+  if (eligible('roxy') && !present.has('roxy') && canInitiateDigitalContact(state,'roxy') && state.facts.roxy_away && !state.phone.threads.roxy.some((m) => m.id === 'r_init1')) {
     state.phone.threads.roxy.push({
-      id: 'r_init1', from: 'roxy',
-      en: 'Just finished my afternoon plans on the trip. Tell me honestly—what are you up to right now, Milo?',
-      ar: 'أنهيت مشاويري اليوم في الرحلة. قل لي بصدق—ماذا تفعل الآن يا Milo؟',
+      id: 'r_init1', from: 'roxy', at: (state.clock.day-1)*1440+state.clock.minutes,
+      en: 'I’ve got a quiet minute on this trip. Tell me honestly—what are you up to right now, Milo?',
+      ar: 'عندي دقيقة هادية في الرحلة. قول لي بصراحة، بتعمل إيه دلوقتي يا ميلو؟',
       replies: [
         { id: 'ri1_a', en: 'Thinking of you & keeping the apartment tidy!', ar: 'أفكر فيكِ وأحافظ على ترتيب الشقة!', eff: 'roxy_pos' },
         { id: 'ri1_b', en: 'Working hard for rent money!', ar: 'أعمل بجد لجمع مال الإيجار!', eff: 'roxy_trust' },
       ],
     });
     state.phone.unread += 1; return true;
-  } else if (!present.has('mira') && canInitiateDigitalContact(state,'mira') && state.facts.mira_voluntarily_left && !state.phone.threads.mira.some((m) => m.id === 'm_init1')) {
+  } else if (eligible('mira') && !present.has('mira') && canInitiateDigitalContact(state,'mira') && state.facts.mira_voluntarily_left && !state.phone.threads.mira.some((m) => m.id === 'm_init1')) {
     state.phone.threads.mira.push({
-      id: 'm_init1', from: 'mira',
+      id: 'm_init1', from: 'mira', at: (state.clock.day-1)*1440+state.clock.minutes,
       en: 'Hey bro! Mom made extra pasta—are you actually eating real meals or surviving on toast again?',
       ar: 'أهلًا يا أخي! أمي أعدّت معكرونة إضافية—هل تأكل وجبات حقيقية أم تعيش على التوست مجددًا؟',
       replies: [
@@ -60,8 +64,17 @@ export function sendPhoneInitiative(state, present) {
   return false;
 }
 
+export function syncPhoneOutreach(state) {
+  if (state.world.activePov!=='milo'||!state.narrative.completedEvents.includes('a1_1_ordinary_day')) return 0;
+  const present=new Set(['roxy','mira'].filter(actor=>readCharacterActivity(state,actor).location===state.world.room));
+  const eligible=actor=>readChannelAvailability(state,actor,'sms')==='available' &&
+    (actor==='roxy'?readRoxyKnockWillingness(state):readMiraKnockWillingness(state)).willing;
+  const prompted=sendPhoneInitiative(state,present,eligible);
+  return prompted ? 1 : initiateRepeatableSms(state);
+}
+
 export function replyToPhoneMessage(state, c, mid, rid) {
-  if (!['roxy','mira','luca'].includes(c) || !Object.hasOwn(state.phone.threads,c) || !Array.isArray(state.phone.threads[c])) return false;
+  if (state.world.activePov!=='milo' || !['roxy','mira','luca'].includes(c) || !Object.hasOwn(state.phone.threads,c) || !Array.isArray(state.phone.threads[c])) return false;
   const orig = state.phone.threads[c].find((x) => x.id === mid);
   const rp = orig && orig.replies ? orig.replies.find((x) => x.id === rid) : null;
   if (!rp || Object.hasOwn(state.phone.replied, mid)) return false;
