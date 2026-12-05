@@ -14,6 +14,7 @@ import { getCharacterDefinition, getCharacterScale } from './characters/definiti
 import { getRoomNPCs, readCharacterActivity } from './characters/presence.js';
 import { wantsInitiative, selectSmartObject, initiativeResponse, advanceNpcNeeds, rewardNpcSocial } from './characters/npc-policy.js';
 import { createNavigationGrid } from './world/navigation-grid.js';
+import { worldFrame } from './presentation/world-frame.js';
 import { SHOPKEEPERS, ensureClerkState as clerkState, getClerkTier as clerkTier } from './characters/clerk-social.js';
 import { getTodayWeather as townWeather, getTodayNewspaper as townNews, getFeaturedTvChannel as townTv } from './world/town-context.js';
 import { createDialogueEngine, lumiMainTopics } from './narrative/dialogue-engine.js';
@@ -1352,7 +1353,16 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
 
     start() {
       const container = document.getElementById('game-container'); container.innerHTML = '';
-      if (typeof window.Phaser !== 'undefined') { this.usingPhaser = true; this.bootPhaser(container); }
+      if (window.MYGAL_BABYLON) {
+        this.usingPhaser = false;
+        try { this.bootCanvasFallback(container, window.MYGAL_BABYLON.create); }
+        catch (error) {
+          console.error('Babylon experiment could not start', error);
+          document.getElementById('engine-badge').textContent = 'Babylon experiment unavailable: ' + error.message;
+          for (const id of ['btn-new-game','btn-continue','btn-title-load']) document.getElementById(id).disabled = true;
+        }
+      }
+      else if (typeof window.Phaser !== 'undefined') { this.usingPhaser = true; this.bootPhaser(container); }
       else { this.usingPhaser = false; this.bootCanvasFallback(container); }
     },
     getLightingKey() { const p = state.clock.period; return (p === 'morning' || p === 'afternoon') ? 'day' : (p === 'evening' ? 'dusk' : 'night'); },
@@ -2290,16 +2300,20 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
       });
     },
 
-    bootCanvasFallback(container) {
+    bootCanvasFallback(container, createSurface = null) {
       const canvas = document.createElement('canvas'); canvas.width = 640; canvas.height = 360;
       canvas.style.cssText = 'width:100%;height:100%;object-fit:contain;image-rendering:pixelated;';
       container.appendChild(canvas);
-      const ctx = canvas.getContext('2d'); ctx.imageSmoothingEnabled = false;
+      const surface = createSurface ? createSurface(canvas, ASSETS) : null;
+      const ctx = surface ? null : canvas.getContext('2d');
+      if (ctx) ctx.imageSmoothingEnabled = false;
       const imgCache = {};
       const loadImg = (key, src) => new Promise((res) => { const im = new Image(); im.onload = () => { imgCache[key] = im; res(); }; im.onerror = () => res(); im.src = src; });
       const jobs = [];
-      for (const [rid, periods] of Object.entries(ASSETS.rooms)) for (const [pk, uri] of Object.entries(periods)) jobs.push(loadImg(`room_${rid}_${pk}`, uri));
-      for (const [cid, uri] of Object.entries(ASSETS.sprites)) jobs.push(loadImg(`spr_${cid}`, uri));
+      if (!surface) {
+        for (const [rid, periods] of Object.entries(ASSETS.rooms)) for (const [pk, uri] of Object.entries(periods)) jobs.push(loadImg(`room_${rid}_${pk}`, uri));
+        for (const [cid, uri] of Object.entries(ASSETS.sprites)) jobs.push(loadImg(`spr_${cid}`, uri));
+      }
       const downKeys = {};
       window.addEventListener('keydown', (e) => { downKeys[e.code] = true; });
       window.addEventListener('keyup', (e) => { downKeys[e.code] = false; });
@@ -2333,11 +2347,16 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
           this.nearestTarget = this.findNearestInteraction(state.world.room, state.world.miloX, state.world.miloY);
           UI.updateInteractPrompt(this.nearestTarget);
         }
+        if (NpcAI.roomId !== state.world.room) NpcAI.syncRoom(state.world.room);
+        NpcAI.tick(dt);
+        if (surface) {
+          surface.draw(worldFrame(state, NpcAI.agents, this.getLightingKey(), frameTick, getReadyStoryBeat()));
+          requestAnimationFrame(loop);
+          return;
+        }
         ctx.clearRect(0, 0, 640, 360);
         const bg = imgCache[`room_${state.world.room}_${this.getLightingKey()}`];
         if (bg) ctx.drawImage(bg, 0, 0, 640, 360);
-        if (NpcAI.roomId !== state.world.room) NpcAI.syncRoom(state.world.room);
-        NpcAI.tick(dt);
         const actors = NpcAI.agents.map((n) => ({ ...n, isPlayer: false }));
         actors.push({ id: 'player', sprite: state.world.activePov === 'mira' ? 'mira' : 'milo', x: state.world.miloX, y: state.world.miloY, isPlayer: true });
         actors.sort((a, b) => a.y - b.y);
@@ -2551,7 +2570,7 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
     },
     onEngineReady() {
       const badge = document.getElementById('engine-badge');
-      if (badge) badge.textContent = t('engineBadge')(WorldManager.usingPhaser, InkBridge.usingInkjs);
+      if (badge) badge.textContent = (window.MYGAL_BABYLON ? 'Engine: Babylon.js • Narrative: Ink (experiment)' : t('engineBadge')(WorldManager.usingPhaser, InkBridge.usingInkjs));
       document.getElementById('btn-continue').classList.toggle('hidden', !hasAnySave());
     },
     applyLanguage() {
@@ -2563,7 +2582,7 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
       document.getElementById('story-illustration-next').textContent = lang === 'ar' ? 'متابعة' : 'Continue';
       document.getElementById('story-illustration-skip').textContent = lang === 'ar' ? 'تخطّي الصورة' : 'Skip illustration';
       document.getElementById('story-illustration-fixture').textContent = lang === 'ar' ? 'صورة اختبار' : 'TEST FIXTURE';
-      const badge = document.getElementById('engine-badge'); if (badge) badge.textContent = t('engineBadge')(WorldManager.usingPhaser, InkBridge.usingInkjs);
+      const badge = document.getElementById('engine-badge'); if (badge) badge.textContent = (window.MYGAL_BABYLON ? 'Engine: Babylon.js • Narrative: Ink (experiment)' : t('engineBadge')(WorldManager.usingPhaser, InkBridge.usingInkjs));
       this.updateHUD();
     },
     toggleLanguage() { meta.settings.lang = meta.settings.lang === 'en' ? 'ar' : 'en'; saveMeta(); this.applyLanguage(); if (this.activeModal) this.renderModalContent(this.activeModal); },

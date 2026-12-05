@@ -1,0 +1,10 @@
+import {build} from 'vite';
+import {fileURLToPath} from 'node:url';
+const variant=process.argv[2];
+if(!['compat','lab'].includes(variant))throw Error('Expected compat or lab');
+const root=fileURLToPath(new URL('../',import.meta.url));
+const entry=fileURLToPath(new URL('../spikes/babylon/'+variant+'.js',import.meta.url));
+const result=await build({root,configFile:false,logLevel:'silent',publicDir:false,build:{write:false,minify:true,target:'es2022',lib:{entry,name:'MygalBabylonExperiment',formats:['iife'],fileName:'babylon-experiment'},rollupOptions:{output:{inlineDynamicImports:true}}}});
+const files=(Array.isArray(result)?result:[result]).flatMap(x=>x.output);
+if(files.length!==1||files[0].type!=='chunk'||files[0].imports.length||files[0].dynamicImports.length)throw Error('Expected a single standalone script');
+process.stdout.write(files[0].code);
