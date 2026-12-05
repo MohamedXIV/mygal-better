@@ -911,6 +911,9 @@ def main():
 </html>
 """
 
+    if args.babylon_experiment:
+        # The experiment must not contact an external font provider.
+        html = "\n".join(line for line in html.split("\n") if "fonts.googleapis.com" not in line)
     output.write_text(html, encoding="utf-8")
     print(f"Built self-contained game: {output} ({output.stat().st_size / 1024:.1f} KB)")
 
