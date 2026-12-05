@@ -89,7 +89,7 @@ def verify_ordinary_digital_day(browser, url):
     page.close()
 
 
-def verify_reset_opening(browser, url, lang, *, fixture=False):
+def verify_reset_opening(browser, url, lang, *, fixture=False, ordinary=False):
     page = browser.new_page(**({"viewport": {"width": 430, "height": 860}, "has_touch": True} if fixture else {}))
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
@@ -200,11 +200,16 @@ def verify_reset_opening(browser, url, lang, *, fixture=False):
     expect(page.locator("#mc-physical")).to_have_count(0)
     expect(page.locator("#mc-gift")).to_have_count(0)
     page.locator("#m-close").click()
-    page.evaluate("""() => {
-        const game = window.MYGAL_TEST;
-        game.advanceMinutes(24 * 60 - game.getState().clock.minutes + 8 * 60);
-        game.interactWithNpc('lumi');
-    }""")
+    if ordinary:
+        sleep_until_morning(page)
+        home_room(page, "apartment_living")
+        interact(page, "lumi")
+    else:
+        page.evaluate("""() => {
+            const game = window.MYGAL_TEST;
+            game.advanceMinutes(24 * 60 - game.getState().clock.minutes + 8 * 60);
+            game.interactWithNpc('lumi');
+        }""")
     expect(overlay).to_be_visible()
     advance_until("window.MYGAL_TEST.getState().beliefs.milo.knows_alien")
     checkpoint = page.evaluate("JSON.parse(localStorage.getItem('mygal_save_v2_auto'))")
@@ -234,6 +239,8 @@ def verify_reset_opening(browser, url, lang, *, fixture=False):
             s.clock.act === 2 && s.lumi.state === 'light' && s.beliefs.milo.knows_alien &&
             !Object.hasOwn(s.phone.threads, 'lumi');
     }""")
+    if ordinary:
+        verify_shared_morning(page, lang, advance_until, finish_scene)
     if fixture:
         # Use the existing Act IV beat with a deliberately corrupt embedded asset.
         page.evaluate("""() => {
@@ -257,6 +264,128 @@ def verify_reset_opening(browser, url, lang, *, fixture=False):
     page.close()
 
 
+def interact(page, actor):
+    page.evaluate("actor => window.MYGAL_TEST.interactWithNpc(actor)", actor)
+
+
+def home_room(page, room):
+    page.locator("#hud-travel-btn").click()
+    page.locator('[data-node="apartment"]').click()
+    page.locator(f'[data-homeroom="{room}"]').click()
+
+
+def sleep_until_morning(page):
+    home_room(page, "apartment_bedroom")
+    page.evaluate("window.MYGAL_TEST.interactWithObject('bed')")
+    page.locator("#sl-morning").click()
+    assert page.evaluate("window.MYGAL_TEST.getState().clock.minutes") == 480
+
+
+def verify_shared_morning(page, lang, advance_until, finish_scene):
+    state = "window.MYGAL_TEST.getState()"
+    scene = "JSON.parse(localStorage.getItem('mygal_save_v2_auto')).scene"
+    first_choice = page.locator(".vn-choice-btn").first
+    overlay = page.locator("#vn-overlay")
+    interact(page, "mira")
+    advance_until("document.querySelector('.vn-choice-btn')")
+    first_choice.click()
+    finish_scene()
+    wait_world(page, 60)
+    assert page.evaluate("window.MYGAL_TEST.readActivity('roxy').activity") == "engaged"
+    page.locator("#hud-phone-btn").click()
+    page.locator('[data-sms-choice="sms.roxy.day"]').click()
+    expect(page.locator('[data-sms-phase="roxy"]')).to_have_attribute("data-phase", "waiting")
+    pending = page.evaluate(f"{state}.conversations.find(c=>c.id==='sms:roxy:catch-up').pending.id")
+    page.locator("#m-close").click()
+    page.reload(wait_until="load")
+    page.locator("#btn-continue").click()
+    assert page.evaluate(f"{state}.conversations.find(c=>c.id==='sms:roxy:catch-up').pending.id") == pending
+
+    page.locator("#hud-travel-btn").click()
+    page.locator('[data-node="park"]').click()
+    page.locator("#town-go-btn").click()
+    interact(page, "mira")
+    expect(overlay).to_be_visible()
+    finish_scene()
+    assert page.evaluate(f"{state}.narrative.completedEvents.includes('a2_2_mira_lumi_friendship')")
+    assert page.evaluate("window.MYGAL_TEST.readActivity('mira').activity") == "photography"
+    assert page.evaluate("window.MYGAL_TEST.readActivity('lumi').location") == "apartment_living"
+    # Leave the park through the normal map and let the overnight simulation advance.
+    page.locator("#hud-travel-btn").click()
+    page.locator('[data-node="apartment"]').click()
+    page.locator("#town-go-btn").click()
+    sleep_until_morning(page)
+    delivery = page.evaluate("""id => {
+        const s=window.MYGAL_TEST.getState();
+        return {messages:s.phone.threads.roxy.filter(m=>m.id===id), unread:s.phone.unread,
+            now:(s.clock.day-1)*1440+s.clock.minutes,
+            session:s.conversations.find(c=>c.id==='sms:roxy:catch-up')};
+    }""", pending)
+    assert len(delivery["messages"]) == 1 and delivery["unread"] > 0, delivery
+    assert delivery["session"]["history"][-1]["at"] < delivery["now"], delivery
+    assert page.evaluate("window.MYGAL_TEST.readActivity('mira').activity") == "visit"
+    assert page.evaluate("window.MYGAL_TEST.readActivity('luca').location") == "cafe"
+    home_room(page, "apartment_living")
+    page.evaluate("window.MYGAL_TEST.interactWithObject('kitchen')")
+    page.locator("#k-cook").click()
+    page.evaluate("window.MYGAL_TEST.interactWithObject('kitchen')")
+    page.locator("#k-tea").click()
+    for _ in range(5):
+        wait_world(page, 30)
+        try:
+            expect(overlay).to_be_visible(timeout=400)
+            break
+        except AssertionError:
+            pass
+    assert overlay.is_visible(), page.evaluate("""() => {
+        const game=window.MYGAL_TEST, s=game.getState();
+        return {clock:s.clock, world:s.world, lumi:game.readActivity('lumi'), mira:game.readActivity('mira'),
+            facet:s.lumi.state, events:s.narrative.completedEvents,
+            ambient:s.conversations.filter(c=>c.channel==='in_person'), storylets:s.storylets};
+    }""")
+    assert page.evaluate(f"{scene}.ink.knotId") == "storylet_morning_sounds"
+    advance_until("document.querySelector('.vn-choice-btn')")
+    first_choice.click()
+    finish_scene()
+
+    relationships = page.evaluate(f"{state}.relationships")
+    interact(page, "lumi")
+    page.locator("#mc-ambient").click()
+    page.locator('[data-ambient-choice="ambient.compare"]').click()
+    expect(page.locator('#ambient-transcript [data-speaker="lumi"]')).to_have_count(2)
+    page.locator("#m-close").click()
+    group = f"{state}.conversations.find(c=>c.topic==='kettle-sound')"
+    assert page.evaluate(f"{group}.paused")
+    page.reload(wait_until="load")
+    page.locator("#btn-continue").click()
+    assert page.evaluate(f"{group}.paused")
+    interact(page, "mira")
+    page.locator("#mc-ambient").click()
+    page.locator('[data-ambient-choice="ambient.finish"]').click()
+    assert page.evaluate(f"{group}.owner") is None
+    page.locator("#m-close").click()
+    wait_world(page, 30)
+    expect(overlay).to_be_visible()
+    assert page.evaluate(f"{scene}.ink.knotId") == "storylet_shared_kettle"
+    advance_until("document.querySelector('.vn-choice-btn')")
+    page.reload(wait_until="load")
+    page.locator("#btn-continue").click()
+    expect(first_choice).to_be_visible()
+    first_choice.click()
+    finish_scene()
+    assert page.evaluate(f"{state}.relationships") == relationships
+    assert page.evaluate("""id => {
+        const s = window.MYGAL_TEST.getState();
+        const conversation = s.conversations.find(c => c.topic === 'kettle-sound');
+        const heard = s.socialMemory.events.filter(e=>e.id===conversation.id+':heard');
+        return heard.length===1 && [...heard[0].witnesses].sort().join(',')==='lumi,milo,mira' &&
+            s.storylets.history.filter(scene=>scene.id==='shared-kettle').length===1 &&
+            s.phone.threads.roxy.filter(m=>m.id===id).length===1 &&
+            !s.beliefs.mira.knows_alien && !s.beliefs.luca.knows_alien && !s.beliefs.roxy.knows_alien &&
+            !Object.hasOwn(s.phone.threads,'lumi') && !s.narrative.completedEvents.includes('a2_3_luca_visit');
+    }""", pending)
+    print(f"Ordinary day passed ({lang}): deferred SMS, park friendship, witnessed kitchen callback and checkpoints", flush=True)
+
 def main():
     output = ROOT / "dist" / "mygal.html"
     assert output.is_file(), "Run npm run build first"
@@ -270,7 +399,7 @@ def main():
             url = f"http://127.0.0.1:{server.server_port}/mygal.html"
             verify_ordinary_digital_day(browser, url)
             for lang in ("en", "ar"):
-                verify_reset_opening(browser, url, lang)
+                verify_reset_opening(browser, url, lang, ordinary=True)
             fixture_url = f"http://127.0.0.1:{server.server_port}/mygal-illustration-fixture.html"
             verify_reset_opening(browser, fixture_url, "ar", fixture=True)
             page = browser.new_page()

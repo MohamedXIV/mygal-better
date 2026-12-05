@@ -34,6 +34,8 @@ See [active N2 design](N2_LIVING_CHARACTERS.md) and [Character Voice Bible](CHAR
 
 Repeatable Phone and Knock sessions now cover Roxy, Mira and Luca. The shared world-time lifecycle includes scoped recall, persistent replies and contextual outreach. See [digital communication lifecycle](DIGITAL_COMMUNICATION_RUNTIME.md) and [#46/#47 verification and remaining acceptance](verification/n2-digital-life.md).
 
+An Act II ordinary-day candidate connects canonical NPC routines, persistent digital replies, a witnessed group conversation and the optional Shared Kettle Ink scene. The [ordinary-day verification record](verification/n2-ordinary-day.md) tracks #45, #48, #49 and #50 and includes the owner playtest.
+
 ## N2 continuation / N3 and reset (2026-12-04)
 
 - N2 #43/#45–#50: integration PR [#76](https://github.com/MohamedXIV/mygal-better/pull/76) consolidates #72–#75; local 204/204 and source audit. The owner approved the foundation, not a fabricated browser result. Exact-head CI fails after exhausted quota; full browser and human playtest remain unverified. Preserve #76, do not close its source PRs prematurely.

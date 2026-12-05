@@ -58,10 +58,13 @@ export function resumeConversation(session) {
 }
 
 // End an unanswered turn without fabricating speech or changing the transcript.
-// Limited to a waiting participant (digital or bounded Lumi physical sessions), not a queued reply.
+// Limited to a waiting player in a supported session, never a queued reply.
 export function closeWaitingConversation(session, {at,reason}={}) {
   const last=session.history.at(-1);
-  const allowed=['knock','sms'].includes(session.channel)||(session.channel==='in_person'&&/^physical:lumi:[1-9][0-9]*$/.test(session.id)&&session.participants.length===2&&session.participants.includes('lumi')&&reason==='idle');
+  const lumi=/^physical:lumi:[1-9][0-9]*$/.test(session.id)&&sameAudience(session.participants,['milo','lumi'])&&reason==='idle';
+  const kettle=/^followup:ambient:mira-lumi:[1-9][0-9]*$/.test(session.id)&&session.topic==='kettle-sound'&&
+    sameAudience(session.participants,['milo','mira','lumi']);
+  const allowed=['knock','sms'].includes(session.channel)||(session.channel==='in_person'&&(lumi||kettle));
   if (!allowed || session.owner!=='milo' || session.pending || session.paused ||
       !last || last.actor==='milo' || !time(at) || at<last.at ||
       !['idle','player-deferred'].includes(reason)) return false;

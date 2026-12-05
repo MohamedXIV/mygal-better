@@ -1,8 +1,9 @@
 import { holdsRelationshipPair } from './relationship-pilot.js';
 import { WINDOW_INTEREST_KEY } from './apartment-conversation.js';
 import { selectMemory } from './social-memory.js';
-import { readCharacterActivity } from '../characters/presence.js';
+import { canSocializeInRoom, readCharacterActivity } from '../characters/presence.js';
 import { nextStoryBeat } from './story-sequence.js';
+import { KETTLE_TOPIC } from './ambient-continuation.js';
 
 const MINUTES_PER_DAY=24*60;
 const MINUTES_BETWEEN_SCENES=30;
@@ -46,6 +47,22 @@ function witnessedMorningSounds(state) {
     matches(e.participants,morningCast)&&(e.day-1)*MINUTES_PER_DAY+e.minute===s.history[1].at));
 }
 
+function witnessedKettle(state) {
+  const beat=nextStoryBeat(state);
+  if(beat?.id!=='a2_3_luca_visit'||!state.facts.mira_visiting||state.facts.mira_voluntarily_left||state.lumi.state!=='light'||
+    !state.storylets.history.some(scene=>scene.id==='morning-sounds')||
+    !morningCast.slice(1).every(actor=>canSocializeInRoom(state,actor,'apartment_living',beat)))return false;
+  const id='followup:ambient:mira-lumi:'+state.clock.day;
+  const s=state.conversations.find(c=>c.id===id&&c.channel==='in_person'&&c.topic===KETTLE_TOPIC);
+  if(!s||s.owner!==null||s.paused||!matches(s.participants,morningCast)||s.history[1]?.contentId!=='ambient.kettle.mira'||
+    s.history[2]?.contentId!=='ambient.kettle.lumi.light')return false;
+  const heardAt=s.history[2].at;
+  if(now(state)<heardAt||now(state)-heardAt>SOUND_RECALL_MINUTES)return false;
+  return morningCast.every(actor=>selectMemory(state.socialMemory,actor).events.some(e=>
+    e.id===id+':heard'&&e.kind==='ambient_followup'&&e.location==='apartment_living'&&matches(e.participants,morningCast)&&
+    (e.day-1)*MINUTES_PER_DAY+e.minute===heardAt));
+}
+
 // Everyday human moments use the same canonical activity as world presence.
 // No story appointments, extra listeners, or interruptions of active physical speech.
 function ordinaryEncounter(state,actor,room,activity,introduction) {
@@ -65,6 +82,10 @@ export const STORYLETS=Object.freeze([Object.freeze({
   id:'morning-sounds',knot:'storylet_morning_sounds',room:'apartment_living',audience:morningCast,
   window:Object.freeze([8*60,12*60]),salience:4,urgency:2,exclusive:'apartment-morning',
   requires:witnessedMorningSounds,
+}),Object.freeze({
+  id:'shared-kettle',knot:'storylet_shared_kettle',room:'apartment_living',audience:morningCast,
+  window:Object.freeze([8*60,12*60]),salience:4,urgency:2,
+  requires:witnessedKettle,
 }),Object.freeze({
   id:'luca-coffee-break',knot:'storylet_luca_coffee_break',room:'cafe',audience:Object.freeze(['milo','luca']),
   window:Object.freeze([16*60,20*60]),salience:3,urgency:1,exclusive:'cafe-afternoon',
@@ -93,6 +114,8 @@ export function storyletChecks(state, context, catalog=STORYLETS) {
     if (scene.exclusive && history.some(h=>h.id!==scene.id&&catalog.some(c=>c.id===h.id&&c.exclusive===scene.exclusive))) reasons.push('exclusive');
     if (context.requiredHere) holds.push('required-scene');
     if (context.activityLocked) holds.push('activity');
+    if (state.conversations.some(c=>c.channel==='in_person'&&c.owner!==null&&!c.paused&&
+      c.participants.some(actor=>scene.audience.includes(actor)))) holds.push('conversation');
     if (state.storylets.active) holds.push('active');
     if (time-last<MINUTES_BETWEEN_SCENES) holds.push('pacing');
     const urgency=scene.urgency*Math.max(0,Math.min(1,(minute-first)/(end-first)));

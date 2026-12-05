@@ -35,3 +35,22 @@ export function projectDigitalReply(state, session, actor, {replyDelay,typingWin
   if (remaining<=0) return {phase:readDigitalReplyPermission(state,session,actor).allowed?'ready':'deferred',waitMinutes:1};
   return {phase:remaining<=typingWindow?'composing':'queued',waitMinutes:Math.min(replyDelay,remaining)};
 }
+
+
+// A ready but interrupted reply is sampled again at the next activity
+// boundary. A due turn blocked only by this minute's commit budget can retry
+// in the following minute, rather than waiting a whole hour.
+export function minutesToDigitalBoundary(state) {
+  const at=digitalMinute(state);
+  let earliest=Infinity;
+  for (const session of state.conversations) {
+    const actor=session.owner;
+    if (!session.pending || session.paused || !actor || actor==='milo' ||
+        !['sms','knock'].includes(session.channel) ||
+        readChannelAvailability(state,actor,session.channel)!=='available') continue;
+    const remaining=session.pending.notBefore-at;
+    if (remaining>0) earliest=Math.min(earliest,remaining);
+    else if (readDigitalReplyPermission(state,session,actor).reason==='recent-send') earliest=1;
+  }
+  return earliest;
+}

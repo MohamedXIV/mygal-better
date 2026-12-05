@@ -976,3 +976,23 @@ Look! The bench has a shadow that looks like a ridiculously long dog.
     # speaker: mira
     Thanks! It might run away if the sun moves.
     -> END
+
+=== storylet_shared_kettle ===
+# speaker: narrator
+Later that morning, the kettle clicks again. Lumi looks up before either of you can say a word.
+# speaker: lumi_light
+I know that one. The water’s ready.
+# speaker: mira
+Exactly. How strong do you want yours?
+* [Let Lumi choose how to make her tea.]
+    # speaker: milo
+    You could start with a little and see how you like it.
+    # speaker: lumi_light
+    A little, then. I can always make it stronger.
+    -> END
+* [Leave them to make their tea.]
+    # speaker: milo
+    I’ll leave you both to it.
+    # speaker: lumi_light
+    See you in a bit.
+    -> END

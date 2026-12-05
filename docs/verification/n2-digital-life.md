@@ -11,3 +11,5 @@ Base is R2 [#82](https://github.com/MohamedXIV/mygal-better/pull/82), `0e7aa45c5
 | #48/#49/#50/#77 carry-forward | Existing physical, ambient, illustration, relationship and ending regressions remain in the suite. A marked illustration fixture checks that one pending SMS survives presentation and reload. Full-day human playtest, broader scene and relationship coverage, and owner acceptance remain open. |
 
 Run locked setup, syntax, unit tests, build, npm audit and browser smoke using the standard repository commands. The PR records the exact tested commit and results. The cloud may require the isolated Playwright 1.58 / Chromium 145 browser used in [R2 verification](r2-story-illustrations.md).
+
+The [ordinary-day follow-up](n2-ordinary-day.md) adds delivery at reachable deadlines crossed during long waits and sleep, with a fresh-game browser sequence. Its results and owner acceptance are tracked separately.

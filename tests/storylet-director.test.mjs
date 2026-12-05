@@ -1,3 +1,5 @@
+import { ambientContinuationOptions, chooseAmbientContinuation, readAmbientContinuation, suspendAmbientContinuation, resumeAmbientContinuation, expireAmbientContinuations } from "../src/narrative/ambient-continuation.js";
+import { selectMemory } from "../src/narrative/social-memory.js";
 import { createConversation } from '../src/narrative/conversation-session.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -156,4 +158,79 @@ test('active physical speech holds human scene eligibility, but pending remote s
   s.conversations=[];
   s.conversations.push(createConversation({id:'test:remote',channel:'sms',topic:'chat',participants:['milo','roxy'],owner:'roxy'}));
   assert.equal(dispatchStorylet(s,morningContext(s)).id,'luca-coffee-break');
+});
+
+const witnessedId='ambient:mira-lumi:1';
+function kitchenFixture(){
+  const s=morningFixture();
+  assert.equal(dispatchStorylet(s,morningContext(s)).id,'morning-sounds');
+  assert.equal(finishStorylet(s,'storylet_morning_sounds'),true);
+  return s;
+}
+
+test('a witnessed morning group turn pauses and resumes after reload with exact ownership and bilingual lines',()=>{
+  let s=kitchenFixture();
+  const start=()=>chooseAmbientContinuation(s,nextStoryBeat(s),witnessedId,'ambient.compare','lumi');
+  const view=()=>readAmbientContinuation(s,witnessedId);
+  assert.equal(start(),true);
+  const before=view();
+  assert.equal(before.owner,'milo');
+  assert.deepEqual(before.history.map(t=>t.actor),['milo','mira','lumi']);
+  assert.ok(before.history.every(t=>t.en.trim()&&t.ar.trim()));
+  assert.equal(start(),false);
+  assert.equal(suspendAmbientContinuation(s),true);
+  s=migrateState(JSON.parse(JSON.stringify(s)));
+  assert.deepEqual(view().history,before.history);
+  assert.deepEqual(ambientContinuationOptions(s,nextStoryBeat(s),witnessedId),[]);
+  assert.equal(resumeAmbientContinuation(s,nextStoryBeat(s),witnessedId,'mira'),true);
+  assert.equal(chooseAmbientContinuation(s,nextStoryBeat(s),witnessedId,'ambient.finish'),true);
+  assert.equal(view().owner,null);
+  assert.equal(view().history.length,4);
+  assert.equal(s.socialMemory.events.filter(e=>e.id==='followup:'+witnessedId+':heard').length,1);
+  assert.ok(selectMemory(s.socialMemory,'luca').events.every(e=>e.id!=='followup:'+witnessedId+':heard'));
+});
+
+test('group continuation requires original witness and live audience and expires without invented Milo speech',()=>{
+  const offscreen=morningFixture(false);
+  assert.equal(chooseAmbientContinuation(offscreen,nextStoryBeat(offscreen),witnessedId,'ambient.compare'),false);
+  let s=kitchenFixture();
+  assert.equal(chooseAmbientContinuation(s,nextStoryBeat(s),witnessedId,'ambient.compare'),true);
+  assert.equal(suspendAmbientContinuation(s),true);
+  s.world.room='cafe';
+  assert.equal(resumeAmbientContinuation(s,nextStoryBeat(s),witnessedId,'mira'),false);
+  s.world.room='apartment_living';
+  s.clock.minutes=12*60;
+  assert.equal(expireAmbientContinuations(s,nextStoryBeat(s)),true);
+  s=migrateState(JSON.parse(JSON.stringify(s)));
+  const conversation=readAmbientContinuation(s,witnessedId);
+  assert.equal(conversation.closure.reason,'idle');
+  assert.equal(conversation.history.length,3);
+  assert.equal(conversation.history.filter(t=>t.actor==='milo').length,1);
+  assert.equal(resumeAmbientContinuation(s,nextStoryBeat(s),witnessedId,'mira'),false);
+});
+
+test('kettle callback requires closed group, exact Light evidence and actual availability and plays once',()=>{
+  let s=kitchenFixture();
+  assert.equal(chooseAmbientContinuation(s,nextStoryBeat(s),witnessedId,'ambient.compare'),true);
+  assert.equal(dispatchStorylet(s,morningContext(s)),null);
+  assert.equal(chooseAmbientContinuation(s,nextStoryBeat(s),witnessedId,'ambient.leave'),true);
+  assert.equal(readAmbientContinuation(s,witnessedId).history.length,3);
+  assert.equal(dispatchStorylet(s,morningContext(s)),null);
+  s.clock.minutes+=30;
+  for(const change of [
+    copy=>{copy.socialMemory.events.find(e=>e.id==='followup:'+witnessedId+':heard').witnesses=['milo','lumi'];},
+    copy=>{copy.lumi.state='fire';},
+    copy=>{copy.npcNeeds.mira.energy=1;},
+    copy=>{copy.world.activePov='mira';},
+    copy=>{copy.clock.minutes+=61;},
+  ]){
+    const copy=structuredClone(s);change(copy);
+    assert.equal(dispatchStorylet(copy,morningContext(copy)),null);
+  }
+  const token=dispatchStorylet(s,morningContext(s));
+  assert.equal(token.id,'shared-kettle');
+  s=migrateState(JSON.parse(JSON.stringify(s)));
+  assert.equal(validStoryletCheckpoint(s,token.knot),true);
+  assert.equal(finishStorylet(s,token.knot),true);
+  assert.equal(dispatchStorylet(s,morningContext(s)),null);
 });

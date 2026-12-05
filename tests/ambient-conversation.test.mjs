@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createInitialState,migrateState } from '../src/simulation/state.js';
 import { runAmbientExchange,readWitnessedAmbientExchange,AMBIENT_INTENTS } from '../src/narrative/ambient-conversation.js';
 import { validateIntentCatalog } from '../src/narrative/intent-resolver.js';
-import { readConversation } from '../src/narrative/conversation-session.js';
+import { createConversation,readConversation } from '../src/narrative/conversation-session.js';
 import { selectMemory } from '../src/narrative/social-memory.js';
 function fixture(){
   const s=createInitialState();Object.assign(s.facts,{lumi_sheltered:true,mira_visiting:true,mira_voluntarily_left:false});
@@ -78,4 +78,16 @@ test('shared NPC cooldown blocks consecutive pairs while preserving exclusive au
   assert.equal(runAmbientExchange(s,null,{attentive:true}),true);
   assert.equal(readWitnessedAmbientExchange(s,'roxy').topic,'quiet-company');
   assert.equal(readWitnessedAmbientExchange(s,'mira').topic,'small-sounds');
+});
+
+test('an open remote turn does not occupy an available actor’s physical speaking slot',()=>{
+  const s=fixture();
+  const pending=createConversation({id:'test:sms',channel:'sms',topic:'test',participants:['milo','mira'],owner:'mira'});
+  const physical=createConversation({id:'test:visit',channel:'in_person',topic:'test',participants:['milo','mira'],owner:'mira'});
+  s.conversations.push(pending,physical);
+  assert.equal(runAmbientExchange(s,null,{attentive:true}),false);
+  s.conversations.pop();
+  assert.equal(runAmbientExchange(s,null,{attentive:true}),true);
+  assert.equal(pending.owner,'mira');
+  assert.deepEqual(readWitnessedAmbientExchange(s).history.map(turn=>turn.actor),['mira','lumi']);
 });

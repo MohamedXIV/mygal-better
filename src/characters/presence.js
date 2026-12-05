@@ -92,7 +92,7 @@ export function readCharacterActivity(state,actor,beat=nextStoryBeat(state)) {
       actor==='mira'?(state.facts.mira_visiting&&!state.facts.mira_voluntarily_left?'miraLocal':'miraAway'):'luca';
     const {until,...current}=schedules[key].find(s=>m<s.until)??schedules[key].at(-1);
     activityPlan=override?null:readHumanActivityPlan(state,actor,key,current.activity);
-    result=projectHumanActivity(current,activityPlan);
+    result=projectHumanActivity(current,activityPlan,state);
   }
   if (actor==='lumi'&&state.facts.lumi_guest_room_offered&&state.facts.lumi_sheltered&&result.activity==='rest') result={...result,location:'apartment_mira'};
   if (actor==='mira' && state.facts.lumi_guest_room_offered && state.facts.mira_visiting && !state.facts.mira_voluntarily_left && result.activity==='rest') {
@@ -106,6 +106,14 @@ export function readCharacterActivity(state,actor,beat=nextStoryBeat(state)) {
 export function readChannelAvailability(state,actor,channel,beat=nextStoryBeat(state)) {
   if (!['sms','knock'].includes(channel)) return 'unsupported';
   return readCharacterActivity(state,actor,beat)?.[channel]??'unsupported';
+}
+
+// Shared public-conversation eligibility. A projection in a room is not
+// permission to interrupt rest, a private routine, or a story appointment.
+const SOCIAL_ACTIVITIES = new Set(['coffee','explore','photography','visit']);
+export function canSocializeInRoom(state,actor,room,beat) {
+  const current=readCharacterActivity(state,actor,beat);
+  return current?.location===room&&SOCIAL_ACTIVITIES.has(current.activity);
 }
 
 export function getRoomNPCs(state,beat,roomId) {

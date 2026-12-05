@@ -1,11 +1,12 @@
 import { holdsRelationshipPair } from './relationship-pilot.js';
 import { getRoomNPCs,readCharacterActivity } from '../characters/presence.js';
-import { createConversation,appendTurn,readConversation } from './conversation-session.js';
+import { createConversation,appendTurn,readConversation,pauseConversation,resumeConversation,closeWaitingConversation } from './conversation-session.js';
 import { buildDialogueContext,resolveIntent } from './intent-resolver.js';
 import { recordEvent } from './social-memory.js';
 import { planListenerReaction } from './listener-reaction.js';
 
-const ROOM='apartment_living',JOIN_WINDOW=10;
+const ROOM='apartment_living',JOIN_WINDOW=10,CONTINUATION_WINDOW=60;
+export const KETTLE_TOPIC='kettle-sound';
 const atMinute=s=>(s.clock.day-1)*1440+s.clock.minutes;
 const same=(a,b)=>a.length===b.length&&b.every(x=>a.includes(x));
 const PAIRS=Object.freeze({'mira-lumi':['mira','lumi'],'roxy-lumi':['roxy','lumi'],'mira-roxy-lumi':['mira','roxy','lumi']});
@@ -32,24 +33,57 @@ const sourceFor=(state,id)=>{
 };
 export function readAmbientContinuation(state,id){
   const source=sourceFor(state,id);
-  const s=source&&state.conversations.find(c=>c.id===idFor(source)&&c.channel==='in_person'&&c.owner===null&&same(c.participants,source.participants));
+  const s=source&&state.conversations.find(c=>c.id===idFor(source)&&c.channel==='in_person'&&same(c.participants,source.participants));
   return s?readConversation(s,'milo'):null;
 }
 const CHOICES=Object.freeze({
   redirect:{id:'ambient.redirect',en:'What would you both like to do next?',ar:'تحبوا تعملوا إيه بعد كده؟'},
   listen:{id:'ambient.listen',en:'Keep listening / leave them to it',ar:'خليك مستمع وسيبهم يكملوا'},
+  compare:{id:'ambient.compare',en:'Ask what the kettle sounds like.',ar:'اسألهم عن صوت الغلّاية.'},
+  finish:{id:'ambient.finish',en:'“I’ll listen for it next time.”',ar:'«هركز مع صوتها المرة الجاية.»'},
+  leave:{id:'ambient.leave',en:'Let the conversation end here.',ar:'خلّي الحديث ينتهي هنا.'},
 });
+const kettleSessions=state=>state.conversations.filter(c=>c.channel==='in_person'&&c.topic===KETTLE_TOPIC&&c.id.startsWith('followup:ambient:mira-lumi:'));
+const liveKettle=(state,id)=>kettleSessions(state).find(c=>c.id==='followup:'+id&&c.owner==='milo');
+const expired=(state,s)=>atMinute(state)-s.history.at(-1).at>CONTINUATION_WINDOW;
+export function suspendAmbientContinuation(state) {
+  return kettleSessions(state).some(pauseConversation);
+}
+export function expireAmbientContinuations(state,beat) {
+  let changed=false;
+  for(const s of kettleSessions(state)) {
+    if(s.owner!==null&&(expired(state,s)||beat?.id!=='a2_3_luca_visit')) {
+      resumeConversation(s);
+      if(closeWaitingConversation(s,{at:atMinute(state),reason:'idle'}))changed=true;
+    }
+  }
+  return changed;
+}
+export function resumeAmbientContinuation(state,beat,id,actor) {
+  expireAmbientContinuations(state,beat);
+  const s=liveKettle(state,id);
+  if(!s?.paused)return false;
+  resumeConversation(s);
+  if(ambientContinuationOptions(state,beat,id,actor).length)return true;
+  pauseConversation(s);
+  return false;
+}
 export function ambientContinuationOptions(state,beat,id,actor=null){
   const s=sourceFor(state,id);
-  if(!s||(s.participants.includes('roxy')&&s.participants.includes('lumi')&&holdsRelationshipPair(state))||beat?.room===ROOM||actor&&!s.participants.includes(actor)||state.conversations.some(c=>c.id===idFor(s)))return [];
+  if(!s||state.storylets.active||(s.participants.includes('roxy')&&s.participants.includes('lumi')&&holdsRelationshipPair(state))||beat?.room===ROOM||actor&&!s.participants.includes(actor))return [];
+  const prior=state.conversations.find(c=>c.id===idFor(s));
+  const kettle=prior?.topic===KETTLE_TOPIC&&prior.owner==='milo'&&!prior.paused&&!expired(state,prior)&&beat?.id==='a2_3_luca_visit';
+  if(prior&&!kettle)return [];
   const elapsed=atMinute(state)-s.history.at(-1).at;
-  if(elapsed<0||elapsed>JOIN_WINDOW)return [];
+  if(elapsed<0||(!kettle&&elapsed>JOIN_WINDOW))return [];
   const pair=s.participants.filter(a=>a!=='milo');
   if(!same(getRoomNPCs(state,beat,ROOM).map(n=>n.id),pair)||
     pair.some(a=>['rest','sleep','meal','story-appointment'].includes(readCharacterActivity(state,a,beat)?.activity))||
-    state.conversations.some(c=>c.owner!==null&&!c.paused&&c.participants.some(a=>s.participants.includes(a))))return [];
+    state.conversations.some(c=>c!==prior&&c.channel==='in_person'&&c.owner!==null&&!c.paused&&c.participants.some(a=>s.participants.includes(a))))return [];
+  if(kettle)return [{...CHOICES.finish},{...CHOICES.leave}];
   if(s.topic==='shared-space')return [...DIRECTED.map(c=>({...c})),{...CHOICES.listen}];
   const [en,ar]=TOPICS[s.topic].comment;
+  if(s.topic==='small-sounds'&&beat?.id==='a2_3_luca_visit')return [{...CHOICES.compare},{...CHOICES.redirect},{...CHOICES.listen}];
   return [{id:'ambient.comment',en,ar},{...CHOICES.redirect},{...CHOICES.listen}];
 }
 const DIRECTED=[
@@ -109,12 +143,33 @@ function reply(state,s,catalog,addressee,nextOwner){
   const {selected}=resolveIntent(catalog,context,s.id+':'+s.history.length);
   return !!selected&&appendTurn(s,{id:s.id+':t'+s.history.length,actor:s.owner,addressee,contentId:selected.id,...selected.lines,at:atMinute(state)},nextOwner);
 }
+const kettleReply=(id,actor,en,ar,after,extra={})=>({id,speakers:[actor],channels:['in_person'],act:'answer',weight:1,
+  continuity:{topic:KETTLE_TOPIC,after},lines:{en,ar},...extra});
+const KETTLE_MIRA=kettleReply('ambient.kettle.mira','mira','Listen. There’s the click! That means the water’s ready.',
+  'اسمعوا. أهي التكّة! كده الميّه جاهزة.','ambient.compare');
+const KETTLE_LUMI=[
+  ['light','That little sound means we can make tea? I like that it tells us when it’s done.','الصوت الصغير ده معناه إننا نقدر نعمل شاي؟ حلو إنها بتقول لنا لما تخلص.'],
+  ['flicker','Oh, that was it? I’m glad I know what it is now.','آه، هي دي؟ كويس إني عرفت هي إيه دلوقتي.'],
+  ['fire','I heard the click. So that one means the water’s ready.','سمعت التكّة. يبقى دي معناها إن الميّه جاهزة.'],
+].map(([facet,en,ar])=>kettleReply('ambient.kettle.lumi.'+facet,'lumi',en,ar,KETTLE_MIRA.id,{facets:[facet]}));
+
+function startKettle(state,source,choice) {
+  const s=createConversation({id:idFor(source),channel:'in_person',topic:KETTLE_TOPIC,participants:source.participants,owner:'milo'});
+  if(!s||!appendTurn(s,{id:s.id+':t0',actor:'milo',addressee:null,contentId:choice.id,en:choice.en,ar:choice.ar,at:atMinute(state)},'mira')||
+    !reply(state,s,[KETTLE_MIRA],null,'lumi')||!reply(state,s,KETTLE_LUMI,null,'milo'))return false;
+  return commitFollowup(state,s);
+}
 // A new bounded continuation, never a mutation or reopening of historical speech.
 // No response to "listen" is recorded, and no additional stat reward is granted.
 export function chooseAmbientContinuation(state,beat,id,choiceId,actor=null){
   const choice=ambientContinuationOptions(state,beat,id,actor).find(c=>c.id===choiceId);
   if(!choice||choice.id==='ambient.listen')return false;
   const source=sourceFor(state,id);
+  if(choiceId==='ambient.compare')return startKettle(state,source,choice);
+  const ongoing=liveKettle(state,id);
+  if(choiceId==='ambient.leave')return closeWaitingConversation(ongoing,{at:atMinute(state),reason:'player-deferred'});
+  if(choiceId==='ambient.finish')return appendTurn(ongoing,{id:ongoing.id+':t3',actor:'milo',addressee:null,
+    contentId:choice.id,en:choice.en,ar:choice.ar,at:atMinute(state)},null);
   if(choice.target)return directedReply(state,source,choice);
   const first=source.history[0].actor,redirect=choiceId==='ambient.redirect';
   const mode=redirect?'redirect':'comment',topic=redirect?'next-activity':source.topic;
