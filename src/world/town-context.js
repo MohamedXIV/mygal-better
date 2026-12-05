@@ -17,7 +17,11 @@ const TV_CHANNELS = [
   { ch: 3, en: 'Ch.3 — Late-Night Sci-Fi Classics', ar: 'قناة 3 — كلاسيكيات الخيال العلمي' },
 ];
 
+const GARDEN_RAIN = { id: 'rain', icon: '🌧️', en: 'Rain', ar: 'مطر' };
+
 export function getTodayWeather(state) {
+  const arrivalDay = state.narrative.lumiArrivalDay;
+  if (arrivalDay === 0 || arrivalDay === state.clock.day) return GARDEN_RAIN;
   return WEATHER_CYCLE[(Math.max(1, state.clock.day) - 1) % WEATHER_CYCLE.length];
 }
 export function getTodayNewspaper(state) {

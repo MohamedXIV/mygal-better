@@ -11,6 +11,8 @@ VAR lumi_stability = 72
 VAR mood = 75
 VAR hunger = 82
 VAR rest = 88
+VAR milo_knows_alien = false
+VAR lumi_familiar = false
 VAR lumi_sheltered = false
 VAR lumi_house_rules_done = false
 VAR mira_visited = false
@@ -30,9 +32,9 @@ VAR fire_escalated_mira = false
 VAR over_appeased_lumi = false
 VAR roxy_affection = 65
 VAR roxy_trust = 60
-VAR lumi_affection = 40
-VAR lumi_trust = 40
-VAR lumi_comfort = 45
+VAR lumi_affection = 0
+VAR lumi_trust = 20
+VAR lumi_comfort = 20
 VAR roxy_lumi_rapport = 20
 VAR mem_overslept = false
 VAR mem_overslept_roxy_date = false
@@ -52,7 +54,7 @@ VAR mem_freelance_great = false
 
 === a1_1_ordinary_day ===
 # speaker:narrator # music:home
-يتسلل ضوء الصباح الدافئ فوق سجادة غرفة المعيشة. شقتك فوضوية قليلًا، دافئة جدًا، ومكانك الخاص بالكامل.
+المطر بينقّر على شباك غرفة المعيشة. شقتك فوضوية قليلًا، دافئة جدًا، ومكانك الخاص بالكامل.
 # speaker:milo # expr:smiling
 القهوة جاهزة، والإيجار مستحق خلال أيام، وروكسي ما زالت في رحلتها. بصراحة؟ صباح ثلاثاء لطيف—طالما تذكرتُ أن آكل وأكسب بعض المال.
 # speaker:narrator # sfx:phone
@@ -72,73 +74,87 @@ VAR mem_freelance_great = false
 # speaker:narrator
 تصل رسالة من لوكا: «قهوة في المقهى لاحقًا؟ بالمناسبة، مطعم الوجبات السريعة في الشارع ما زال يطلب نوبات سريعة لو احتجت مال الإيجار.»
 # speaker:milo # expr:neutral # effect:complete:a1_1_ordinary_day
-حسنًا. راقب الأكل والشرب والراحة والمزاج—ثم افتح باب الشقة حين يحل المساء.
+هطلّ على الحديقة الأمامية قبل ما أخرج. المطر شكله شديد.
 -> END
 
 === a1_2_lumi_arrival ===
-# speaker:narrator # music:lumi_light # sfx:door
-يُسمع طرق خفيف ومتردد على باب الشقة. تقف في ضوء الممر شابة قصيرة القامة ترتدي كنزة كريمية واسعة، وتبدو تائهة تمامًا.
+# speaker:narrator # music:lumi_light
+المطر بيخبط على بوابة الحديقة الأمامية. ست في سنك تقريبًا واقفة جوّه البوابة، بترتعش ومعطفها غرقان. ترجع خطوة لما تخرج من البيت.
+# speaker:milo # expr:concerned
+إنتِ اتعورتي؟ ممكن تقفي تحت السقف هنا لو حابة.
 # speaker:lumi_light # expr:nervous
-عفوًا... هل هذا مكان آمن للراحة؟ الأضواء في الخارج كانت صاخبة جدًا، و—أوه، أنت طويل جدًا.
-# speaker:milo # expr:surprised
-أه—مرحبًا؟ هل أنتِ بخير؟ هل تحتاجين الاتصال بأحد؟ لحظة... هل أذناكِ—
-# speaker:lumi_light # expr:shy
-آه! نسيت لومي إخفاءهما جيدًا. أرجوك لا تصرخ. البشر يصرخون عندما لا تطابق الأشكال توقعاتهم.
-# speaker:milo # expr:surprised
-انتظري لحظة. «البشر»؟ هل قلتِ «البشر» كأنكِ... لستِ منهم؟
-# speaker:lumi_light # expr:apologetic # sfx:lumi_flicker
-لنصف ثانية، يلمع بريق ذهبي خافت في عينيها البنفسجيتين، ويتموج الهواء حول شعرها—ثم يعود كل شيء إلى دفئه الهادئ.
-# speaker:lumi_light # expr:reflective # effect:fact:lumi_sheltered:true # effect:fact:milo_knows_alien:true
-أنا مسافرة بالغة من مكان بعيد جدًا. فصيلتي تتغذى عادةً على افتتان البشر ورغبتهم، لكنني خفضتُ قدراتي بإرادتي لأعيش حياة لطيفة وهادئة. اسمي لومي.
-* [رحّب بها بدفء: «تفضلي بالدخول يا لومي. لنعدّ لكِ كوب شاي أولًا.»]
-  # speaker:milo # expr:smiling # effect:rel:lumi:trust:+10 # effect:rel:lumi:comfort:+10 # effect:lumi_stability:+10
-  # speaker:lumi_light # expr:delighted
-  شاي؟ أوراق دافئة في الماء؟ لومي ستحب ذلك كثيرًا. شكرًا لك يا ميلو.
-* [كن حذرًا ولطيفًا: «يمكنك البقاء الليلة، لكننا نحتاج إلى قواعد واضحة للمنزل.»]
-  # speaker:milo # expr:concerned # effect:rel:lumi:trust:+5 # effect:rel:lumi:comfort:+4
-  # speaker:lumi_light # expr:neutral
-  قواعد المنزل تبدو منطقية جدًا. تعدكِ لومي ألّا تكسر أثاثك أو قوانين الفيزياء المحلية.
--
-# speaker:lumi_light # expr:reflective
-تلاحظ لومي المستطيل المضيء على الطاولة. «عندما سألتني إن كنت بحاجة إلى الاتصال بأحد... هل هذا ما تستخدمه لذلك؟»
+أنا كويسة. افتكرت إن البوابة معناها إني أستنى هنا. أنا واقفة في السكة؟
 # speaker:milo # expr:neutral
-هذا هاتف. أستطيع التحدث مع شخص غير موجود هنا.
+لأ. أنا ميلو. تحبي أكلم لك حد؟
 # speaker:lumi_light # expr:shy
-حتى لو كان بعيدًا؟ لكن... كيف يتسع له هذا الشيء؟ أوه. أمام لومي الكثير لتتعلمه.
-# speaker:narrator # effect:complete:a1_2_lumi_arrival # effect:advance_time
-بينما حبيبتك الحقيقية روكسي مسافرة، أصبحتَ تؤوي ضيفة فضائية في شقتك. هي ليست قريبتك وليست حبيبتك—هي ببساطة لومي.
+لومي. ولأ، من فضلك. مفيش حد قريب كفاية أنادي عليه.
+* [اعرض عليها فوطة ومكان دافي.]
+  # speaker:milo # expr:smiling
+  ممكن تدخلي تنشّفي هدومك. أعمل لك شاي لو حابة.
+  # speaker:lumi_light # expr:shy # effect:rel:lumi:comfort:+4
+  الفوطة تكفي. ممكن تسيبها جنب الباب؟
+* [اعرض عليها تدخل وسيب لها فرصة تقرر.]
+  # speaker:milo # expr:neutral
+  اتفضلي لو حابة. هسيب الباب مفتوح وهدخل أديكي فرصة تاخدي راحتك.
+  # speaker:lumi_light # expr:reflective # effect:rel:lumi:trust:+4
+  شكرًا. اديني لحظة بس، من فضلك.
+-
+# speaker:narrator # effect:fact:lumi_sheltered:true # effect:complete:a1_2_lumi_arrival
+تدخل تفضّي مكان جنب الدفاية. بعد شوية تسمعها وهي بتدخل وبتقلع الجزمة.
 -> END
 
 === a1_3_house_rules ===
 # speaker:narrator # music:home
-في صباح اليوم التالي، تجلس لومي متربعة على الأريكة، تتأمل جهاز التحكم بالتلفاز كأنه معاهدة دبلوماسية.
+في غرفة المعيشة، لومي حطّت الفوطة المبلولة على الكرسي عشان المية ما توصلش للمخدة. برنامج خبز شغّال بصوت واطي.
 # speaker:lumi_light # expr:curious
-ميلو، لماذا يتجادل الأشخاص الصغار داخل هذا الصندوق الزجاجي حول خبز الكعك؟ هل يُتوّج الفائز حاكمًا للحي؟
+اللي بيكسب بيتوّجوه حاكم الحي، ولا بس بياخد الكيكة؟
 # speaker:milo # expr:amused
-لا، التلفزيون البشري يقوم فقط على الدراما والزبدة. اسمعي—علينا تنظيم النوم والطعام وكيف تبقين مرتاحة هنا.
+كاس صغير في العادة. ممكن تنامي على الكنبة الليلة. أوضتي فوق، والأوضة التانية بتاعة أختي ميرا. خلينا نسيبها زي ما سابتها.
+# speaker:lumi_light # expr:reflective
+ماشي. لما سألتني تكلم لي حد، كنت تقصد بالجهاز الصغير ده؟
+# speaker:milo # expr:neutral
+أيوه، ده تليفوني. تقدر تكلم حد حتى لو بعيد عنك.
 # speaker:lumi_light # expr:shy
-لومي تحب الأريكة! لكن... هناك شرط مهم يجب أن تعرفه.
-# speaker:lumi_light # expr:flicker # sfx:lumi_flicker # effect:lumi_state:flicker
-تستقيم جلستها قليلًا. تلمع عيناها ببريق ذهبي دافئ، ويصبح صوتها واثقًا وحادّ الذكاء.
-# speaker:lumi_fire # expr:composed
-البقاء في وضع «لايت» يحتاج كبحًا مستمرًا؛ تحتاج للدفء والأمان والاهتمام الصادق منك لتبقيني في الخلف. لو أهملتها طويلًا، سأخرج أنا لأحصل على ما أحتاجه من دائرة الأشخاص حولك بدلًا منك.
-# speaker:milo # expr:surprised
-لحظة—ماذا تقصدين بـ«أحصل على ما أحتاجه»؟!
-# speaker:lumi_light # expr:apologetic # effect:lumi_state:light
-يتلاشى البريق الذهبي فتضم كمّي كنزتها بخجل.
-# speaker:lumi_light # expr:nervous
-أحيانًا تسميها لومي «لومي السيئة». ليست شريرة، لكنها أجرأ وأشد جوعًا للاهتمام. اقضِ وقتًا مع لومي—اطبخ، تحدث، أو شاركها الشاي—لتبقى لايت قوية.
-* [طمئنها بصدق: «اتفقنا يا لومي. لن أتركك وحيدة هنا—سنوازن كل شيء.»]
-  # speaker:milo # expr:smiling # effect:rel:lumi:trust:+8 # effect:rel:lumi:affection:+6 # effect:lumi_stability:+8
-  # speaker:lumi_light # expr:delighted
-  التنفس بقربك سهل جدًا يا ميلو.
-* [عِدها بتدليلها بالكامل خوفًا من فاير: «أي شيء تريدينه—مواعيد، هدايا، سناكس—فقط أبقي فاير بعيدة!»]
-  # speaker:milo # expr:embarrassed # effect:fact:over_appeased_lumi:true # effect:rel:lumi:comfort:+10 # effect:lumi_stability:+6
-  # speaker:lumi_light # expr:curious
-  أوه! ستفعل *أي شيء* تطلبه لومي؟ ...لحظة، لماذا ضحكت فاير في خلفية ذهني للتو؟
+إزاي بيساعهم جوّه؟ ...مش لازم تورّيني. ممكن تقول لي الحمّام فين بدل كده؟
+* [ورّيها مكان الحاجات وسيبها تستريح.]
+  # speaker:milo # expr:smiling # effect:rel:lumi:comfort:+6
+  الحمّام من الباب ده. هورّيكي مكان الفوط النظيفة وبعدين أسيبك على راحتك.
+* [اتفقوا تخبطوا قبل ما تدخلوا على بعض.]
+  # speaker:milo # expr:neutral # effect:rel:lumi:trust:+8
+  الحمّام من الباب ده. ولو واحد فينا احتاج التاني، خلينا نخبط الأول.
 -
-# speaker:narrator # effect:fact:lumi_house_rules_done:true # effect:complete:a1_3_house_rules # effect:set_act:2 # effect:advance_time
-انتهى الفصل الأول. حافظ على استقرار لومي العاطفي—وإلا ستبدأ فاير لومي بتدبير خططها الخاصة في المدينة.
+# speaker:narrator # effect:fact:lumi_house_rules_done:true # effect:complete:a1_3_house_rules
+تحط الريموت جنب الفوطة، بالضبط في نفس المكان اللي لقته فيه. وإنت بتوطّي نور الأباجورة، يخيل لك إنك شفت لمعة دهبي في عينيها.
+-> END
+
+=== a1_4_private_reveal ===
+# speaker:narrator # music:lumi_light
+في يوم تاني، تلاقي كوبين في غرفة المعيشة. لومي تلفّ واحد منهم عشان المقبض يبقى ناحيتك.
+# speaker:lumi_light # expr:reflective
+شفتك عملت كده المرة اللي فاتت. ممكن نتكلم شوية هنا؟ لوحدنا.
+# speaker:milo # expr:neutral
+طبعًا. فيه إيه؟
+# speaker:lumi_light # expr:flicker # sfx:lumi_flicker # effect:lumi_state:flicker # effect:set_belief:milo:knows_alien:true
+لما لقيتني، سيبتك تفتكر إني جاية من مكان قريب. أنا جيت من أبعد من كده. أنا مش من الأرض.
+# speaker:narrator
+تبعد شعرها عن وشّها. يظهر قرنا استشعار رفيعان بيلمعوا دهبي. تعرف اللمعة اللي شفتها جنب الأباجورة.
+# speaker:lumi_fire # expr:composed # effect:lumi_state:fire
+بعض اللي زيي بيتغذّوا على الانبهار والرغبة. أنا بتعلّم أعيش بشكل مختلف. لايت وفاير اسمين لطريقتي في الإحساس والكلام، بس في الحالتين أنا اللي باختار.
+# speaker:lumi_light # expr:reflective # effect:lumi_state:light
+أفضل أقول للناس بنفسي. قلت إن لوكا أقرب صاحب ليك. لو احتجت مساعدته، ممكن تقوله وإنتوا لوحدكم. خلي الكلام بينكم.
+* [اشكرها على ثقتها واسألها محتاجة إيه.]
+  # speaker:milo # expr:concerned # effect:rel:lumi:trust:+8 # effect:lumi_stability:+8
+  شكرًا إنك قلتي لي. إيه اللي يخلي قعدتك هنا أسهل؟
+  # speaker:lumi_light # expr:shy
+  ساعات شاي، وساعات أقعد لوحدي. هقولك أنا محتاجة إيه وقتها.
+* [اعرض عليها أي حاجة في مقابل إنها تخبّي فاير.]
+  # speaker:milo # expr:embarrassed # effect:fact:over_appeased_lumi:true
+  أقدر أجيب لك أي حاجة تحبيها. بس من فضلك، ما تعمليش كده قدام حد.
+  # speaker:lumi_light # expr:reflective
+  هاخد بالي يا ميلو. بس ما أحبش توعدني بحاجة عشان خايف مني.
+-
+# speaker:narrator # effect:complete:a1_4_private_reveal # effect:set_act:2
+تسيبوا الشاي يبرد بينكم. لسه فيه أسئلة كتير، بس دلوقتي تقدر تشربه في هدوء.
 -> END
 
 // =========================================================================
@@ -151,7 +167,7 @@ VAR mem_freelance_great = false
 # speaker:mira # expr:excited
 مفاجأة! عطلة الصيف بعد التخرج تعني أنني سأقيم عند أخي المفضل لعدة أيام—لحظة واحدة!
 # speaker:narrator
-تتوقف ميرا فجأة قرب طاولة القهوة، وتتسع عيناها وهي ترى لومي متكورة في كنزتك الواسعة على الأريكة.
+تتوقف ميرا فجأة قرب طاولة القهوة، وتتسع عيناها وهي ترى لومي متكورة في كنزة جافة على الأريكة.
 # speaker:mira # expr:mischievous
 يا إلهي! توقف كل شيء يا ميلو موريتي! هل انفصلتَ عن روكسي؟! لأن هذه اللطيفة إذا كانت حبيبتك الجديدة، فأنا أرفع تقييمي لذوقك فورًا!
 # speaker:milo # expr:embarrassed # effect:set_belief:mira:lumi_relation:new_girlfriend # effect:fact:mira_visited:true
@@ -162,10 +178,13 @@ VAR mem_freelance_great = false
   أوه! حقًا؟ ما زلتَ مع روكسي؟ حسنًا، شكرًا لأنك لم تتركني أسبب إحراجًا. أهلًا يا لومي! أنا ميرا!
   # speaker:lumi_light # expr:delighted
   مرحبًا يا ميرا! طاقتك مشرقة جدًا.
-* [ثق بميرا وأخبرها الحقيقة: «اجلسي يا ميرا. هي ليست حبيبتي... بل هي ليست من كوكب الأرض.»]
-  # speaker:milo # expr:concerned # effect:set_belief:mira:lumi_relation:alien_friend # effect:set_belief:mira:girlfriend_corrected:true # effect:set_belief:mira:knows_alien:true # effect:rel:mira:trust:+12 # effect:rel:lumi:trust:+6 # effect:lumi_stability:+8
-  # speaker:lumi_light # expr:flicker # sfx:lumi_flicker
-  تسمح لومي لقرني استشعارها الذهبيين بالوميض لثانيتين. تبتسم ميرا من الأذن إلى الأذن.
+* [صحّح سوء الفهم وسيب لومي تختار هتقول إيه.]
+  # speaker:milo # expr:concerned
+  إحنا مش مرتبطين. هي ضيفتنا. لومي، تحبي تعرفيها بنفسك؟
+  # speaker:lumi_light # expr:flicker # sfx:lumi_flicker # effect:set_belief:mira:lumi_relation:alien_friend # effect:set_belief:mira:girlfriend_corrected:true # effect:set_belief:mira:knows_alien:true # effect:rel:mira:trust:+12 # effect:rel:lumi:trust:+6 # effect:lumi_stability:+8
+  أنا لومي. وفي حاجة تانية أحب أقولها بنفسي. أنا ما كبرتش على الأرض. بصّي لو حابة.
+  # speaker:narrator
+  ترفع لومي شعرها لحظة كفاية عشان ميرا تشوف.
   # speaker:mira # expr:excited
   مستحيل! فضائية حقيقية في غرفة معيشة ميلو؟! سركِ في بئر—وسأخذكِ فورًا لتجربة الوافل المثلج!
 * [ماطل بارتباك: «الموضوع معقد يا ميرا! سأشرح لكِ لاحقًا، أعدكِ!»]
@@ -173,15 +192,18 @@ VAR mem_freelance_great = false
   # speaker:mira # expr:mischievous
   «معقد» بلغة ميلو تعني «أنا في ورطة». حسنًا، سأصادق حبيبتك الجديدة الغامضة!
 -
-# speaker:narrator # effect:complete:a2_1_mira_arrival # effect:advance_time
-تضع ميرا حقيبتها في المدخل وتسحب لومي نحو المطبخ.
+# speaker:narrator
+تحط ميرا شنطتها جنب الباب وتسأل لومي لو تحب تيجي معاها المطبخ.
+# speaker:mira # expr:cheerful
+لو محتاجة سرير، ممكن تستخدمي أوضتي فوق. أنا هنام على الكنبة وأنا هنا. بس خلي بالك، باب الدولاب بيعلق.
+# effect:fact:lumi_guest_room_offered:true # effect:complete:a2_1_mira_arrival # effect:advance_time
 -> END
 
 === a2_2_mira_lumi_friendship ===
 # speaker:narrator # music:park
 تتسلل شمس العصر بين أشجار الحديقة. أقنعت ميرا لومي بتجربة الكرواسون وتقييم كل كلب يمر أمام المقعد.
 # speaker:mira # expr:cheerful
-أرأيتِ؟ الأرض ليست مجرد إيجار وامتحانات! إنها مخبوزات دافئة وكلاب ذهبية لطيفة.
+شايفة؟ ألدر بروك مش كلها إيجار وامتحانات! إنها مخبوزات دافئة وكلاب ذهبية لطيفة.
 # speaker:lumi_light # expr:delighted
 الكلب الأصفر نظر إلى لومي وهزّ نصفه الخلفي بالكامل! ميرا، صداقتكِ دافئة جدًا.
 {lumi_stability < 45:
@@ -210,7 +232,7 @@ VAR mem_freelance_great = false
 # speaker:narrator # music:cafe
 في مقهى الحي، يدفع لوكا كوب إسبريسو نحوك، ويتأملك بهدوء الصديق المقرب منذ أربع سنوات.
 # speaker:luca # expr:amused
-تفقدتَ هاتفك ست مرات في عشر دقائق يا ميلو. وعندما مررتُ ببنايتك أمس، رأيت فتاة شقراء لم أرها من قبل تسقي نباتاتك.
+بصّيت على تليفونك ست مرات في عشر دقايق يا ميلو. قابلت ميرا من شوية. قالت لي إن عندك ضيفة لسه بتتعرّف على المدينة.
 {lumi_stability < 45:
   # speaker:narrator # music:lumi_fire
   لحظة—لماذا يبدو لوكا شاردًا وهو يتأمل ملاحظة صغيرة مائلة للذهبي بجانب كوبه؟
@@ -219,8 +241,9 @@ VAR mem_freelance_great = false
   # speaker:milo # expr:surprised
   مهلًا يا لوكا—توقف! لازم تكون حذرًا جدًا معها لما تكون في المزاج ده!
 }
-* [صارح لوكا بالحقيقة الفضائية: «ستظن أنني فقدت عقلي، لكن لومي ليست بشرية.»]
+* {milo_knows_alien} [اتكلّم مع لوكا على انفراد، زي ما لومي سمحت لك.]
   # speaker:milo # expr:concerned # effect:set_belief:luca:lumi_relation:known_alien # effect:set_belief:luca:knows_alien:true # effect:rel:luca:trust:+12
+  لومي قالت ممكن أقول لك لو احتجت مساعدة. الكلام بيني وبينك: هي مش من الأرض.
   # speaker:luca # expr:surprised
   ...انتظر. أنت جاد تمامًا. حسنًا، خذ نفسًا. أنا في صفك يا ميلو، لكن لا تتوقع أن تصدق روكسي قصة ضعيفة.
 * [أبقِ الأمر عامًا: «إنها صديقة في ظرف صعب. فقط ثق بي لعدة أيام يا لوكا.»]
@@ -242,13 +265,13 @@ VAR mem_freelance_great = false
 # speaker:mira # expr:cheerful
 ميلو! اتخذت قرارًا: سأعود لبيت أمي لفترة! شعرت بالملل، اشتقت لسريري، وأمي وعدتني باللازانيا الليلة.
 # speaker:milo # expr:surprised
-بالأمس قلتِ إنكِ تريدين البقاء أسبوعًا آخر!
+افتكرت إنك عايزة تقعدي أكتر!
 # speaker:mira # expr:mischievous
-ذلك كان بالأمس! حاول مواكبة التطورات يا عجوز.
+غيّرت رأيي! حاول تواكب التطوّرات يا عجوز.
 # speaker:lumi_light # expr:apologetic
 لكن ميرا كانت سعيدة هنا. هل فعلت لومي شيئًا خاطئًا؟
 # speaker:mira # expr:sincere
-تعانق ميرا لومي بحرارة: «لا يا لطيفة! يمكنني أن أحب البقاء هنا وأرغب في الذهاب لمكان آخر في الوقت نفسه. سأراسلكِ دائمًا!»
+تمد ميرا دراعها ولومي تقرّب وتحضنها. «إنتِ ما عملتيش حاجة غلط. ممكن أحب القعدة هنا وبرضه أبقى عايزة أروّح. هازورك. وكمّلي قعدة في الأوضة، ماشي؟»
 # speaker:lumi_light # expr:reflective
 ...أوه. مسموح للبشر أن يغادروا دون أن يتوقفوا عن الاهتمام؟
 # speaker:milo # expr:smiling # sfx:door # effect:fact:mira_visiting:false # effect:fact:mira_voluntarily_left:true # effect:complete:a2_4_mira_leaves # effect:set_pov:mira # effect:advance_time
@@ -261,7 +284,7 @@ VAR mem_freelance_great = false
 
 === mira_interlude_1 ===
 # speaker:narrator # music:mira
-[أنت تلعب الآن بشخصية ميرا موريتي] بعد يومين من عودتكِ لبيت أمكِ، تستمتعين بعطلة الصيف في مقهى الحي حين يدخل لوكا مصادفة.
+[أنت تلعب الآن بشخصية ميرا موريتي] بعد عودتكِ لبيت أمكِ، تستمتعين بعطلة الصيف في مقهى الحي حين يدخل لوكا مصادفة.
 # speaker:luca # expr:calm
 أوه—أهلًا يا ميرا. لم أتوقع رؤيتك في هذا الجانب من المدينة. ما زلتِ تحتفلين بالنجاة من الثانوية؟
 # speaker:mira # expr:cheerful
@@ -293,9 +316,9 @@ VAR mem_freelance_great = false
 # speaker:roxy # expr:affectionate
 أهلًا يا ميلو. هل نجوتَ في غيابي، أم احترق المطبخ؟
 # speaker:narrator
-ثم ينزلق بصر روكسي إلى الأريكة حيث تجلس لومي بكنزتك الواسعة فوق كوب شاي.
+ثم ينزلق بصر روكسي إلى الأريكة حيث تجلس لومي بكنزتها الواسعة فوق كوب شاي.
 # speaker:roxy # expr:suspicious
-...ميلو. مَن الجالسة على أريكتنا بكنزتك؟
+...ميلو. مَن الجالسة على أريكتنا بالكنزة دي؟
 # speaker:milo # expr:embarrassed
 أه—روكسي، هذه لومي! إنها... ابنة عمي. تزورنا من الخارج. مؤقتًا!
 # speaker:roxy # expr:annoyed # effect:fact:roxy_away:false # effect:fact:roxy_returned:true # effect:set_belief:roxy:lumi_relation:overseas_cousin
@@ -315,7 +338,7 @@ VAR mem_freelance_great = false
 
 === a3_2_same_couch ===
 # speaker:narrator # music:home
-بعد يومين، تخرج من المطبخ لتجد روكسي ولومي معًا على الأريكة وبينهما مجلة أزياء.
+تخرج من المطبخ لتجد روكسي ولومي معًا على الأريكة وبينهما مجلة أزياء.
 {lumi_stability < 45:
   # speaker:lumi_fire # expr:playful # music:lumi_fire # effect:lumi_state:fire # effect:fact:fire_escalated_roxy:true
   لحظة—عينا لومي تلمعان بالذهب! تميل فاير لومي نحو روكسي بثقة آسرة: «أتعلمين يا روكسان؟ ميلو يضيع وقته في التوتر. أنتِ تستحقين شخصًا يقدّر كم أنتِ مبهرة فعلًا.»
@@ -390,8 +413,11 @@ VAR mem_freelance_great = false
   # speaker:luca # expr:serious
   يدخل لوكا من المدخل ومعه البقالة: «كفى تأجيلًا يا ميلو. روكسي تستحق القصة الحقيقية، وسأشهد معك.»
 }
-* [اعترف لروكسي بالكامل: «لومي ليست ابنة عمي وليست خيانة. هي فضائية حقيقية—وما رأيتِه بالأمس كان حقيقيًا.»]
-  # speaker:milo # expr:protective # effect:set_belief:roxy:knows_alien:true # effect:set_belief:roxy:lumi_relation:known_alien # effect:rel:roxy:trust:+14 # effect:rel:roxy:suspicion:-15 # effect:rel:lumi:trust:+8
+* [اعترف بالكذبة وسيب لومي تتكلم عن نفسها.]
+  # speaker:milo # expr:protective
+  كذبت لما قلت إنها بنت عمي. أنا ولومي مش مرتبطين من وراكي. اللي شفتيه حقيقي، بس الحكاية حكايتها.
+  # speaker:lumi_light # expr:reflective # effect:set_belief:roxy:knows_alien:true # effect:set_belief:roxy:lumi_relation:known_alien # effect:rel:roxy:trust:+14 # effect:rel:roxy:suspicion:-15 # effect:rel:lumi:trust:+8
+  أنا هقولك يا روكسي. أنا مش من الأرض. خبّيت ده عشان ما كنتش عارفة هتتقبّليه إزاي.
   # speaker:roxy # expr:surprised
   ...فضائية. كنت أغار من كائن فضائي متغير الشكل يحب شاي البابونج؟!
   # speaker:roxy # expr:tired
@@ -468,7 +494,7 @@ VAR mem_freelance_great = false
 # speaker:lumi_light # expr:reflective
 ميلو... في عالمي الرغبة بسيطة مثل الجاذبية. هنا يفصل البشر بين أن تريد أحدًا وبين أن تثق به وتختاره كل صباح.
 # speaker:lumi_fire # expr:gentle # effect:lumi_state:fire
-تلتقي عينا فاير الذهبيتان بعينيك بصدق هادئ: «ربما لا نحتاج لتصنيف علمي نهائي إن كنا واحدًا أم اثنين.»
+عينا لومي تلمعان بلون العنبر. «لما بتكلّم كده، الناس بتتصرف كأن حد تاني دخل الأوضة. أنا فاكرة كل كلمة في الحالتين.»
 # speaker:milo # expr:smiling
 هادئة أم جريئة... أنتِ لومي.
 # speaker:lumi_light # expr:delighted # effect:lumi_state:light # effect:rel:lumi:affection:+10 # effect:rel:lumi:trust:+10
@@ -494,7 +520,7 @@ VAR mem_freelance_great = false
 }
 {not roxy_knows_alien:
   # speaker:lumi_fire # expr:composed # effect:set_belief:roxy:knows_alien:true # effect:set_belief:roxy:lumi_relation:known_alien
-  تسمح لومي لقرني استشعارها الذهبيين بالظهور بهدوء في ضوء الشمس ثم تعود إلى لايت.
+  «أنا من عالم تاني يا روكسي.» تسيب لومي قرني استشعارها يلمعوا في الشمس. «كان المفروض أقولك بنفسي من بدري.»
   # speaker:roxy # expr:surprised
   ...حسنًا. رؤية ذلك في وضح النهار تحسم جدل «ابنة العم» نهائيًا.
 }
@@ -504,11 +530,11 @@ VAR mem_freelance_great = false
 مهما كان اختيارنا، تريد لومي أن يكون اختيارًا حرًا للجميع—لا غريزة ولا خوفًا.
 * [اختر روكسي: «روكسي، أريد أن نبني علاقتنا بصدق حقيقي. ولومي لها دائمًا بيت معنا.»]
   -> ending_roxy
-* [اختر لومي: «روكسي، تستحقين قلبًا غير متردد. قلبي مع لومي—إن اختارتني بحرية.»]
+* {lumi_familiar} [اختر لومي: «روكسي، تستحقين قلبًا غير متردد. قلبي مع لومي—إن اختارتني بحرية.»]
   -> ending_lumi
 * [اختر العائلة المختارة والصداقة: «بلا ضغط رومانسي—صداقة صادقة وبيت تنتمي إليه لومي.»]
   -> ending_chosen_family
-* {roxy_lumi_rapport >= 30 and roxy_trust >= 55 and lumi_trust >= 50} [اختر الثلاثة معًا (العلاقة الثلاثية التوافقية): «ماذا لو اخترنا ثلاثتنا الأريكة نفسها بحرية؟»]
+* {lumi_familiar and roxy_lumi_rapport >= 30 and roxy_trust >= 55 and lumi_trust >= 50} [اختر الثلاثة معًا (العلاقة الثلاثية التوافقية): «ماذا لو اخترنا ثلاثتنا الأريكة نفسها بحرية؟»]
   -> ending_triad
 * {fire_escalated_luca} [شاهد سيطرة فاير لومي: الحق بلوكا إلى المحطة]
   -> ending_fire_luca
@@ -535,11 +561,11 @@ VAR mem_freelance_great = false
 -> END
 
 === ending_lumi ===
-# speaker:roxy # expr:tired # music:lumi_light # effect:unlock_ending:lumi_romance # effect:complete:a4_3_resolution
+# speaker:roxy # expr:tired # music:lumi_light
 تومئ روكسي بشجاعة وهدوء: «هذا مؤلم يا ميلو، لكن شكرًا لاحترامك لي وقول الحقيقة. اعتني به يا لومي.»
 # speaker:lumi_light # expr:delighted
 عند نافذة الغروب، تمسك لومي يدك بثبات: «ليست جاذبية وليست غريزة. أنا لومي—وأنا أختارك يا ميلو.»
-# speaker:milo # expr:smiling
+# speaker:milo # expr:smiling # effect:unlock_ending:lumi_romance # effect:complete:a4_3_resolution
 النهاية 2/8 مفتوحة: اختيار الجاذبية (مسار لومي).
 -> END
 
@@ -553,13 +579,13 @@ VAR mem_freelance_great = false
 -> END
 
 === ending_triad ===
-# speaker:roxy # expr:affectionate # music:home # effect:unlock_ending:consensual_triad # effect:complete:a4_3_resolution
+# speaker:roxy # expr:affectionate # music:home
 تحمر وجنتا روكسي خلف ابتسامتها الواثقة: «لا أريد الاختيار بين بقائي معك يا ميلو وبقاء لومي قريبة منّا.»
 # speaker:lumi_fire # expr:gentle # effect:lumi_state:fire
 «إذن لا تختاري—بشرط واحد: صدق تام، حدود واضحة، ولا يُترك أحد خارج الدائرة.»
 # speaker:lumi_light # expr:delighted # effect:lumi_state:light
 ثلاثة أكواب على الطاولة، وغروب دافئ فوق المدينة، وثلاثة أشخاص اختاروا الأريكة نفسها بحرية.
-# speaker:milo # expr:smiling
+# speaker:milo # expr:smiling # effect:unlock_ending:consensual_triad # effect:complete:a4_3_resolution
 النهاية 4/8 مفتوحة: عوالم مختلفة، الأريكة نفسها (الثلاثي التوافقي).
 -> END
 
@@ -575,6 +601,10 @@ VAR mem_freelance_great = false
 === ending_fire_roxy ===
 # speaker:lumi_fire # expr:incisive # music:lumi_fire # effect:lumi_state:fire # effect:unlock_ending:fire_roxy # effect:complete:a4_3_resolution
 يصلك إشعار بصورة سيلفي من صالة المطار: فاير لومي بنظارة شمسية، وبجانبها روكسي تبتسم بانتصار ومعهما تذكرتا سفر!
+{not roxy_knows_alien:
+  # speaker:roxy # expr:surprised # effect:set_belief:roxy:knows_alien:true # effect:set_belief:roxy:lumi_relation:known_alien
+  (رسالة) «لومي قالت لي هي منين. كلامها كان أوضح بكتير من كلامك.»
+}
 # speaker:roxy # expr:teasing
 (رسالة) «كذبتَ عليّ بقصة ابنة العم يا ميلو، لذلك استعرتُ فضائيتك لرحلة أسبوع على البحر. دبر أكلك بنفسك! 😘»
 # speaker:milo # expr:tired
@@ -604,12 +634,17 @@ VAR mem_freelance_great = false
 // =========================================================================
 
 === inspect_sofa ===
-{lumi_sheltered:
+{milo_knows_alien:
   # speaker:milo # expr:amused
   الأريكة الأسطورية. نجت من امتحانات الجامعة، وغارات ميرا على الطعام، وأزمة هوية بين المجرات على الأقل.
 - else:
-  # speaker:milo # expr:smiling
-  أريكتي العزيزة. وسائد مريحة، ووسادة مرجانية اختارتها روكسي، وذكريات ليالي أفلام كثيرة.
+  {lumi_sheltered:
+      # speaker:milo # expr:neutral
+      جهزت الكنبة للومي. أسيبها تاخد راحتها.
+  - else:
+    # speaker:milo # expr:smiling
+    أريكتي العزيزة. وسائد مريحة، ووسادة مرجانية اختارتها روكسي، وذكريات ليالي أفلام كثيرة.
+  }
 }
 -> END
 
@@ -673,6 +708,11 @@ VAR mem_freelance_great = false
 // =========================================================================
 
 === talk_lumi_casual ===
+{not milo_knows_alien:
+  # speaker:lumi_light # expr:shy
+  الفوطة قربت تنشف. فيه مكان أحطها فيه لما أخلص؟
+  -> END
+}
 {lumi_state == "fire":
   # speaker:lumi_fire # expr:playful
   تطمئن عليّ يا ميلو؟ غريزة جيدة—حافظ على اهتمامك بي لتبقى لايت في الواجهة.
@@ -762,6 +802,7 @@ VAR mem_freelance_great = false
 // =========================================================================
 
 === init_lumi_shy ===
+{not milo_knows_alien or not lumi_familiar: -> END}
 # speaker:lumi_light # expr:shy
 عفوًا... ميلو؟ لم تُرد لومي مقاطعتك، لذلك وقفت تنتظر هنا بهدوء...
 {lumi_stability < 55:
@@ -783,6 +824,7 @@ VAR mem_freelance_great = false
 -> END
 
 === init_lumi_fire ===
+{not milo_knows_alien or not lumi_familiar: -> END}
 # speaker:lumi_fire # expr:playful # music:lumi_fire
 لم تظن أنني سأقف صامتة في الزاوية طوال اليوم، صحيح يا ميلو؟
 * [جارِ ذكاءها بابتسامة: «بصراحة؟ ولا لثانية واحدة. شاي أم دردشة؟»]

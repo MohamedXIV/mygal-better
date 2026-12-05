@@ -9,6 +9,110 @@ ROOT = Path(__file__).resolve().parents[1]
 ROOMS = {"apartment_living", "apartment_bedroom", "cafe", "fast_food_diner", "corner_mart"}
 
 
+def verify_reset_opening(browser, url, lang):
+    page = browser.new_page()
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.route("https://**/*", lambda route: route.abort())
+    page.goto(url, wait_until="load")
+    if lang == "ar":
+        page.locator("#btn-title-lang").click()
+        expect(page.locator("html")).to_have_attribute("dir", "rtl")
+    page.locator("#btn-new-game").click()
+    overlay = page.locator("#vn-overlay")
+    choice = page.locator(".vn-choice-btn").first
+
+    def advance_until(expression):
+        page.evaluate("""condition => {
+            const ready = new Function('return (' + condition + ')');
+            for (let i = 0; i < 60 && !ready(); i++) window.MYGAL_TEST.advance();
+            if (!ready()) throw new Error('Opening did not reach: ' + condition);
+        }""", expression)
+
+    def finish_scene():
+        advance_until("document.querySelector('#vn-overlay').classList.contains('hidden')")
+
+    def walk(key, stop):
+        page.keyboard.down(key)
+        try:
+            page.wait_for_function(stop)
+        finally:
+            page.keyboard.up(key)
+
+    def check_spoiler(hidden):
+        page.locator("#hud-journal-btn").click()
+        identity = "لومي فضائية بالغة" if lang == "ar" else "Lumi is an adult extraterrestrial shapeshifter"
+        item = page.get_by_text(identity, exact=False)
+        expect(item).to_have_count(0 if hidden else 1)
+        page.locator("#m-close").click()
+
+    advance_until("document.querySelector('.vn-choice-btn')")
+    choice.click()
+    finish_scene()
+    check_spoiler(True)
+    page.evaluate("window.MYGAL_TEST.interactWithNpc('lumi')")
+    expect(overlay).to_be_hidden()
+    # Walk out through the existing garden door using the world controls.
+    walk("ArrowDown", "window.MYGAL_TEST.getState().world.miloY >= 310")
+    walk("ArrowLeft", "window.MYGAL_TEST.getState().world.miloX <= 330")
+    page.keyboard.press("KeyE")
+    page.wait_for_function("window.MYGAL_TEST.getState().world.room === 'apartment_hall'")
+    page.evaluate("window.MYGAL_TEST.interactWithNpc('lumi')")
+    expect(overlay).to_be_visible()
+    advance_until("document.querySelector('.vn-choice-btn')")
+    choice.click()
+    finish_scene()
+    assert page.evaluate("""() => {
+        const s = window.MYGAL_TEST.getState();
+        return s.facts.lumi_sheltered && !s.beliefs.milo.knows_alien &&
+            s.narrative.lumiArrivalDay === s.clock.day && s.relationships.lumi.affection === 0;
+    }""")
+    page.reload(wait_until="load")
+    page.locator("#btn-continue").click()
+    assert page.evaluate("window.MYGAL_TEST.getState().world.room") == "apartment_hall"
+    check_spoiler(True)
+    page.keyboard.press("KeyE")
+    page.wait_for_function("window.MYGAL_TEST.getState().world.room === 'apartment_living'")
+    page.evaluate("window.MYGAL_TEST.interactWithNpc('lumi')")
+    advance_until("document.querySelector('.vn-choice-btn')")
+    choice.click()
+    finish_scene()
+    page.evaluate("window.MYGAL_TEST.startBeat('a1_4_private_reveal')")
+    expect(overlay).to_be_hidden()
+    page.evaluate("window.MYGAL_TEST.interactWithNpc('lumi')")
+    expect(overlay).to_be_hidden()
+    expect(page.locator('[data-mtopic="casual"]')).to_be_visible()
+    expect(page.locator('[data-mtopic="heart"]')).to_have_count(0)
+    expect(page.locator("#mc-physical")).to_have_count(0)
+    expect(page.locator("#mc-gift")).to_have_count(0)
+    page.locator("#m-close").click()
+    page.evaluate("""() => {
+        const game = window.MYGAL_TEST;
+        game.advanceMinutes(24 * 60 - game.getState().clock.minutes + 8 * 60);
+        game.interactWithNpc('lumi');
+    }""")
+    expect(overlay).to_be_visible()
+    advance_until("window.MYGAL_TEST.getState().beliefs.milo.knows_alien")
+    checkpoint = page.evaluate("JSON.parse(localStorage.getItem('mygal_save_v2_auto'))")
+    assert checkpoint["scene"]["ink"]["knotId"] == "a1_4_private_reveal"
+    assert all(not checkpoint["state"]["beliefs"][npc]["knows_alien"] for npc in ("mira", "roxy", "luca"))
+    page.reload(wait_until="load")
+    page.locator("#btn-continue").click()
+    expect(overlay).to_be_visible()
+    advance_until("document.querySelector('.vn-choice-btn')")
+    choice.click()
+    finish_scene()
+    check_spoiler(False)
+    assert page.evaluate("""() => {
+        const s = window.MYGAL_TEST.getState();
+        return s.narrative.completedEvents.filter(id => id === 'a1_4_private_reveal').length === 1 &&
+            s.clock.act === 2 && s.lumi.state === 'light' && s.beliefs.milo.knows_alien &&
+            !Object.hasOwn(s.phone.threads, 'lumi');
+    }""")
+    assert not errors, errors
+    page.close()
+
+
 def main():
     output = ROOT / "dist" / "mygal.html"
     assert output.is_file(), "Run npm run build first"
@@ -18,6 +122,9 @@ def main():
     try:
         with sync_playwright() as p:
             browser = p.chromium.launch()
+            url = f"http://127.0.0.1:{server.server_port}/mygal.html"
+            for lang in ("en", "ar"):
+                verify_reset_opening(browser, url, lang)
             page = browser.new_page()
             errors = []
             page.on("pageerror", lambda error: errors.append(str(error)))
@@ -372,7 +479,7 @@ def main():
                 Object.assign(save.state.world,{room:'apartment_living',activePov:'milo'});
                 save.state.clock.minutes=17*60; // Both Roxy and Lumi are physically present during the evening visit.
                 save.state.narrative.completedEvents=[
-                    'a1_1_ordinary_day','a1_2_lumi_arrival','a1_3_house_rules','a2_1_mira_arrival',
+                    'a1_1_ordinary_day','a1_2_lumi_arrival','a1_3_house_rules','a1_4_private_reveal','a2_1_mira_arrival',
                     'a2_2_mira_lumi_friendship','a2_3_luca_visit','a2_4_mira_leaves','mira_interlude_1',
                     'a3_1_roxy_returns','a3_2_same_couch','a3_3_fire_in_living_room','a3_4_conflicting_claims'
                 ];
@@ -514,8 +621,9 @@ def main():
             # setup is synthetic: all conversation actions use actual UI buttons.
             page.evaluate("""save => {
                 const s=save.state;
-                s.narrative.completedEvents=['a1_1_ordinary_day','a1_2_lumi_arrival','a1_3_house_rules',
+                s.narrative.completedEvents=['a1_1_ordinary_day','a1_2_lumi_arrival','a1_3_house_rules','a1_4_private_reveal',
                     'a2_1_mira_arrival','a2_2_mira_lumi_friendship'];
+                s.beliefs.milo.knows_alien=true;
                 Object.assign(s.facts,{lumi_sheltered:true,mira_visiting:true,mira_voluntarily_left:false,roxy_returned:false});
                 Object.assign(s.clock,{act:2,minutes:13*60,period:'afternoon'});
                 Object.assign(s.world,{room:'apartment_living',activePov:'milo'});
@@ -618,7 +726,7 @@ def main():
             expect(lab.locator("#ink-preview")).to_contain_text("Blocked: prerequisite")
             lab.close()
             browser.close()
-        print("Browser smoke passed: bundled runtimes, five modular rooms, EN/AR precompiled stories, title, RTL, new game, canvas, choice/line reload, effect non-replay, completed-scene save, MaxOS/Knock/PostDesk desktop, bilingual Roxy SMS sent after pending save/reload with Phone closed, SMS to two-turn Knock with a private claim, no Lumi phone contact, paused and resumed apartment group conversation, eligible dusk Ink storylet with saved effect, witnessed pair/trio ambient dialogue, Lumi physical answer/pause/reload/recall in EN/AR, standalone offline Dialogue Lab controls")
+        print("Browser smoke passed: rainy garden encounter, first-day privacy, later revelation and reload, bundled runtimes, five modular rooms, EN/AR precompiled stories, title, RTL, new game, canvas, choice/line reload, effect non-replay, completed-scene save, MaxOS/Knock/PostDesk desktop, bilingual Roxy SMS sent after pending save/reload with Phone closed, SMS to two-turn Knock with a private claim, no Lumi phone contact, paused and resumed apartment group conversation, eligible dusk Ink storylet with saved effect, witnessed pair/trio ambient dialogue, Lumi physical answer/pause/reload/recall in EN/AR, standalone offline Dialogue Lab controls")
     finally:
         server.shutdown()
         server.server_close()

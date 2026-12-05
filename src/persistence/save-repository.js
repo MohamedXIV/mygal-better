@@ -1,4 +1,4 @@
-import { migrateState } from '../simulation/state.js';
+import { migrateState, SAVE_SCHEMA } from '../simulation/state.js';
 
 export const SAVE_SLOTS = Object.freeze(['auto', '1', '2', '3']);
 const STORAGE_KEY_PREFIX = 'mygal_save_v2_';
@@ -18,7 +18,7 @@ export function createSaveRepository(getStorage, timestamp = () => new Date().to
     try {
       const raw = getStorage().getItem(STORAGE_KEY_PREFIX + slotId);
       const parsed = raw ? JSON.parse(raw) : null;
-      return parsed?.state?.schema === 'mygal.save.v3' ? parsed : null;
+      return parsed?.state?.schema === SAVE_SCHEMA ? parsed : null;
     } catch (_) { return null; }
   }
 
@@ -39,7 +39,7 @@ export function createSaveRepository(getStorage, timestamp = () => new Date().to
     },
     saveSlot(slotId, state, scene = null) {
       try {
-        if (state?.schema !== 'mygal.save.v3') return false;
+        if (state?.schema !== SAVE_SCHEMA) return false;
         getStorage().setItem(STORAGE_KEY_PREFIX + slotId, JSON.stringify({ savedAt: timestamp(), state, ...(scene === null ? {} : { scene }) }));
         return true;
       } catch (_) { return false; }

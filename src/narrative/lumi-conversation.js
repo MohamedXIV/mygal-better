@@ -25,7 +25,7 @@ const choices={company:['Of course. We can just sit.','طبعًا. ممكن نق
 const sessions=s=>s.conversations.filter(c=>/^physical:lumi:[1-9][0-9]*$/.test(c.id)&&c.history.length>0&&c.channel==='in_person'&&Object.hasOwn(TOPICS,c.topic)&&c.participants.length===2&&CAST.every(a=>c.participants.includes(a)));
 const latest=s=>sessions(s).at(-1);
 function present(s,beat){
-  if(!s.facts.lumi_sheltered||s.world.room!==ROOM||s.world.activePov!=='milo'||beat?.room===ROOM||s.storylets.active)return false;
+  if(!s.beliefs.milo.knows_alien||!s.facts.lumi_sheltered||s.world.room!==ROOM||s.world.activePov!=='milo'||beat?.room===ROOM||s.storylets.active)return false;
   const cast=getRoomNPCs(s,beat,ROOM);
   const a=readCharacterActivity(s,'lumi',beat);
   return cast.length===1&&cast[0].id==='lumi'&&a?.activity==='explore'&&s.npcNeeds.lumi.energy>=POLICY.urgentNeed&&s.npcNeeds.lumi.hunger>=POLICY.urgentNeed;
@@ -62,7 +62,7 @@ function speak(s,c,part,nextOwner){
 }
 // The breakfast topic is about understanding a routine, not eating a meal now.
 // It must remain discussable when Mira's photography outing leaves Lumi alone.
-const allowedTopics=()=>Object.keys(TOPICS);
+const allowedTopics=s=>Object.keys(TOPICS).filter(t=>t!=='company'||s.narrative.completedEvents.includes('a2_2_mira_lumi_friendship'));
 function motivatedTopic(s){
   const allowed=allowedTopics(s);
   return readCharacterMind(s,'lumi').goals.map(g=>allowed.find(t=>TOPICS[t].goal===g.id)).find(Boolean);

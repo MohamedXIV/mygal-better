@@ -30,7 +30,10 @@ export function applyStoryEffect(state, meta, raw) {
     state.clock.act = Math.max(state.clock.act, parseInt(parts[1], 10) || 1);
   } else if (cmd === 'complete') {
     const evId = parts[1];
-    if (!state.narrative.completedEvents.includes(evId)) state.narrative.completedEvents.push(evId);
+    if (state.narrative.completedEvents.includes(evId)) return 'sync_and_save';
+    state.narrative.completedEvents.push(evId);
+    if (evId === 'a1_2_lumi_arrival') state.narrative.lumiArrivalDay = state.clock.day;
+    if (evId === 'a1_3_house_rules') state.narrative.houseRulesDay = state.clock.day;
     if (evId === 'a2_1_mira_arrival') state.facts.mira_visiting = true;
     if (evId === 'a3_5_breathing_room') { const p = state.promises.find((x) => x.id === 'roxy_cafe_date'); if (p) p.status = 'kept'; }
     return 'sync_and_save';

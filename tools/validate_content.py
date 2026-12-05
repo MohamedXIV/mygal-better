@@ -72,7 +72,7 @@ def main():
 
 
         # 6. Timeline Continuity Guard: inspect_tv / inspect_sofa / inspect_pc must gate Lumi references!
-        for k_name, gate_var in (("inspect_tv", "lumi_house_rules_done"), ("inspect_sofa", "lumi_sheltered"), ("inspect_pc", "lumi_sheltered")):
+        for k_name, gate_var in (("inspect_tv", "lumi_house_rules_done"), ("inspect_sofa", "milo_knows_alien"), ("inspect_pc", "lumi_sheltered")):
             km = re.search(rf"===\s*{k_name}\s*===(.*?)(?:===|\Z)", text, re.S)
             if not km or f"{{{gate_var}:" not in km.group(1):
                 errors.append(f"[{lang}] TIMELINE LEAK: {k_name} must gate post-Lumi text behind {{{gate_var}:}}")

@@ -30,3 +30,10 @@ export function decayNeeds(state, deltaMins, opts = {}) {
     }
   }
 }
+
+// The kitchen action changes immediate needs and stability, never the bond.
+export function prepareTea(state) {
+  addNeed(state, 'hydration', 42);
+  addNeed(state, 'mood', 5);
+  if (state.facts.lumi_sheltered) state.lumi.stability = clampStat(state.lumi.stability + 6);
+}

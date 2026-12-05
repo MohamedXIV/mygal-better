@@ -101,7 +101,8 @@ test('Roxy develops a company goal organically during a normal day away',()=>{
 
 test('canonical activity gives each NPC one location, across every story appointment and time',()=>{
   const s=createInitialState(); Object.assign(s.facts,{lumi_sheltered:true,mira_visiting:true,roxy_returned:true});
-  const rooms=['apartment_living','park','cafe','campus_courtyard'];
+  const rooms=['apartment_living','apartment_hall','apartment_mira','park','cafe','campus_courtyard'];
+  s.narrative.houseRulesDay=1;s.clock.day=2;
   for (const beat of [null,...STORY_SEQUENCE]) for(const m of [0,479,480,510,660,720,840,960,1020,1259,1380,1439]){
     s.clock.minutes=m;
     const ids=rooms.flatMap(room=>getRoomNPCs(s,beat,room).map(n=>n.id));

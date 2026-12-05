@@ -19,7 +19,7 @@ export function runRelationshipSlice({outcome='kept',facet='light',observer='rox
   outcome=OUTCOMES.includes(outcome)?outcome:'kept';
   observer=CAST.includes(observer)?observer:'roxy';
   let s=createInitialState();
-  for(const beat of STORY_SEQUENCE.slice(0,12))applyStoryEffect(s,{},'complete:'+beat.id);
+  for(const beat of STORY_SEQUENCE.slice(0,STORY_SEQUENCE.findIndex(b=>b.id==='mira_interlude_2')))applyStoryEffect(s,{},'complete:'+beat.id);
   Object.assign(s.facts,{lumi_sheltered:true,roxy_returned:true,roxy_away:false,mira_visiting:false,mira_voluntarily_left:true});
   s.world.activePov='mira';s.world.room='park';s.clock.minutes=17*60+15;
   s.lumi.state=FACETS.includes(facet)?facet:'light';

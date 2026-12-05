@@ -71,7 +71,7 @@ test('urgency and salience order candidates, competing scenes cannot both dispat
 
 test('the evening visit supplies the real eligible dusk audience after a morning conversation',()=>{
   const s=fixture();
-  s.narrative.completedEvents=STORY_SEQUENCE.slice(0,12).map(b=>b.id);
+  s.narrative.completedEvents=STORY_SEQUENCE.slice(0,STORY_SEQUENCE.findIndex(b=>b.id==='mira_interlude_2')).map(b=>b.id);
   const beat=nextStoryBeat(s);
   assert.equal(beat.id,'mira_interlude_2');
   const ctx=()=>({...present,audience:['milo',...getRoomNPCs(s,beat,s.world.room).map(n=>n.id)]});
@@ -86,7 +86,7 @@ test('the evening visit supplies the real eligible dusk audience after a morning
 function morningFixture(witness=true) {
   const s=createInitialState();
   s.facts.lumi_sheltered=true;
-  for(const b of STORY_SEQUENCE.slice(0,5)) applyStoryEffect(s,{unlockedEndings:[]},'complete:'+b.id);
+  for(const b of STORY_SEQUENCE.slice(0,STORY_SEQUENCE.findIndex(b=>b.id==='a2_3_luca_visit'))) applyStoryEffect(s,{unlockedEndings:[]},'complete:'+b.id);
   s.clock.minutes=9*60;s.npcNeeds.mira.social=20;
   s.world.room=witness?'apartment_living':'cafe';
   assert.equal(nextStoryBeat(s).id,'a2_3_luca_visit');
@@ -120,7 +120,7 @@ test('morning sounds requires recent witnessed light dialogue and preserves stor
 function humanFixture(actor){
   const s=createInitialState();
   const luca=actor==='luca';
-  for(const b of STORY_SEQUENCE.slice(0,luca?6:5))applyStoryEffect(s,{unlockedEndings:[]},'complete:'+b.id);
+  for(const b of STORY_SEQUENCE.slice(0,STORY_SEQUENCE.findIndex(b=>b.id===(luca?'a2_4_mira_leaves':'a2_3_luca_visit'))))applyStoryEffect(s,{unlockedEndings:[]},'complete:'+b.id);
   s.world.room=luca?'cafe':'park';s.clock.minutes=(luca?17:13)*60;
   return s;
 }

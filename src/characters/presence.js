@@ -1,4 +1,4 @@
-import { nextStoryBeat } from '../narrative/story-sequence.js';
+import { isStoryBeatReady, nextStoryBeat } from '../narrative/story-sequence.js';
 import { readLumiActivityPlan, readHumanActivityPlan, projectHumanActivity } from './activity-planner.js';
 
 // Coarse, deterministic daily activity. Off-map locations are logical only.
@@ -52,24 +52,27 @@ const schedules={
   ],
 };
 const STAGED={
-  a2_1_mira_arrival:{mira:'apartment_living'},
+  a1_2_lumi_arrival:{lumi:'apartment_hall'},
+  a1_3_house_rules:{lumi:'apartment_living'},
+  a1_4_private_reveal:{lumi:'apartment_living'},
+  a2_1_mira_arrival:{mira:'apartment_living',lumi:'apartment_living'},
   a2_2_mira_lumi_friendship:{mira:'park',lumi:'park'},
   a2_3_luca_visit:{luca:'cafe'},
-  a2_4_mira_leaves:{mira:'apartment_living'},
+  a2_4_mira_leaves:{mira:'apartment_living',lumi:'apartment_living'},
   mira_interlude_1:{luca:'cafe'},
-  a3_1_roxy_returns:{roxy:'apartment_living'},
+  a3_1_roxy_returns:{roxy:'apartment_living',lumi:'apartment_living'},
   a3_2_same_couch:{roxy:'apartment_living',lumi:'apartment_living'},
   a3_3_fire_in_living_room:{roxy:'apartment_living',lumi:'apartment_living'},
   a3_4_conflicting_claims:{roxy:'apartment_living',lumi:'apartment_living'},
   mira_interlude_2:{luca:'park'},
   a3_5_breathing_room:{roxy:'cafe',luca:'cafe',mira:'cafe'},
-  a1_3_house_rules:{lumi:'apartment_living'},
   a4_1_definitions_of_love:{lumi:'apartment_living'},
   a4_2_decision_about_truth:{roxy:'apartment_living',lumi:'apartment_living'},
 };
 const point=(x,y)=>({x,y});
 const POSITIONS={
-  apartment_living:{lumi:point(284,196),mira:point(392,238),roxy:point(224,266)},
+  apartment_hall:{lumi:point(440,222)},
+  apartment_living:{lumi:point(284,196),mira:point(392,238),roxy:point(224,266),luca:point(378,278)},
   apartment_mira:{lumi:point(250,280),mira:point(392,280)},
   park:{mira:point(204,220),lumi:point(244,222),luca:point(244,222)},
   cafe:{roxy:point(156,238),luca:point(310,238),mira:point(344,238)},
@@ -80,7 +83,9 @@ export function readCharacterActivity(state,actor,beat=nextStoryBeat(state)) {
   if (!CAST.includes(actor)) return null;
   const m=state.clock.minutes;
   let result, activityPlan;
-  const override=STAGED[beat?.id]?.[actor];
+  const supportsDisclosure = actor==='luca' && beat?.id==='a3_4_conflicting_claims' && state.beliefs.luca.knows_alien;
+  const appointment = isStoryBeatReady(state,beat) ? STAGED[beat.id]?.[actor] : null;
+  const override = supportsDisclosure ? 'apartment_living' : appointment;
   if (actor==='lumi') result={location:state.facts.lumi_sheltered?'apartment_living':'unknown',activity:readLumiActivityPlan(state)?.activity??'unintroduced',sms:'unsupported',knock:'unsupported'};
   else {
     const key=actor==='roxy'?(state.facts.roxy_returned?'roxyLocal':'roxyTravel'):
@@ -89,7 +94,10 @@ export function readCharacterActivity(state,actor,beat=nextStoryBeat(state)) {
     activityPlan=override?null:readHumanActivityPlan(state,actor,key,current.activity);
     result=projectHumanActivity(current,activityPlan);
   }
-  if (actor==='lumi'&&state.facts.lumi_sheltered&&result.activity==='rest') result={...result,location:'apartment_mira'};
+  if (actor==='lumi'&&state.facts.lumi_guest_room_offered&&state.facts.lumi_sheltered&&result.activity==='rest') result={...result,location:'apartment_mira'};
+  if (actor==='mira' && state.facts.lumi_guest_room_offered && state.facts.mira_visiting && !state.facts.mira_voluntarily_left && result.activity==='rest') {
+    result={...result,location:'apartment_living'};
+  }
   if (override) result={...result,location:override,activity:'story-appointment',
     sms:actor==='lumi'?'unsupported':'busy',knock:actor==='lumi'?'unsupported':'away'};
   return {actor,...result,...(activityPlan?{activityPlan}: {})};

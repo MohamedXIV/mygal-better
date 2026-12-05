@@ -2,11 +2,11 @@ import { createInitialState, migrateState, periodFromMinutes } from './simulatio
 import { createSaveRepository, SAVE_SLOTS } from './persistence/save-repository.js';
 import { clampStat, addNeed as mutateNeed, addMemory as remember, applyStoryEffect } from './simulation/effects.js';
 import { ensureClockMinutes as normalizeClock, formatClockTime as formatTime, getLightingPeriod as lightingPeriod, advanceClock } from './simulation/clock.js';
-import { getNeedRefusal, decayNeeds } from './simulation/needs.js';
+import { getNeedRefusal, decayNeeds, prepareTea } from './simulation/needs.js';
 import { spendMoney, earnMoney, payRent, extendRent } from './simulation/economy.js';
 import { createInkAdapter } from './narrative/ink-adapter.js';
 import { parseNarrativeTag } from './narrative/tag-contract.js';
-import { STORY_SEQUENCE, nextStoryBeat } from './narrative/story-sequence.js';
+import { STORY_SEQUENCE, canStartStoryBeat, isStoryBeatReady, nextStoryBeat } from './narrative/story-sequence.js';
 import { makeSceneCheckpoint, restoreSceneCheckpoint } from './narrative/scene-checkpoint.js';
 import { getCharacterDefinition, getCharacterScale } from './characters/definitions.js';
 import { getRoomNPCs } from './characters/presence.js';
@@ -14,7 +14,7 @@ import { wantsInitiative, selectSmartObject, initiativeResponse, advanceNpcNeeds
 import { createNavigationGrid } from './world/navigation-grid.js';
 import { SHOPKEEPERS, ensureClerkState as clerkState, getClerkTier as clerkTier } from './characters/clerk-social.js';
 import { getTodayWeather as townWeather, getTodayNewspaper as townNews, getFeaturedTvChannel as townTv } from './world/town-context.js';
-import { createDialogueEngine } from './narrative/dialogue-engine.js';
+import { createDialogueEngine, lumiMainTopics } from './narrative/dialogue-engine.js';
 import { syncStoryPhoneMessages, sendPhoneInitiative, replyToPhoneMessage, deliverPendingPhoneReplies } from './communication/phone.js';
 import { ensureVirtualMachine } from './computer/state.js';
 import { createAppRenderer } from './computer/app-renderer.js';
@@ -100,10 +100,10 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
       journalTitle: "Milo's Notes, Inventory & Knowledge",
       objectiveLabel: 'Current Intention',
       inventoryLabel: 'Inventory & Rent',
-      truthLabel: 'Objective World Truth',
+      truthLabel: 'What You Know',
       beliefsLabel: 'Who Believes What',
       memoriesLabel: 'Recent Memories',
-      truthAlien: 'Lumi is an adult extraterrestrial shapeshifter (NOT Milo’s cousin, NOT a relative).',
+      truthAlien: 'Lumi is an adult extraterrestrial shapeshifter. She has no family ties to Milo.',
       truthDating: 'Milo & Roxy are dating at the start of the story.',
       beliefLabels: {
         unknown: 'Has not met Lumi yet',
@@ -118,8 +118,9 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
       },
       objectives: {
         a1_1: 'Start your morning in the apartment or check your phone.',
-        a1_2: 'Someone is knocking at the apartment living room door this evening — answer it!',
-        a1_3: 'Talk to Lumi on the living room sofa to set house rules.',
+        a1_2: 'Step out to the front garden and check on the stranger in the rain.',
+        a1_3: 'Talk to Lumi in the living room about staying the night.',
+        a1_4: 'Give Lumi a night to settle in, then talk to her in the living room.',
         a2_1: 'Head to the living room — an energetic visitor is about to arrive!',
         a2_2: 'Meet Mira & Lumi at the University Park for a sunny afternoon outing.',
         a2_3: 'Catch up with Luca at the Neighborhood Café.',
@@ -342,10 +343,10 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
       journalTitle: 'مفكرة ميلو، الحقيبة وسجل المعرفة',
       objectiveLabel: 'الهدف الحالي',
       inventoryLabel: 'المقتنيات والإيجار',
-      truthLabel: 'الحقيقة الموضوعية للعالم',
+      truthLabel: 'ما تعرفه',
       beliefsLabel: 'من يعتقد ماذا',
       memoriesLabel: 'ذاكرة المواقف الأخيرة',
-      truthAlien: 'لومي فضائية بالغة متغيرة الشكل (ليست ابنة عم ميلو ولا قريبته أبدًا).',
+      truthAlien: 'لومي فضائية بالغة متغيّرة الشكل. لا تربطها بميلو قرابة.',
       truthDating: 'ميلو وروكسي مرتبطان بالفعل عند بداية القصة.',
       beliefLabels: {
         unknown: 'لم يلتقِ بلومي بعد',
@@ -360,8 +361,9 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
       },
       objectives: {
         a1_1: 'ابدأ صباحك في الشقة وتفقد هاتفك.',
-        a1_2: 'هناك طرق خفيف على باب الشقة هذا المساء — افتح الباب!',
-        a1_3: 'تحدث مع لومي على الأريكة لتنظيم قواعد المنزل.',
+        a1_2: 'اخرج إلى الحديقة الأمامية واطمئن على الغريبة الواقفة تحت المطر.',
+        a1_3: 'اتكلم مع لومي في غرفة المعيشة عن المبيت الليلة.',
+        a1_4: 'سيب لومي ترتاح ليلة، وبعدها اتكلم معاها في غرفة المعيشة.',
         a2_1: 'توجه إلى غرفة المعيشة — هناك زائرة نشيطة على وشك الوصول!',
         a2_2: 'التقِ بميرا ولومي في حديقة الجامعة لنزهة بعد الظهر.',
         a2_3: 'قابل لوكا في مقهى الحي.',
@@ -1008,6 +1010,10 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
   // -----------------------------------------------------------------------
 
   function getNextStoryBeat() { return nextStoryBeat(state); }
+  function getReadyStoryBeat() {
+    const beat = getNextStoryBeat();
+    return isStoryBeatReady(state, beat) ? beat : null;
+  }
 
   // -----------------------------------------------------------------------
   // 7. EXPANDED 9-LOCATION WORLD DEFINITIONS
@@ -1347,7 +1353,7 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
       return true;
     },
     findNearestInteraction(roomId, mx, my) {
-      const beat = getNextStoryBeat(); let best = null, bestDist = 66;
+      const beat = getReadyStoryBeat(); let best = null, bestDist = 66;
       const liveNpcs = (NpcAI.roomId === roomId && NpcAI.agents.length) ? NpcAI.agents : getActiveNPCsForRoom(roomId);
       for (const npc of liveNpcs) {
         const d = Math.hypot(mx - npc.x, my - npc.y);
@@ -2050,7 +2056,7 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
           this.markerObjs.forEach((m) => m.destroy()); this.markerObjs = [];
           NpcAI.syncRoom(roomId);
           this.npcBubbles = (this.npcBubbles || []); this.npcBubbles.forEach((b) => b.destroy()); this.npcBubbles = [];
-          const beat = getNextStoryBeat();
+          const beat = getReadyStoryBeat();
           for (const ag of NpcAI.agents) {
             const sp = this.add.sprite(ag.x, ag.y, `spr_${ag.sprite}`, 0).setOrigin(0.5, 1).setDepth(ag.y);
             sp._shadow = this.add.ellipse(ag.x, ag.y - 2, 22, 8, 0x1a120c, 0.44).setDepth(ag.y - 1);
@@ -2312,7 +2318,7 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
         const actors = NpcAI.agents.map((n) => ({ ...n, isPlayer: false }));
         actors.push({ id: 'player', sprite: state.world.activePov === 'mira' ? 'mira' : 'milo', x: state.world.miloX, y: state.world.miloY, isPlayer: true });
         actors.sort((a, b) => a.y - b.y);
-        const beat = getNextStoryBeat();
+        const beat = getReadyStoryBeat();
         for (const a of actors) {
           const sheet = imgCache[`spr_${a.sprite}`]; if (!sheet) continue;
           const facing = a.isPlayer ? state.world.miloFacing : (a.facing || 'down');
@@ -2342,6 +2348,7 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
     active: false, currentSpeaker: 'narrator', currentExpr: 'neutral', fullText: '', displayedLen: 0,
     typeTimer: null, autoMode: false, autoTimer: null, pendingChoices: [], processing: false,
     start(knotId) {
+      if (STORY_SEQUENCE.some(beat => beat.id === knotId) && !canStartStoryBeat(state, knotId)) return;
       clearInterval(this.typeTimer); clearTimeout(this.autoTimer);
       WorldManager.paused = true; this.active = true; this.currentSpeaker = 'narrator'; this.currentExpr = 'neutral'; this.pendingChoices = [];
       this.fullText = ''; this.displayedLen = 0;
@@ -2520,7 +2527,7 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
       }
 
       const lumiPill = document.getElementById('hud-lumi-state');
-      if (state.facts.lumi_sheltered) { lumiPill.classList.remove('hidden'); lumiPill.textContent = t('lumiBadge')[state.lumi.state]; lumiPill.dataset.state = state.lumi.state; }
+      if (state.facts.lumi_sheltered) { lumiPill.classList.remove('hidden'); lumiPill.textContent = state.beliefs.milo.knows_alien ? t('lumiBadge')[state.lumi.state] : t('chars').lumi_light; lumiPill.dataset.state = state.lumi.state; }
       else lumiPill.classList.add('hidden');
 
       const unread = document.getElementById('phone-badge');
@@ -2825,8 +2832,7 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
           UI.updateHUD(); this.closeModal(); this.toast(k.cooked);
         });
         panel.querySelector('#k-tea').addEventListener('click', () => {
-          addNeed('hydration', 42); addNeed('mood', 5);
-          if (state.facts.lumi_sheltered) state.lumi.stability = clampStat(state.lumi.stability + 6);
+          prepareTea(state);
           UI.updateHUD(); this.closeModal(); this.toast(k.drankTea);
         });
         panel.querySelector('#k-snack').addEventListener('click', () => {
@@ -3001,9 +3007,10 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
         const def = CharacterSystem.getDef(cid);
         const ar = meta.settings.lang === 'ar';
         const pUrl = CharacterSystem.resolvePortrait(cid, 'neutral');
-        let lastReply = ar
-          ? `${def.name}: «أهلاً يا Milo! تحب نتكلم في إيه دلوقتي؟»`
-          : `${def.name}: "Hey Milo! What do you want to talk about?"`;
+        const earlyGuest = cid === 'lumi' && !state.beliefs.milo.knows_alien;
+        let lastReply = earlyGuest
+          ? (ar ? 'لومي: «شكرًا إنك سيبتني أرتاح هنا.»' : 'Lumi: “Thanks for letting me rest here.”')
+          : (ar ? `${def.name}: «أهلاً يا Milo! تحب نتكلم في إيه دلوقتي؟»` : `${def.name}: "Hey Milo! What do you want to talk about?"`);
 
         const renderMainChat = () => {
           const topics = [
@@ -3030,7 +3037,7 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
                 </div>
               </div>
               <div style="display:flex;flex-direction:column;gap:5px;">
-                <button class="town-sub-btn" id="mc-gift">🎁 ${t('giveGiftBtn')}</button>
+                ${!earlyGuest ? `<button class="town-sub-btn" id="mc-gift">🎁 ${t('giveGiftBtn')}</button>` : ''}
                 ${cid==='lumi'&&canOpenLumiPhysical(state,getNextStoryBeat())?`<button class="town-sub-btn" id="mc-physical">${viewLumiPhysical(state)?.owner==='milo'?(ar?'كمّل الحديث':'Continue conversation'):(ar?'حديث يومي':'Everyday conversation')}</button>`:''}
                 ${['roxy','lumi'].includes(cid) && canOpenApartmentConversation(state, getNextStoryBeat())
                   ? `<button class="town-sub-btn" id="mc-group">${ar ? 'اقعدوا سوا عند الشباك' : 'Sit Together by the Window'}</button>` : ''}
@@ -3040,9 +3047,9 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
               </div>
             </div>
             <div class="clerk-chat-bubble">${lastReply}</div>
-            <div class="clerk-topics">${topics.map((tp) => `<button class="clerk-topic-btn" data-mtopic="${tp.id}">${tp.label}</button>`).join('')}</div>`;
+            <div class="clerk-topics">${topics.filter(tp => cid !== 'lumi' || lumiMainTopics(state).includes(tp.id)).map((tp) => `<button class="clerk-topic-btn" data-mtopic="${tp.id}">${tp.label}</button>`).join('')}</div>`;
           panel.querySelector('#m-close').addEventListener('click', () => { this.closeModal(); checkVenueClosingKickout(); });
-          panel.querySelector('#mc-gift').addEventListener('click', () => { this._giftTarget = cid; this.openModal('gift-modal'); });
+          panel.querySelector('#mc-gift')?.addEventListener('click', () => this.openModal('give-gift-modal'));
           panel.querySelector('#mc-group')?.addEventListener('click', () => {
             if (!openApartmentConversation(state, getNextStoryBeat())) return;
             autoSave(); this.openModal('group-chat-modal');
@@ -3054,7 +3061,7 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
           panel.querySelectorAll('[data-mtopic]').forEach((b) => b.addEventListener('click', () => {
             AudioEngine.playSfx('ui');
             const res = DialogueAI.composeMain(cid, b.dataset.mtopic);
-            lastReply = `<strong>${def.name}:</strong> «${res.text}»`;
+            if (res) lastReply = `<strong>${def.name}:</strong> «${res.text}»`;
             renderMainChat();
           }));
         };
@@ -3197,7 +3204,7 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
         panel.querySelector('#cp-flyers').addEventListener('click', () => { this.closeModal(); VN.start('inspect_notice_board'); });
       } else if (modalId === 'give-gift-modal') {
         const p2 = t('phase2'), sh = t('shops');
-        const npcs = getActiveNPCsForRoom(state.world.room);
+        const npcs = getActiveNPCsForRoom(state.world.room).filter(n => n.id !== 'lumi' || state.beliefs.milo.knows_alien);
         if (!state.inventory.gifts.length) {
           panel.innerHTML = `<div class="modal-hdr"><h3>🎁 ${p2.giveGiftTitle}</h3><button class="icon-btn" id="m-close">✕</button></div><p class="muted">${p2.noGifts}</p>`;
         } else if (!npcs.length) {
@@ -3215,7 +3222,7 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
             const who = b.dataset.npc, gIdx = parseInt(b.dataset.gidx, 10), gid = b.dataset.gid;
             state.inventory.gifts.splice(gIdx, 1);
             const favMap = { lumi: 'gift_sweater', roxy: 'gift_hairpin', luca: 'gift_coffee', mira: 'gift_comic' };
-            const isFav = favMap[who] === gid;
+            const isFav = favMap[who] === gid && (who !== 'lumi' || !state.memories.includes('mem_gave_sweater_lumi'));
             AudioEngine.playSfx('ui');
             if (isFav) {
               if (who === 'lumi') { state.relationships.lumi.affection = clampStat(state.relationships.lumi.affection + 18); state.relationships.lumi.comfort = clampStat(state.relationships.lumi.comfort + 16); state.lumi.stability = clampStat(state.lumi.stability + 20); addMemory('mem_gave_sweater_lumi'); }
@@ -3225,7 +3232,7 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
               addNeed('mood', 10);
               this.closeModal(); UI.updateHUD(); autoSave(); this.toast(p2.giftFav[who]);
             } else {
-              if (state.relationships[who] && typeof state.relationships[who].trust === 'number') state.relationships[who].trust = clampStat(state.relationships[who].trust + 8);
+              if (who !== 'lumi' && state.relationships[who] && typeof state.relationships[who].trust === 'number') state.relationships[who].trust = clampStat(state.relationships[who].trust + 8);
               addNeed('mood', 6);
               this.closeModal(); UI.updateHUD(); autoSave(); this.toast(p2.giftNice);
             }
@@ -3248,7 +3255,7 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
           <h4>🧭 ${meta.settings.lang === 'ar' ? 'مدير القصة الهجين وعلاقات الحي' : 'Hybrid Story Director & Neighborhood Bonds'}</h4>
           <p class="msg-bubble">${StoryDirector.getSummary().lean}<br/>💼 ${meta.settings.lang === 'ar' ? 'ورديات العمل' : 'Shifts'}: <strong>${StoryDirector.getSummary().shifts}</strong> • 🤝 ${meta.settings.lang === 'ar' ? 'أماكن أصبحت فيها زبون دائم' : 'Regular Spots'}: <strong>${StoryDirector.getSummary().regulars}/4</strong><br/>${Object.values(SHOPKEEPERS).map((c) => `${c.icon} ${c.nameEn}: ${ensureClerkState(c.id).affinity}/100`).join(' • ')}</p>
           <h4>${t('inventoryLabel')}</h4><p class="msg-bubble">💵 $${ec.money} • ${t('rent').due(ec.rentAmount, ec.rentDueDay)}<br>Groceries: ${inv.groceries} • Drinks: ${inv.drinks} • Snacks: ${inv.snacks} • Gifts: ${inv.gifts.length}</p>
-          <h4>${t('truthLabel')}</h4><ul class="clean-list"><li>${t('truthAlien')}</li><li>${t('truthDating')}</li></ul>
+          <h4>${t('truthLabel')}</h4><ul class="clean-list">${state.beliefs[state.world.activePov]?.knows_alien ? `<li>${t('truthAlien')}</li>` : ''}<li>${t('truthDating')}</li></ul>
           <h4>${t('beliefsLabel')}</h4><ul class="clean-list"><li><strong>${t('chars').mira}:</strong> ${bl[state.beliefs.mira.lumi_relation] || bl.unknown}</li><li><strong>${t('chars').roxy}:</strong> ${bl[state.beliefs.roxy.lumi_relation] || bl.unknown}</li><li><strong>${t('chars').luca}:</strong> ${bl[state.beliefs.luca.lumi_relation] || bl.unknown}</li></ul>
           ${state.memories.length ? `<h4>${t('memoriesLabel')}</h4><p class="muted small">${state.memories.join(', ')}</p>` : ''}
         </div>`;

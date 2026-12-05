@@ -28,7 +28,7 @@ const effects = steps => steps.flatMap(s => s.tags || []).filter(t => t.startsWi
 
 test('build compiler produces equivalent bilingual Ink JSON and deterministic content revisions', () => {
   assert.deepEqual(knots('en'), knots('ar'));
-  assert.equal(knots('en').length, 46);
+  assert.equal(knots('en').length, 47);
   for (const lang of langs) {
     assert.match(payload.stories[lang].revision, /^[a-f0-9]{64}$/);
     assert.deepEqual(payload.stories[lang].story, JSON.parse(new Compiler(sources[lang]).Compile().ToJson()));
@@ -41,6 +41,10 @@ test('all declared knots in both languages execute a default-fixture route to co
     const adapter = make();
     adapter.start(lang, knot, createInitialState());
     const steps = traverse(adapter);
+    if (['init_lumi_shy', 'init_lumi_fire'].includes(knot)) {
+      assert.deepEqual(steps, [{done:true}], lang + ':' + knot);
+      continue;
+    }
     assert.ok(steps.some(s => s.text || s.tags?.length || s.choices?.length), lang + ':' + knot);
     assert.equal(steps.at(-1).done, true);
   }
@@ -68,6 +72,7 @@ test('all eight endings execute from the final decision under targeted fixtures'
   for (const lang of langs) {
     for (const [i, ending] of ['roxy_romance','lumi_romance','chosen_family','consensual_triad'].entries()) {
       const s = createInitialState();
+      s.narrative.completedEvents.push('a2_2_mira_lumi_friendship');
       s.relationships.roxy_lumi.rapport = 40; s.relationships.lumi.trust = 60;
       const adapter = make(); adapter.start(lang, 'a4_2_decision_about_truth', s);
       const fx = effects(traverse(adapter, () => i));
@@ -124,13 +129,13 @@ test('missing compiled content fails explicitly rather than using a second inter
   assert.throws(() => createInkAdapter({ Story, payload: { version:1, stories:{ en:payload.stories.en } } }), /Missing compiled Ink story: ar/);
 });
 
-test('Lumi discovers Milo’s phone in person in both arrival branches and languages', () => {
+test('Lumi discovers Milo’s phone while discussing house rules in both languages', () => {
   for (const lang of langs) for (const choice of [0,1]) {
-    const adapter=make(); adapter.start(lang,'a1_2_lumi_arrival',createInitialState());
+    const adapter=make(); adapter.start(lang,'a1_3_house_rules',createInitialState());
     const steps=traverse(adapter,()=>choice);
     const text=steps.map(s=>s.text||'').join('\n');
-    assert.ok(text.includes(lang==='en'?'how do they fit inside it':'كيف يتسع له هذا الشيء'));
-    assert.ok(effects(steps).includes('complete:a1_2_lumi_arrival'));
+    assert.ok(text.includes(lang==='en'?'How do they fit inside it':'إزاي بيساعهم جوّه'));
+    assert.ok(effects(steps).includes('complete:a1_3_house_rules'));
   }
 });
 

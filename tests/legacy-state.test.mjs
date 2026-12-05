@@ -13,13 +13,13 @@ import { createSaveRepository, SAVE_SLOTS } from '../src/persistence/save-reposi
 import { clampStat, addNeed as mutateNeed, addMemory as remember, applyStoryEffect } from '../src/simulation/effects.js';
 
 import { ensureClockMinutes as normalizeClock, formatClockTime as formatTime, getLightingPeriod as lightingPeriod, advanceClock } from '../src/simulation/clock.js';
-import { getNeedRefusal, decayNeeds } from '../src/simulation/needs.js';
+import { getNeedRefusal, decayNeeds, prepareTea } from '../src/simulation/needs.js';
 import { spendMoney, earnMoney, payRent, extendRent } from '../src/simulation/economy.js';
 
 import { createInkAdapter } from '../src/narrative/ink-adapter.js';
 
 import { parseNarrativeTag } from '../src/narrative/tag-contract.js';
-import { STORY_SEQUENCE, nextStoryBeat } from '../src/narrative/story-sequence.js';
+import { STORY_SEQUENCE, canStartStoryBeat, isStoryBeatReady, nextStoryBeat } from '../src/narrative/story-sequence.js';
 
 import { makeSceneCheckpoint, restoreSceneCheckpoint } from '../src/narrative/scene-checkpoint.js';
 
@@ -30,7 +30,7 @@ import { createNavigationGrid } from '../src/world/navigation-grid.js';
 
 import { SHOPKEEPERS, ensureClerkState as clerkState, getClerkTier as clerkTier } from '../src/characters/clerk-social.js';
 import { getTodayWeather as townWeather, getTodayNewspaper as townNews, getFeaturedTvChannel as townTv } from '../src/world/town-context.js';
-import { createDialogueEngine } from '../src/narrative/dialogue-engine.js';
+import { createDialogueEngine, lumiMainTopics } from '../src/narrative/dialogue-engine.js';
 import { syncStoryPhoneMessages, sendPhoneInitiative, replyToPhoneMessage, deliverPendingPhoneReplies } from '../src/communication/phone.js';
 
 import { ensureVirtualMachine } from '../src/computer/state.js';
@@ -45,8 +45,8 @@ const stateImport = "import { createInitialState, migrateState, periodFromMinute
 assert.ok(source.startsWith(stateImport + '\n'), 'legacy state import changed');
 const persistenceImport = "import { createSaveRepository, SAVE_SLOTS } from './persistence/save-repository.js';";
 const effectsImport = "import { clampStat, addNeed as mutateNeed, addMemory as remember, applyStoryEffect } from './simulation/effects.js';";
-const extraImports = ["import { ensureClockMinutes as normalizeClock, formatClockTime as formatTime, getLightingPeriod as lightingPeriod, advanceClock } from './simulation/clock.js';","import { getNeedRefusal, decayNeeds } from './simulation/needs.js';","import { spendMoney, earnMoney, payRent, extendRent } from './simulation/economy.js';"];
-const imports = [stateImport, persistenceImport, effectsImport, ...extraImports, "import { createInkAdapter } from './narrative/ink-adapter.js';", "import { parseNarrativeTag } from './narrative/tag-contract.js';", "import { STORY_SEQUENCE, nextStoryBeat } from './narrative/story-sequence.js';", "import { makeSceneCheckpoint, restoreSceneCheckpoint } from './narrative/scene-checkpoint.js';", "import { getCharacterDefinition, getCharacterScale } from './characters/definitions.js';", "import { getRoomNPCs } from './characters/presence.js';", "import { wantsInitiative, selectSmartObject, initiativeResponse, advanceNpcNeeds, rewardNpcSocial } from './characters/npc-policy.js';", "import { createNavigationGrid } from './world/navigation-grid.js';", "import { SHOPKEEPERS, ensureClerkState as clerkState, getClerkTier as clerkTier } from './characters/clerk-social.js';", "import { getTodayWeather as townWeather, getTodayNewspaper as townNews, getFeaturedTvChannel as townTv } from './world/town-context.js';", "import { createDialogueEngine } from './narrative/dialogue-engine.js';", "import { syncStoryPhoneMessages, sendPhoneInitiative, replyToPhoneMessage, deliverPendingPhoneReplies } from './communication/phone.js';", "import { ensureVirtualMachine } from './computer/state.js';", "import { createAppRenderer } from './computer/app-renderer.js';", "import { createDesktopShell } from './computer/desktop-shell.js';", "import { handleMessengerRollover } from './communication/legacy-messenger.js';", "import { syncKnockContacts, advanceKnockTiming, expireKnockSessions } from './communication/contextual-knock.js';", "import { canOpenApartmentConversation, openApartmentConversation, leaveApartmentConversation, apartmentConversationOptions, viewApartmentConversation, chooseApartmentTurn } from './narrative/apartment-conversation.js';", "import { dispatchStorylet, finishStorylet, validStoryletCheckpoint } from './narrative/storylet-director.js';", "import { runAmbientExchange, readWitnessedAmbientExchange } from './narrative/ambient-conversation.js';", "import { ambientContinuationOptions, chooseAmbientContinuation, readAmbientContinuation } from './narrative/ambient-continuation.js';", "import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiateLumiPhysical, leaveLumiPhysical, viewLumiPhysical, lumiPhysicalOptions, chooseLumiPhysical, expireLumiPhysical } from './narrative/lumi-conversation.js';"].join('\n');
+const extraImports = ["import { ensureClockMinutes as normalizeClock, formatClockTime as formatTime, getLightingPeriod as lightingPeriod, advanceClock } from './simulation/clock.js';","import { getNeedRefusal, decayNeeds, prepareTea } from './simulation/needs.js';","import { spendMoney, earnMoney, payRent, extendRent } from './simulation/economy.js';"];
+const imports = [stateImport, persistenceImport, effectsImport, ...extraImports, "import { createInkAdapter } from './narrative/ink-adapter.js';", "import { parseNarrativeTag } from './narrative/tag-contract.js';", "import { STORY_SEQUENCE, canStartStoryBeat, isStoryBeatReady, nextStoryBeat } from './narrative/story-sequence.js';", "import { makeSceneCheckpoint, restoreSceneCheckpoint } from './narrative/scene-checkpoint.js';", "import { getCharacterDefinition, getCharacterScale } from './characters/definitions.js';", "import { getRoomNPCs } from './characters/presence.js';", "import { wantsInitiative, selectSmartObject, initiativeResponse, advanceNpcNeeds, rewardNpcSocial } from './characters/npc-policy.js';", "import { createNavigationGrid } from './world/navigation-grid.js';", "import { SHOPKEEPERS, ensureClerkState as clerkState, getClerkTier as clerkTier } from './characters/clerk-social.js';", "import { getTodayWeather as townWeather, getTodayNewspaper as townNews, getFeaturedTvChannel as townTv } from './world/town-context.js';", "import { createDialogueEngine, lumiMainTopics } from './narrative/dialogue-engine.js';", "import { syncStoryPhoneMessages, sendPhoneInitiative, replyToPhoneMessage, deliverPendingPhoneReplies } from './communication/phone.js';", "import { ensureVirtualMachine } from './computer/state.js';", "import { createAppRenderer } from './computer/app-renderer.js';", "import { createDesktopShell } from './computer/desktop-shell.js';", "import { handleMessengerRollover } from './communication/legacy-messenger.js';", "import { syncKnockContacts, advanceKnockTiming, expireKnockSessions } from './communication/contextual-knock.js';", "import { canOpenApartmentConversation, openApartmentConversation, leaveApartmentConversation, apartmentConversationOptions, viewApartmentConversation, chooseApartmentTurn } from './narrative/apartment-conversation.js';", "import { dispatchStorylet, finishStorylet, validStoryletCheckpoint } from './narrative/storylet-director.js';", "import { runAmbientExchange, readWitnessedAmbientExchange } from './narrative/ambient-conversation.js';", "import { ambientContinuationOptions, chooseAmbientContinuation, readAmbientContinuation } from './narrative/ambient-continuation.js';", "import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiateLumiPhysical, leaveLumiPhysical, viewLumiPhysical, lumiPhysicalOptions, chooseLumiPhysical, expireLumiPhysical } from './narrative/lumi-conversation.js';"].join('\n');
 assert.ok(source.startsWith(imports + '\n'), 'legacy persistence import changed');
 const legacySource = source.slice(imports.length);
 const seam = '  window.MYGAL_TEST =';
@@ -68,7 +68,7 @@ function setup() {
   const localStorage = { getItem: (key) => storage.get(key) ?? null, setItem: (key, val) => storage.set(key, val) };
   const math = Object.create(Math);
   math.random = () => 0;
-  runInNewContext(instrumented, { window, localStorage, console, Math: math, createInitialState, migrateState, periodFromMinutes, createSaveRepository, SAVE_SLOTS, clampStat, mutateNeed, remember, applyStoryEffect, normalizeClock, formatTime, lightingPeriod, advanceClock, getNeedRefusal, decayNeeds, spendMoney, earnMoney, payRent, extendRent, createInkAdapter, parseNarrativeTag, STORY_SEQUENCE, nextStoryBeat, makeSceneCheckpoint, restoreSceneCheckpoint, getCharacterDefinition, getCharacterScale, getRoomNPCs, wantsInitiative, selectSmartObject, initiativeResponse, advanceNpcNeeds, rewardNpcSocial, createNavigationGrid, SHOPKEEPERS, clerkState, clerkTier, townWeather, townNews, townTv, createDialogueEngine, syncStoryPhoneMessages, sendPhoneInitiative, replyToPhoneMessage, deliverPendingPhoneReplies, syncKnockContacts, advanceKnockTiming, expireKnockSessions, canOpenApartmentConversation, openApartmentConversation, leaveApartmentConversation, apartmentConversationOptions, viewApartmentConversation, chooseApartmentTurn, dispatchStorylet, finishStorylet, validStoryletCheckpoint, runAmbientExchange, readWitnessedAmbientExchange, ambientContinuationOptions, chooseAmbientContinuation, readAmbientContinuation, canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiateLumiPhysical, leaveLumiPhysical, viewLumiPhysical, lumiPhysicalOptions, chooseLumiPhysical, expireLumiPhysical, ensureVirtualMachine, createAppRenderer, createDesktopShell, handleMessengerRollover }, { filename: 'engine_bundle.js' });
+  runInNewContext(instrumented, { window, localStorage, console, Math: math, createInitialState, migrateState, periodFromMinutes, createSaveRepository, SAVE_SLOTS, clampStat, mutateNeed, remember, applyStoryEffect, normalizeClock, formatTime, lightingPeriod, advanceClock, getNeedRefusal, decayNeeds, prepareTea, spendMoney, earnMoney, payRent, extendRent, createInkAdapter, parseNarrativeTag, STORY_SEQUENCE, canStartStoryBeat, isStoryBeatReady, nextStoryBeat, makeSceneCheckpoint, restoreSceneCheckpoint, getCharacterDefinition, getCharacterScale, getRoomNPCs, wantsInitiative, selectSmartObject, initiativeResponse, advanceNpcNeeds, rewardNpcSocial, createNavigationGrid, SHOPKEEPERS, clerkState, clerkTier, townWeather, townNews, townTv, createDialogueEngine, lumiMainTopics, syncStoryPhoneMessages, sendPhoneInitiative, replyToPhoneMessage, deliverPendingPhoneReplies, syncKnockContacts, advanceKnockTiming, expireKnockSessions, canOpenApartmentConversation, openApartmentConversation, leaveApartmentConversation, apartmentConversationOptions, viewApartmentConversation, chooseApartmentTurn, dispatchStorylet, finishStorylet, validStoryletCheckpoint, runAmbientExchange, readWitnessedAmbientExchange, ambientContinuationOptions, chooseAmbientContinuation, readAmbientContinuation, canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiateLumiPhysical, leaveLumiPhysical, viewLumiPhysical, lumiPhysicalOptions, chooseLumiPhysical, expireLumiPhysical, ensureVirtualMachine, createAppRenderer, createDesktopShell, handleMessengerRollover }, { filename: 'engine_bundle.js' });
   return { ...window.__baseline, storage };
 }
 
@@ -77,7 +77,7 @@ const plain = (value) => JSON.parse(JSON.stringify(value));
 test('new game has independent state, canonical facts and private beliefs', () => {
   const h = setup();
   const a = h.createInitialState(), b = h.createInitialState();
-  assert.equal(a.schema, 'mygal.save.v3');
+  assert.equal(a.schema, 'mygal.save.v4');
   assert.equal(a.facts.lumi_species, 'alien');
   assert.equal(a.facts.lumi_relation_to_milo, 'none');
   assert.equal(a.lumi.state, 'light');
@@ -143,7 +143,7 @@ test('story progression uses incomplete beats and stops at the resolution', () =
 test('legacy partial save fills existing supported defaults and preserves values', () => {
   const h = setup();
   const migrated = h.migrateState({ schema: 'mygal.save.v1', needs: { hunger: 35 }, economy: { money: 18 }, memories: ['worked_diner'], lumi: { state: 'fire' } });
-  assert.equal(migrated.schema, 'mygal.save.v3');
+  assert.equal(migrated.schema, 'mygal.save.v4');
   assert.equal(migrated.needs.hunger, 35);
   assert.equal(migrated.needs.hydration, h.createInitialState().needs.hydration);
   assert.equal(migrated.economy.money, 18);
@@ -215,6 +215,8 @@ test('canonical Lumi state chooses the appropriate character and bilingual dialo
   for (const lang of ['en', 'ar']) {
     for (const form of ['light', 'flicker', 'fire']) {
       const h = setup(); h.setLanguage(lang); h.silenceHUD();
+      h.state().facts.lumi_sheltered = true;
+      h.state().beliefs.milo.knows_alien = true;
       h.applyEffect('lumi_state:' + form);
       const key = form === 'fire' ? 'lumi_fire' : 'lumi_light';
       assert.equal(h.CharacterSystem.getDef('lumi').id, key);
