@@ -56,7 +56,7 @@ Read [DIGITAL_LIFE_DESIGN.md](DIGITAL_LIFE_DESIGN.md) before the next OS/communi
 
 ## Renderer experiment (owner approved, 2026-12-05)
 
-Separate Babylon B0/B1 trial on top of the integrated candidate; see [BABYLON_MIGRATION.md](BABYLON_MIGRATION.md). Phaser production remains intact until actual Babylon browser, visual and real-device acceptance. No wholesale engine rewrite or lost N2/N3 gates. R3/R4 remain in scope.
+The [Babylon B0/B1 trial](BABYLON_MIGRATION.md) runs the compatibility game and one live Gemini room in WebGL2. The [feasibility record](verification/babylon-feasibility.md) recommends validating one connected floor on Android while continuing to ship the Phaser reference. Original N2/N3, R3 and R4 acceptance gates remain open.
 
 ## Deferred
 

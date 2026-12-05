@@ -1,4 +1,16 @@
-import {Engine,Scene,FreeCamera,Camera,Vector3,Color3,Color4,MeshBuilder,Mesh,StandardMaterial,Material,Texture,DynamicTexture} from '@babylonjs/core';
+// Import the modules used by this WebGL surface to keep the offline bundle small.
+import { Engine } from '@babylonjs/core/Engines/engine.js';
+import { Scene } from '@babylonjs/core/scene.js';
+import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera.js';
+import { Camera } from '@babylonjs/core/Cameras/camera.js';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { Color3, Color4 } from '@babylonjs/core/Maths/math.color.js';
+import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder.js';
+import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
+import { Material } from '@babylonjs/core/Materials/material.js';
+import { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
+import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture.js';
 
 // B0 compatibility stage: real Babylon meshes; existing baked room art and logical positions.
 // B1 live room lab deliberately does not write gameplay state.
@@ -12,8 +24,8 @@ export function create(canvas,assets) {
   camera.setTarget(Vector3.Zero());camera.mode=Camera.ORTHOGRAPHIC_CAMERA;
   camera.orthoLeft=-W/2;camera.orthoRight=W/2;camera.orthoTop=H/2;camera.orthoBottom=-H/2;camera.minZ=.1;camera.maxZ=30;scene.activeCamera=camera;
   const material=(name,alpha=false)=>{
-    const m=new StandardMaterial(name,scene);m.disableLighting=true;m.emissiveColor=Color3.Black();m.specularColor=Color3.Black();m.backFaceCulling=false;
-    if(alpha){m.transparencyMode=Material.MATERIAL_ALPHATEST;m.alphaCutOff=.5;}
+    const m=new StandardMaterial(name,scene);m.disableLighting=true;m.emissiveColor=Color3.White();m.linkEmissiveWithDiffuse=true;m.specularColor=Color3.Black();m.backFaceCulling=false;
+    if(alpha){m.transparencyMode=Material.MATERIAL_ALPHATEST;m.useAlphaFromDiffuseTexture=true;m.alphaCutOff=.5;}
     return m;
   };
   const texture=(uri,name,alpha=false)=>{
@@ -22,7 +34,7 @@ export function create(canvas,assets) {
     return t;
   };
   const plane=(name,width,height,mat)=>{
-    const p=MeshBuilder.CreatePlane(name,{width,height,sideOrientation:Mesh.DOUBLESIDE},scene);p.material=mat;p.isPickable=false;return p;
+    const p=CreatePlane(name,{width,height,sideOrientation:Mesh.DOUBLESIDE},scene);p.material=mat;p.isPickable=false;return p;
   };
   const bgMat=material('baked-background'),bg=plane('room',W,H,bgMat);bg.position.z=2;
   const rooms=new Map(), actors=new Map();let bgKey='';

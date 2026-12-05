@@ -4,6 +4,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from PIL import Image
 ROOT=Path(__file__).resolve().parent.parent
 DIST=ROOT/'dist'
 def run(args):
@@ -19,6 +20,18 @@ def main():
     sprite=ROOT/'assets/modular_3d/aseprite_chars/milo_sheet.png'
     if not sprite.is_file(): sprite=ROOT/manifest['sprites']['milo']['path']
     data['sprite']='data:image/png;base64,'+base64.b64encode(sprite.read_bytes()).decode()
+    with Image.open(sprite) as image:
+        if image.size != (128, 256):
+            raise ValueError('The room demo needs four directions of four 32×64 Milo frames')
+        alpha=image.convert('RGBA').getchannel('A').point(lambda v: 255 if v >= 128 else 0)
+        feet=[]
+        for y in range(0, image.height, 64):
+            for x in range(0, image.width, 32):
+                box=alpha.crop((x,y,x+32,y+64)).getbbox()
+                if box is None:
+                    raise ValueError('Milo has an empty frame')
+                feet.append(box[3] / 64)
+        data['spriteFeet']=feet
     js=subprocess.run(['node','tools/bundle_babylon.mjs','lab'],cwd=ROOT,check=True,capture_output=True,text=True).stdout.replace('</script','<\\/script')
     html='''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MYGAL — Babylon live room</title>
 <style>body{margin:auto;max-width:1000px;padding:12px;background:#1c1917;color:#f5ecda;font:15px system-ui}h1{font-size:20px}canvas{width:100%;height:auto;aspect-ratio:16/9;image-rendering:pixelated;border:1px solid #66594c}label{display:inline-flex;gap:6px;align-items:center;margin:8px}button,select{font:inherit;background:#3b3128;color:inherit;border:1px solid #8c7863;border-radius:7px;padding:12px}button{touch-action:none;min-width:50px;min-height:48px}#pad{display:grid;grid-template-columns:repeat(3,54px);gap:5px;width:max-content}#pad button:first-child{grid-column:2}#pad button:nth-child(2){grid-column:1}#error{color:#ffb7a9}p{line-height:1.5}</style>
