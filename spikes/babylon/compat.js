@@ -12,7 +12,7 @@ export function create(canvas,assets) {
   camera.setTarget(Vector3.Zero());camera.mode=Camera.ORTHOGRAPHIC_CAMERA;
   camera.orthoLeft=-W/2;camera.orthoRight=W/2;camera.orthoTop=H/2;camera.orthoBottom=-H/2;camera.minZ=.1;camera.maxZ=30;scene.activeCamera=camera;
   const material=(name,alpha=false)=>{
-    const m=new StandardMaterial(name,scene);m.disableLighting=true;m.emissiveColor=Color3.White();m.specularColor=Color3.Black();m.backFaceCulling=false;
+    const m=new StandardMaterial(name,scene);m.disableLighting=true;m.emissiveColor=Color3.Black();m.specularColor=Color3.Black();m.backFaceCulling=false;
     if(alpha){m.transparencyMode=Material.MATERIAL_ALPHATEST;m.alphaCutOff=.5;}
     return m;
   };
