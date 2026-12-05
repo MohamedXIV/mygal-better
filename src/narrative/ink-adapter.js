@@ -4,6 +4,8 @@ export const INK_LANGUAGES = Object.freeze(['en', 'ar']);
 export function syncVarsToStory(story, state) {
   const v = story.variablesState;
   v['act'] = state.clock.act; v['day'] = state.clock.day; v['lumi_state'] = state.lumi.state;
+  v['milo_knows_alien'] = state.beliefs.milo.knows_alien;
+  v['lumi_familiar'] = state.narrative.completedEvents.includes('a2_2_mira_lumi_friendship');
   v['mira_knows_alien'] = state.beliefs.mira.knows_alien; v['mira_gf_corrected'] = state.beliefs.mira.girlfriend_corrected;
   v['roxy_believes_cousin'] = state.beliefs.roxy.lumi_relation === 'overseas_cousin'; v['roxy_cousin_challenged'] = state.beliefs.roxy.cousin_challenged;
   v['roxy_knows_alien'] = state.beliefs.roxy.knows_alien; v['luca_knows_alien'] = state.beliefs.luca.knows_alien;

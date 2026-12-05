@@ -14,6 +14,8 @@ VAR lumi_stability = 72
 VAR mood = 75
 VAR hunger = 82
 VAR rest = 88
+VAR milo_knows_alien = false
+VAR lumi_familiar = false
 VAR lumi_sheltered = false
 VAR lumi_house_rules_done = false
 VAR mira_visited = false
@@ -33,9 +35,9 @@ VAR fire_escalated_mira = false
 VAR over_appeased_lumi = false
 VAR roxy_affection = 65
 VAR roxy_trust = 60
-VAR lumi_affection = 40
-VAR lumi_trust = 40
-VAR lumi_comfort = 45
+VAR lumi_affection = 0
+VAR lumi_trust = 20
+VAR lumi_comfort = 20
 VAR roxy_lumi_rapport = 20
 VAR mem_overslept = false
 VAR mem_overslept_roxy_date = false
@@ -55,7 +57,7 @@ VAR mem_freelance_great = false
 
 === a1_1_ordinary_day ===
 # speaker:narrator # music:home
-Morning sunlight spills across the living room rug. Your apartment is a little cluttered, a little warm, and completely yours.
+Rain taps the living room window. Your apartment is a little cluttered, a little warm, and completely yours.
 # speaker:milo # expr:smiling
 Coffee's on, rent's due in a few days, and Roxy's still away on her trip. Honestly? Not a bad Tuesday—as long as I actually remember to eat and earn some cash.
 # speaker:narrator # sfx:phone
@@ -75,73 +77,87 @@ Your phone buzzes on the coffee table. A message from Roxy pops up, right on sch
 # speaker:narrator
 Another text arrives from Luca: "Coffee at the café later? Also, the diner down the street is still hiring quick part-time shifts if you need rent money."
 # speaker:milo # expr:neutral # effect:complete:a1_1_ordinary_day
-Alright. Keep an eye on Food, Drink, Rest, and Mood—then answer the apartment door when evening rolls around.
+I'll take a look at the front garden before I head out. It's coming down pretty hard.
 -> END
 
 === a1_2_lumi_arrival ===
-# speaker:narrator # music:lumi_light # sfx:door
-A soft knock—hesitant, almost apologetic—taps at your apartment door. Standing in the hallway light is a petite young woman in an oversized cream sweater, looking completely lost.
+# speaker:narrator # music:lumi_light
+Rain rattles the gate of your front garden. A woman about your age stands just inside it, shivering in a coat that's soaked through. She moves back when you step outside.
+# speaker:milo # expr:concerned
+Are you hurt? You can stay under the eaves if you like.
 # speaker:lumi_light # expr:nervous
-Um... excuse me. Is this a safe place to rest? The lights outside were very loud, and—oh. You're tall.
-# speaker:milo # expr:surprised
-Uh—hey? Are you okay? Do you need to call someone? Wait... are your ears—
-# speaker:lumi_light # expr:shy
-Ah! Lumi forgot to tuck them properly. Please don't shout. Humans shout when shapes don't match their expectations.
-# speaker:milo # expr:surprised
-Hold on. "Humans"? Did you just say humans like you're... not one?
-# speaker:lumi_light # expr:apologetic # sfx:lumi_flicker
-For half a second, her violet eyes catch a faint golden glint, and the air around her hair shimmers like heat over summer asphalt—then settles right back into soft warmth.
-# speaker:lumi_light # expr:reflective # effect:fact:lumi_sheltered:true # effect:fact:milo_knows_alien:true
-I am an adult traveler from... somewhere quite far from here. My kind normally feeds on human fascination and desire, but I voluntarily turned down my powers to live a quiet, gentle life. My name is Lumi.
-* [Invite her inside warmly: "Come in, Lumi. Let's get you some tea first."]
-  # speaker:milo # expr:smiling # effect:rel:lumi:trust:+10 # effect:rel:lumi:comfort:+10 # effect:lumi_stability:+10
-  # speaker:lumi_light # expr:delighted
-  Tea? Warm leaves in water? Lumi would like that very much. Thank you, Milo.
-* [Stay cautious but kind: "You can stay tonight, but we need ground rules."]
-  # speaker:milo # expr:concerned # effect:rel:lumi:trust:+5 # effect:rel:lumi:comfort:+4
-  # speaker:lumi_light # expr:neutral
-  Ground rules sound very reasonable. Lumi promises not to break your furniture or your local physics.
--
-# speaker:lumi_light # expr:reflective
-Lumi notices the glowing rectangle on the table. "When you asked if I needed to call someone... is that what this is for?"
+I'm all right. I thought the gate meant I should wait here. Am I in the way?
 # speaker:milo # expr:neutral
-It's a phone. I can talk to someone who isn't here.
+No. I'm Milo. Would you like me to call someone?
 # speaker:lumi_light # expr:shy
-Even when they are far away? But... how do they fit inside it? Oh. Lumi has a lot to learn.
-# speaker:narrator # effect:complete:a1_2_lumi_arrival # effect:advance_time
-While your actual girlfriend Roxy is out of town, you are sheltering an extraterrestrial houseguest. She is not your cousin and not your girlfriend—just Lumi.
+Lumi. And no, please. I don't have anyone close enough to call to.
+* [Offer a towel and somewhere warm.]
+  # speaker:milo # expr:smiling
+  You can come in and dry off. I'll make tea if you want some.
+  # speaker:lumi_light # expr:shy # effect:rel:lumi:comfort:+4
+  A towel would be enough. Could you leave it by the door?
+* [Offer shelter and give her room to decide.]
+  # speaker:milo # expr:neutral
+  You're welcome inside. I'll leave the door open and give you some space.
+  # speaker:lumi_light # expr:reflective # effect:rel:lumi:trust:+4
+  Thank you. Give me a moment, please.
+-
+# speaker:narrator # effect:fact:lumi_sheltered:true # effect:complete:a1_2_lumi_arrival
+You go ahead to clear a place by the heater. After a moment you hear her come in and take off her shoes.
 -> END
 
 === a1_3_house_rules ===
 # speaker:narrator # music:home
-The next morning, Lumi is sitting cross-legged on the living room sofa, studying the TV remote as if it were a diplomatic treaty.
+In the living room, Lumi has put the damp towel on her chair to keep the water off the cushion. A baking show is running quietly.
 # speaker:lumi_light # expr:curious
-Milo, why do the tiny people inside this glass box argue so loudly about baking cakes? Does the winner rule the neighborhood?
+Does the winner get crowned ruler of the neighborhood, or do they just get the cake?
 # speaker:milo # expr:amused
-No, human television just runs on drama and butter. Look—we should figure out sleeping arrangements, food, and how to keep you comfortable while you're staying here.
+A little trophy, usually. You can take the couch tonight. My room's upstairs. The other bedroom is my sister Mira's, so let's leave it as she left it.
+# speaker:lumi_light # expr:reflective
+All right. When you offered to call someone, did you mean with that little thing on the table?
+# speaker:milo # expr:neutral
+My phone, yeah. You can talk to somebody even when they're far away.
 # speaker:lumi_light # expr:shy
-Lumi likes the sofa! It is very soft and smells like coffee and sunshine. Also... there is a catch you should know.
-# speaker:lumi_light # expr:flicker # sfx:lumi_flicker # effect:lumi_state:flicker
-Her posture straightens a fraction. For a heartbeat, her violet eyes flash warm gold, and her voice drops into effortless, razor-sharp poise.
-# speaker:lumi_fire # expr:composed
-Staying in "Light" takes real restraint. She needs warmth, safety, and genuine affection from you to hold me back. Neglect her too long, and I'll step out to find what I need from the people around you instead.
-# speaker:milo # expr:surprised
-Wait—what does "find what I need" mean?!
-# speaker:lumi_light # expr:apologetic # effect:lumi_state:light
-The gold fades, and she hugs her sweater sleeves again, blushing softly.
-# speaker:lumi_light # expr:nervous
-Sometimes Lumi calls her "Bad Lumi." She isn't evil, Milo, just... much bolder and hungrier for attention. Please spend time with Lumi—cook, talk, or share tea—so Light can stay strong.
-* [Reassure her sincerely: "You've got it, Lumi. I won't leave you isolated here—we'll balance it."]
-  # speaker:milo # expr:smiling # effect:rel:lumi:trust:+8 # effect:rel:lumi:affection:+6 # effect:lumi_stability:+8
-  # speaker:lumi_light # expr:delighted
-  You're very easy to breathe around, Milo.
-* [Promise to spoil her completely out of fear of Fire: "Whatever you want—dates, gifts, snacks—just please keep Fire tucked away!"]
-  # speaker:milo # expr:embarrassed # effect:fact:over_appeased_lumi:true # effect:rel:lumi:comfort:+10 # effect:lumi_stability:+6
-  # speaker:lumi_light # expr:curious
-  Oh! You would do *anything* Lumi asks? ...Wait, why did Fire just chuckle in the back of my mind?
+How do they fit inside it? ...You don't have to show me. Could you tell me where the bathroom is instead?
+* [Show her where things are and let her rest.]
+  # speaker:milo # expr:smiling # effect:rel:lumi:comfort:+6
+  The bathroom's through that door. I'll show you where the clean towels are, then leave you to it.
+* [Agree to knock before entering each other's space.]
+  # speaker:milo # expr:neutral # effect:rel:lumi:trust:+8
+  The bathroom's through that door. And if either of us needs the other, let's knock first.
 -
-# speaker:narrator # effect:fact:lumi_house_rules_done:true # effect:complete:a1_3_house_rules # effect:set_act:2 # effect:advance_time
-Act I complete. Keep Lumi's emotional stability healthy—or risk Fire Lumi making her own plans in the city.
+# speaker:narrator # effect:fact:lumi_house_rules_done:true # effect:complete:a1_3_house_rules
+She sets the remote next to the towel, exactly where she found it. When you turn down the lamp, you think you see a fleck of gold in her eyes.
+-> END
+
+=== a1_4_private_reveal ===
+# speaker:narrator # music:lumi_light
+On a later day, you find two mugs set out in the living room. Lumi turns one so its handle faces you.
+# speaker:lumi_light # expr:reflective
+I watched how you did that last time. Could we talk here for a minute? Just us.
+# speaker:milo # expr:neutral
+Of course. What is it?
+# speaker:lumi_light # expr:flicker # sfx:lumi_flicker # effect:lumi_state:flicker # effect:set_belief:milo:knows_alien:true
+When you found me, I let you assume I was from somewhere down the road. I came from farther away than that. I'm not from Earth.
+# speaker:narrator
+She pushes her hair back. Two fine gold antennae catch the light. You recognize the same glint you saw by the lamp.
+# speaker:lumi_fire # expr:composed # effect:lumi_state:fire
+Some of my kind live on fascination and desire. I'm learning to live differently. Light and Fire are names for how I feel and speak, but the choices are mine either way.
+# speaker:lumi_light # expr:reflective # effect:lumi_state:light
+I'd rather tell people myself. You said Luca was your closest friend. If you need to ask him for help, you can tell him privately. Please keep it between the two of you.
+* [Thank her for trusting you. Ask what she needs.]
+  # speaker:milo # expr:concerned # effect:rel:lumi:trust:+8 # effect:lumi_stability:+8
+  Thanks for telling me. What would make staying here easier for you?
+  # speaker:lumi_light # expr:reflective
+  Tea sometimes. Space sometimes. I'll tell you which.
+* [Offer her anything if she'll keep Fire hidden.]
+  # speaker:milo # expr:embarrassed # effect:fact:over_appeased_lumi:true
+  I can bring you whatever you want. Just, please, don't do that in front of anyone.
+  # speaker:lumi_light # expr:reflective
+  I'll be careful, Milo. But I don't want you making bargains because you're afraid of me.
+-
+# speaker:narrator # effect:complete:a1_4_private_reveal # effect:set_act:2
+You let the tea cool between you. There will be more questions, but for now she gets to drink it in peace.
 -> END
 
 // =========================================================================
@@ -154,7 +170,7 @@ The front door flies open before you even set down your mug. A blur of copper-au
 # speaker:mira # expr:excited
 SURPRISE! Post-graduation summer freedom means I'm crashing at my favorite brother's place for a few days—wait.
 # speaker:narrator
-Mira skids to a halt beside the coffee table, green eyes locking onto Lumi curled up in your oversized sweater on the sofa.
+Mira skids to a halt beside the coffee table, green eyes locking onto Lumi curled up in a dry sweater on the sofa.
 # speaker:mira # expr:mischievous
 WHOA. Hold everything. Milo Moretti! Did you and Roxy break up?! Because if this adorable person is your new girlfriend, I am 100% upgrading my opinion of your taste!
 # speaker:milo # expr:embarrassed # effect:set_belief:mira:lumi_relation:new_girlfriend # effect:fact:mira_visited:true
@@ -165,10 +181,13 @@ You freeze for one catastrophic second before your brotherly conscience catches 
   Oh! Wait, really? You're still with Roxy? Okay, fair—thanks for not letting me make it weird. Still, hi Lumi! I'm Mira!
   # speaker:lumi_light # expr:delighted
   Hello, Mira! You have very bright energy.
-* [Trust Mira with the real truth: "Mira, sit down. She's not my girlfriend. She's... actually not from Earth."]
-  # speaker:milo # expr:concerned # effect:set_belief:mira:lumi_relation:alien_friend # effect:set_belief:mira:girlfriend_corrected:true # effect:set_belief:mira:knows_alien:true # effect:rel:mira:trust:+12 # effect:rel:lumi:trust:+6 # effect:lumi_stability:+8
-  # speaker:lumi_light # expr:flicker # sfx:lumi_flicker
-  Lumi hesitantly lets her golden antennae shimmer into view for two seconds. Mira stares, blinks once, and grins ear to ear.
+* [Correct Mira and let Lumi decide what to tell her.]
+  # speaker:milo # expr:concerned
+  We're not dating. She's our guest. Lumi, do you want to introduce yourself?
+  # speaker:lumi_light # expr:flicker # sfx:lumi_flicker # effect:set_belief:mira:lumi_relation:alien_friend # effect:set_belief:mira:girlfriend_corrected:true # effect:set_belief:mira:knows_alien:true # effect:rel:mira:trust:+12 # effect:rel:lumi:trust:+6 # effect:lumi_stability:+8
+  I'm Lumi. And there's something else I'd rather tell you myself. I didn't grow up on Earth. Look, if you want.
+  # speaker:narrator
+  Lumi lifts her hair just long enough for Mira to see.
   # speaker:mira # expr:excited
   NO WAY. A real alien in Milo's living room?! Okay, my lips are sealed—and I am definitely taking you out for iced waffles!
 * [Stall awkwardly: "Uh—it's complicated, Mira! I'll explain later, I promise!"]
@@ -176,15 +195,18 @@ You freeze for one catastrophic second before your brotherly conscience catches 
   # speaker:mira # expr:mischievous
   "Complicated" is Milo-speak for "I'm panicking." Fine! I'll let you sweat while I make friends with your mysterious new girlfriend!
 -
-# speaker:narrator # effect:complete:a2_1_mira_arrival # effect:advance_time
-Mira drops her backpack by the hallway and pulls Lumi toward the kitchen.
+# speaker:narrator
+Mira drops her backpack by the door and asks Lumi to join her in the kitchen.
+# speaker:mira # expr:cheerful
+If you need a bed, you can use my room upstairs. I'll take the couch while I'm here. Fair warning: the wardrobe sticks.
+# effect:fact:lumi_guest_room_offered:true # effect:complete:a2_1_mira_arrival # effect:advance_time
 -> END
 
 === a2_2_mira_lumi_friendship ===
 # speaker:narrator # music:park
 Afternoon sun filters through the park trees. Mira has talked Lumi into trying flaky croissants and rating every dog that trots past the bench.
 # speaker:mira # expr:cheerful
-See? Earth isn't just rent and exams! It's warm pastries and golden retrievers with zero thoughts behind their eyes.
+See? Alderbrook isn't just rent and exams! It's warm pastries and golden retrievers with zero thoughts behind their eyes.
 # speaker:lumi_light # expr:delighted
 The yellow dog looked at Lumi and wagged its entire back half! Mira, being your friend feels very warm.
 {lumi_stability < 45:
@@ -213,7 +235,7 @@ Watching them laugh under the trees, you notice how much easier Lumi breathes wh
 # speaker:narrator # music:cafe
 At the neighborhood café, Luca slides an espresso across the table, studying you with the dry skepticism of a four-year best friend.
 # speaker:luca # expr:amused
-You've checked your phone six times in ten minutes, Milo. And when I stopped by yesterday, a blonde girl I've never met was watering your plants.
+You've checked your phone six times in ten minutes, Milo. I ran into Mira earlier. She said you have a guest who's learning her way around town.
 {lumi_stability < 45:
   # speaker:narrator # music:lumi_fire
   Wait—why is Luca's collar straightened, and why is he staring thoughtfully at a gold-tinted napkin note beside his cup?
@@ -222,8 +244,9 @@ You've checked your phone six times in ten minutes, Milo. And when I stopped by 
   # speaker:milo # expr:surprised
   Whoa—Luca, hold on! That wasn't—you have to stay careful around her when she's in that mood!
 }
-* [Confide the alien truth to Luca: "You're going to think I lost my mind, but Lumi isn't human."]
+* {milo_knows_alien} [Take Lumi up on her offer to confide in Luca, in private.]
   # speaker:milo # expr:concerned # effect:set_belief:luca:lumi_relation:known_alien # effect:set_belief:luca:knows_alien:true # effect:rel:luca:trust:+12
+  Lumi said I could tell you if I needed help. This stays between us: she's not from Earth.
   # speaker:luca # expr:surprised
   ...Wait. You're dead serious. Look at your face—you aren't joking. Okay. Breathe. I've got your back, Milo, just don't expect Roxy to buy a weak cover story.
 * [Keep it vague: "She's a friend in a tough spot. Just trust me for a few days, Luca."]
@@ -241,17 +264,17 @@ You take the cup without thinking twice. Classic thoughtful Luca—not even a hi
 
 === a2_4_mira_leaves ===
 # speaker:narrator # music:home
-Back at the apartment the next morning, Mira marches out of the hall with her backpack already zipped and slung over one shoulder.
+Back at the apartment, Mira marches out of the hall with her backpack already zipped and slung over one shoulder.
 # speaker:mira # expr:cheerful
 Milo! I've made a decision. I'm going back to Mom's for a while! I'm bored, I miss my own bed, and Mom promised lasagna tonight.
 # speaker:milo # expr:surprised
-Yesterday you said you wanted to stay another week!
+I thought you wanted to stay longer!
 # speaker:mira # expr:mischievous
-That was yesterday! Try to keep up, old man.
+I changed my mind! Try to keep up, old man.
 # speaker:lumi_light # expr:apologetic
 But Mira was happy here. Did Lumi do something wrong?
 # speaker:mira # expr:sincere
-Mira immediately hugs Lumi warmly. "No, silly! I can love being here and still want to go somewhere else. I'll text you all the time!"
+Mira offers a hug, and Lumi steps into it. "You didn't do anything wrong. I can love being here and still want to go home. I'll visit. And keep using the room, okay?"
 # speaker:lumi_light # expr:reflective
 ...Oh. Humans are allowed to leave without stopping caring?
 # speaker:milo # expr:smiling # sfx:door # effect:fact:mira_visiting:false # effect:fact:mira_voluntarily_left:true # effect:complete:a2_4_mira_leaves # effect:set_pov:mira # effect:advance_time
@@ -264,7 +287,7 @@ With a wave, Mira heads home on her own whim—and for a brief summer afternoon,
 
 === mira_interlude_1 ===
 # speaker:narrator # music:mira
-[PLAYING AS MIRA MORETTI] Two days after heading back to Mom's, you're enjoying post-graduation freedom at the Neighborhood Café when a familiar dark-blond head walks in.
+[PLAYING AS MIRA MORETTI] After heading back to Mom's, you're enjoying post-graduation freedom at the Neighborhood Café when a familiar dark-blond head walks in.
 # speaker:luca # expr:calm
 Oh—hey, Mira. Didn't expect to see you this side of town. Still celebrating surviving high school?
 # speaker:mira # expr:cheerful
@@ -298,7 +321,7 @@ Hey, you. Did you survive without me, or did the kitchen catch fire?
 # speaker:narrator
 Then Roxy's gaze glides past your shoulder to the sofa, where Light Lumi is blinking politely over a mug of chamomile tea.
 # speaker:roxy # expr:suspicious
-...Milo. Who is sitting on our couch in your sweater?
+...Milo. Who is sitting on our couch in that sweater?
 # speaker:milo # expr:embarrassed
 Uh—Roxy, this is Lumi! She's... my cousin. Visiting from overseas. Temporarily!
 # speaker:roxy # expr:annoyed # effect:fact:roxy_away:false # effect:fact:roxy_returned:true # effect:set_belief:roxy:lumi_relation:overseas_cousin
@@ -318,7 +341,7 @@ The cousin cover has bought you time—barely. Keep both Roxy's trust and Lumi's
 
 === a3_2_same_couch ===
 # speaker:narrator # music:home
-Two days later, you walk out of the kitchen to find Roxy and Lumi sharing the sofa, a fashion magazine open between them.
+You walk out of the kitchen to find Roxy and Lumi sharing the sofa, a fashion magazine open between them.
 {lumi_stability < 45:
   # speaker:lumi_fire # expr:playful # music:lumi_fire # effect:lumi_state:fire # effect:fact:fire_escalated_roxy:true
   Wait—Lumi's eyes are glowing amber! Fire Lumi leans close to Roxy, casually resting her chin on her hand. "You know, Roxanne, Milo spends all his time panicking. You deserve someone who actually appreciates how dazzling you are."
@@ -349,7 +372,7 @@ The living room is calmer for now—but the truth is straining at the seams.
 
 === a3_3_fire_in_living_room ===
 # speaker:narrator # music:lumi_fire
-That evening, tension spikes. Roxy spots Lumi's strange metallic travel charm on the coffee table and demands real answers.
+Tension spikes later. Roxy spots Lumi's strange metallic travel charm on the coffee table and demands real answers.
 # speaker:roxy # expr:suspicious
 No passport stamp, no luggage, and you didn't recognize Milo's hometown. Milo, stop staring at the floor.
 # speaker:lumi_light # expr:flicker # sfx:lumi_flicker # effect:lumi_state:flicker
@@ -372,7 +395,7 @@ I catch surface thoughts when emotions run loud. Not everything—I could be wro
   Oh, Milo... careful making promises like that to someone like me.
 -
 # speaker:narrator # effect:lumi_state:light # effect:complete:a3_3_fire_in_living_room # effect:advance_time
-After a long exhale, Light returns. Next afternoon, everything collides.
+After a long exhale, Light returns. The conversation is far from over.
 -> END
 
 === a3_4_conflicting_claims ===
@@ -382,7 +405,7 @@ Your phone rings on speaker from Mira while Roxy is right across the kitchen cou
 (Phone) "Hey Milo! Tell Lumi I found that waffle recipe! Also—"
 {mira_gf_corrected:
   # speaker:mira # expr:cheerful
-  (Phone) "—tell her I'm glad she's staying as your friend even after I thought she was your new girlfriend on day one!"
+  (Phone) "—tell her I'm glad she's staying as your friend even after I thought she was your new girlfriend when we met!"
 - else:
   # speaker:mira # expr:mischievous
   (Phone) "—how's your mysterious 'new girlfriend' holding up?! Did you tell Roxy?!"
@@ -393,8 +416,11 @@ Your phone rings on speaker from Mira while Roxy is right across the kitchen cou
   # speaker:luca # expr:serious
   Luca steps in from the hall with groceries: "No more stalling, Milo. Roxy deserves the real story, and I'll back you up."
 }
-* [Come completely clean to Roxy: "Lumi is not my cousin and never an affair. She's an alien—what you saw was real."]
-  # speaker:milo # expr:protective # effect:set_belief:roxy:knows_alien:true # effect:set_belief:roxy:lumi_relation:known_alien # effect:rel:roxy:trust:+14 # effect:rel:roxy:suspicion:-15 # effect:rel:lumi:trust:+8
+* [Own the lie and let Lumi speak for herself.]
+  # speaker:milo # expr:protective
+  I lied about the cousin story. Lumi and I aren't having an affair. What you saw was real, but it's her story to tell.
+  # speaker:lumi_light # expr:reflective # effect:set_belief:roxy:knows_alien:true # effect:set_belief:roxy:lumi_relation:known_alien # effect:rel:roxy:trust:+14 # effect:rel:roxy:suspicion:-15 # effect:rel:lumi:trust:+8
+  I'll tell you, Roxy. I'm not from Earth. I hid that because I didn't know how you'd react.
   # speaker:roxy # expr:surprised
   ...An alien. I was jealous of an actual extraterrestrial shapeshifter who likes chamomile tea?!
   # speaker:roxy # expr:tired
@@ -471,7 +497,7 @@ Night settles over the city skyline. Lumi sits by the window, lamps casting warm
 # speaker:lumi_light # expr:reflective
 Milo... on my world, desire is simple—like gravity. Here, humans separate wanting someone from trusting them, protecting them, and choosing them every morning.
 # speaker:lumi_fire # expr:gentle # effect:lumi_state:fire
-Fire's amber eyes meet yours—honest and sharp. "Light still wonders if we're two people sharing one body. Maybe neither of us needs a final scientific label."
+Lumi's eyes turn amber. "When I speak like this, people act like someone else has walked into the room. I remember every word either way."
 # speaker:milo # expr:smiling
 Whether you're quiet or bold... you're Lumi.
 # speaker:lumi_light # expr:delighted # effect:lumi_state:light # effect:rel:lumi:affection:+10 # effect:rel:lumi:trust:+10
@@ -498,7 +524,7 @@ Morning light fills the living room. Every promise, gift, and moment of balance�
 }
 {not roxy_knows_alien:
   # speaker:lumi_fire # expr:composed # effect:set_belief:roxy:knows_alien:true # effect:set_belief:roxy:lumi_relation:known_alien
-  Lumi lets her golden antennae shimmer gently in the sunlight, then returns to Light.
+  "I'm from another world, Roxy." Lumi lets her golden antennae catch the sunlight. "I should have told you myself sooner."
   # speaker:roxy # expr:surprised
   ...Okay. Seeing it in broad daylight definitely settles the "cousin" debate.
 }
@@ -508,11 +534,11 @@ Alright, Milo. No more dodging. Tell us honestly what you want our future to loo
 Whatever we choose, Lumi wants it freely chosen—not instinct, not fear, not guilt.
 * [Choose Roxy: "Roxy, I want to build our relationship right—with real honesty. And Lumi will always have a home with us."]
   -> ending_roxy
-* [Choose Lumi: "Roxy, you deserve someone who isn't torn. My heart is with Lumi—if she chooses me freely."]
+* {lumi_familiar} [Choose Lumi: "Roxy, you deserve someone who isn't torn. My heart is with Lumi—if she chooses me freely."]
   -> ending_lumi
 * [Choose Chosen Family: "No romance pressure—just honest friendship, trust, and a home where Lumi belongs."]
   -> ending_chosen_family
-* {roxy_lumi_rapport >= 30 and roxy_trust >= 55 and lumi_trust >= 50} [Choose All Three Together (Consensual Triad): "What if all three of us freely choose the same couch?"]
+* {lumi_familiar and roxy_lumi_rapport >= 30 and roxy_trust >= 55 and lumi_trust >= 50} [Choose All Three Together (Consensual Triad): "What if all three of us freely choose the same couch?"]
   -> ending_triad
 * {fire_escalated_luca} [Witness Fire Lumi's Takeover: Follow Luca to the Station]
   -> ending_fire_luca
@@ -539,11 +565,11 @@ ENDING 1/8 UNLOCKED: Honest Hearts (Roxy Romance).
 -> END
 
 === ending_lumi ===
-# speaker:roxy # expr:tired # music:lumi_light # effect:unlock_ending:lumi_romance # effect:complete:a4_3_resolution
+# speaker:roxy # expr:tired # music:lumi_light
 Roxy nods quietly, brave and composed. "That hurts, Milo. But thank you for finally respecting me enough to tell the truth. Take care of him, Lumi."
 # speaker:lumi_light # expr:delighted
 By the sunset window, Lumi takes your hand—steady and bright. "Not gravity. Not instinct. I'm Lumi—and I choose you, Milo."
-# speaker:milo # expr:smiling
+# speaker:milo # expr:smiling # effect:unlock_ending:lumi_romance # effect:complete:a4_3_resolution
 ENDING 2/8 UNLOCKED: Choosing Gravity (Lumi Romance).
 -> END
 
@@ -557,13 +583,13 @@ ENDING 3/8 UNLOCKED: Different Worlds, Found Family (Friendship).
 -> END
 
 === ending_triad ===
-# speaker:roxy # expr:affectionate # music:home # effect:unlock_ending:consensual_triad # effect:complete:a4_3_resolution
+# speaker:roxy # expr:affectionate # music:home
 Roxy blushes beneath her confident smirk. "I actually don't want to choose between keeping Milo and keeping you around, Lumi."
 # speaker:lumi_fire # expr:gentle # effect:lumi_state:fire
 "Then don't—on one condition: total honesty, clear boundaries, and nobody left out."
 # speaker:lumi_light # expr:delighted # effect:lumi_state:light
 Three mugs on the coffee table. Sunset light over the city. Three very different people who freely chose the same couch.
-# speaker:milo # expr:smiling
+# speaker:milo # expr:smiling # effect:unlock_ending:consensual_triad # effect:complete:a4_3_resolution
 ENDING 4/8 UNLOCKED: Different Worlds, Same Couch (Consensual Triad).
 -> END
 
@@ -579,6 +605,10 @@ ENDING 5/8 UNLOCKED: The Best Friend Fall (Fire Lumi × Luca — Chaos Ending).
 === ending_fire_roxy ===
 # speaker:lumi_fire # expr:incisive # music:lumi_fire # effect:lumi_state:fire # effect:unlock_ending:fire_roxy # effect:complete:a4_3_resolution
 Your phone pings with a selfie from the airport lounge: Fire Lumi wearing sunglasses, and Roxy grinning beside her with two boarding passes!
+{not roxy_knows_alien:
+  # speaker:roxy # expr:surprised # effect:set_belief:roxy:knows_alien:true # effect:set_belief:roxy:lumi_relation:known_alien
+  (Text) "Lumi told me where she's from. Her explanation made a lot more sense than yours."
+}
 # speaker:roxy # expr:teasing
 (Text) "You lied about having a cousin, Milo, so I'm borrowing your alien for a week in the sun. Feed yourself! 😘"
 # speaker:milo # expr:tired
@@ -608,12 +638,17 @@ ENDING 8/8 UNLOCKED: Captive of the Couch (Fire Lumi × Milo — Chaos Ending).
 // =========================================================================
 
 === inspect_sofa ===
-{lumi_sheltered:
+{milo_knows_alien:
   # speaker:milo # expr:amused
   The legendary apartment sofa. It has survived university exams, Mira's snack raids, and at least one intergalactic identity crisis.
 - else:
-  # speaker:milo # expr:smiling
-  My trusty living room sofa. Soft cushions, a coral pillow Roxy picked out, and plenty of memories of movie nights.
+  {lumi_sheltered:
+    # speaker:milo # expr:neutral
+    The couch is made up for Lumi. I should give her some space.
+  - else:
+    # speaker:milo # expr:smiling
+    My trusty living room sofa. Soft cushions, a coral pillow Roxy picked out, and plenty of memories of movie nights.
+  }
 }
 -> END
 
@@ -677,6 +712,11 @@ A quiet wooden bench under the trees. Good place to catch my breath and lift my 
 // =========================================================================
 
 === talk_lumi_casual ===
+{not milo_knows_alien:
+  # speaker:lumi_light # expr:shy
+  The towel is nearly dry. Is there somewhere I should put it when I'm done?
+  -> END
+}
 {lumi_state == "fire":
   # speaker:lumi_fire # expr:playful
   Checking up on me, Milo? Good instinct—keep me entertained and Light gets to stay in charge.
@@ -766,6 +806,7 @@ A quiet wooden bench under the trees. Good place to catch my breath and lift my 
 // =========================================================================
 
 === init_lumi_shy ===
+{not milo_knows_alien or not lumi_familiar: -> END}
 # speaker:lumi_light # expr:shy
 Um... Milo? Lumi didn't want to interrupt you, so Lumi waited right here...
 {lumi_stability < 55:
@@ -787,6 +828,7 @@ Um... Milo? Lumi didn't want to interrupt you, so Lumi waited right here...
 -> END
 
 === init_lumi_fire ===
+{not milo_knows_alien or not lumi_familiar: -> END}
 # speaker:lumi_fire # expr:playful # music:lumi_fire
 You didn't think I was going to stand quietly in the corner all day, did you, Milo?
 * [Match her wit: "Honestly? Not for a second. Need tea or company?"]

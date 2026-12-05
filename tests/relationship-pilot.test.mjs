@@ -11,7 +11,7 @@ import {validateIntentCatalog} from '../src/narrative/intent-resolver.js';
 import {canOpenApartmentConversation} from '../src/narrative/apartment-conversation.js';
 function fixture(){
  const s=createInitialState();
- for(const b of STORY_SEQUENCE.slice(0,12))applyStoryEffect(s,{unlockedEndings:[]},'complete:'+b.id);
+ for(const b of STORY_SEQUENCE.slice(0,STORY_SEQUENCE.findIndex(b=>b.id==='mira_interlude_2')))applyStoryEffect(s,{unlockedEndings:[]},'complete:'+b.id);
  Object.assign(s.facts,{lumi_sheltered:true,roxy_returned:true,mira_visiting:false,mira_voluntarily_left:true});
  s.world.activePov='mira';s.world.room='park';s.clock.minutes=17*60+15;
  assert.equal(nextStoryBeat(s).id,'mira_interlude_2');

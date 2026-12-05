@@ -8,8 +8,8 @@ import { createConversation } from '../src/narrative/conversation-session.js';
 import { selectMemory } from '../src/narrative/social-memory.js';
 import { LUMI_PHYSICAL_INTENTS,canOpenLumiPhysical,canInitiateLumiPhysical,openLumiPhysical,initiateLumiPhysical,leaveLumiPhysical,viewLumiPhysical,lumiPhysicalOptions,chooseLumiPhysical,expireLumiPhysical } from '../src/narrative/lumi-conversation.js';
 function fixture(){
- const s=createInitialState();s.facts.lumi_sheltered=true;
- for(const b of STORY_SEQUENCE.slice(0,7))applyStoryEffect(s,{unlockedEndings:[]},'complete:'+b.id);
+ const s=createInitialState();s.facts.lumi_sheltered=true;s.beliefs.milo.knows_alien=true;
+ for(const b of STORY_SEQUENCE.slice(0,STORY_SEQUENCE.findIndex(b=>b.id==='mira_interlude_1')))applyStoryEffect(s,{unlockedEndings:[]},'complete:'+b.id);
  s.facts.mira_voluntarily_left=true;s.clock.minutes=9*60;
  assert.equal(nextStoryBeat(s).id,'mira_interlude_1');
  return s;

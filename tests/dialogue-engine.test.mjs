@@ -16,13 +16,14 @@ function fixture(lang='en') {
 test('main dialogue uses injected state, language and deterministic non-repeating selection',()=>{
   for (const lang of ['en','ar']) {
     const h=fixture(lang);
+    h.state.facts.lumi_sheltered=true;h.state.beliefs.milo.knows_alien=true;
+    const bond=structuredClone(h.state.relationships.lumi);
     const a=h.dialogue.composeMain('lumi','casual').text;
     const b=h.dialogue.composeMain('lumi','casual').text;
     assert.notEqual(a,b);
-    assert.equal(h.state.relationships.lumi.affection,46);
-    assert.equal(h.state.relationships.lumi.comfort,51);
+    assert.deepEqual(h.state.relationships.lumi,bond);
     assert.deepEqual(h.advances,[[10,{skipClosingCheck:true}],[10,{skipClosingCheck:true}]]);
-    const next=createInitialState(); next.lumi.state='fire';h.load(next);
+    const next=createInitialState(); next.lumi.state='fire';next.facts.lumi_sheltered=true;next.beliefs.milo.knows_alien=true;h.load(next);
     assert.notEqual(h.dialogue.composeMain('lumi','casual').text,a);
     assert.equal(next.npcSocial.main_lumi.lastLineIdx.main_lumi_fire_casual,0);
   }
@@ -57,7 +58,9 @@ test('legacy partial clerk social saves repair missing counters and preserve aff
 });
 test('town context cycles according to day and period without UI',()=>{
   const s=createInitialState();
-  assert.equal(getTodayWeather(s).id,'sunny');
+  assert.equal(getTodayWeather(s).id,'rain');
+  s.narrative.lumiArrivalDay=1;
+  assert.equal(getTodayWeather(s).id,'rain');
   assert.match(getTodayNewspaper(s).titleEn,/Caramel/);
   assert.equal(getFeaturedTvChannel(s).ch,2);
   s.clock.day=2;s.clock.period='evening';

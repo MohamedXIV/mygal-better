@@ -174,6 +174,11 @@ return {
   composeMain(charId, topic) {
     const state = getState();
     const ar = getLanguage() === 'ar';
+    if (charId === 'lumi' && !lumiMainTopics(state).includes(topic)) return null;
+    if (charId === 'lumi' && !state.beliefs.milo.knows_alien) {
+      advanceMinutes(10, { skipClosingCheck: true });
+      return { text: ar ? 'شكرًا على المكان الجاف. هل ينفع أسيب معطفي هنا لينشف؟' : 'Thanks for the dry spot. Is it all right if I leave my coat here to dry?' };
+    }
     const isFire = charId === 'lumi' && state.lumi.state === 'fire';
     const key = charId === 'lumi' ? (isFire ? 'lumi_fire' : 'lumi_light') : charId;
     const w = getTodayWeather(state);
@@ -349,11 +354,8 @@ return {
     const pool = (pools[key] && pools[key][topic]) || pools.lumi_light.casual;
     const line = this.pickNoRepeat(cs, `main_${key}_${topic}`, pool);
 
-    // Update real relationship meters cleanly!
-    if (charId === 'lumi') {
-      state.relationships.lumi.affection = clampStat((state.relationships.lumi.affection || 0) + (topic === 'heart' ? 5 : 3));
-      state.relationships.lumi.comfort = clampStat((state.relationships.lumi.comfort || 0) + 3);
-    } else if (charId === 'roxy') {
+    // Lumi's relationship changes are authored effects of shared experiences.
+    if (charId === 'roxy') {
       state.relationships.roxy.affection = clampStat((state.relationships.roxy.affection || 0) + (topic === 'heart' ? 5 : 3));
       state.relationships.roxy.trust = clampStat((state.relationships.roxy.trust || 0) + 3);
       if (topic === 'heart') state.relationships.roxy.suspicion = clampStat((state.relationships.roxy.suspicion || 0) - 4);
@@ -371,4 +373,12 @@ return {
   },
 };
 
+}
+
+export function lumiMainTopics(state) {
+  if (!state.facts.lumi_sheltered) return [];
+  if (!state.beliefs.milo.knows_alien) return ['casual'];
+  return state.narrative.completedEvents.includes('a4_1_definitions_of_love')
+    ? ['casual', 'world', 'tv', 'heart']
+    : ['casual', 'world', 'tv'];
 }

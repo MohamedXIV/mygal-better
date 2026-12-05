@@ -4,9 +4,11 @@ import { restoreLumiActivityPlan, restoreHumanActivityPlans } from '../character
 import { createSocialMemory, restoreSocialMemory } from '../narrative/social-memory.js';
 
 // Pure state domain: no browser, renderer, storage, or global mutable state.
+export const SAVE_SCHEMA = 'mygal.save.v4';
+
 export function createInitialState() {
   return {
-    schema: 'mygal.save.v3',
+    schema: SAVE_SCHEMA,
     socialMemory: createSocialMemory(),
     conversations: [],
     lumiActivityPlan: null,
@@ -25,7 +27,8 @@ export function createInitialState() {
       milo_dating_roxy_at_start: true,
       roxy_away: true,
       lumi_sheltered: false,
-      milo_knows_alien: false, lumi_house_rules_done: false, mira_visited: false, fire_escalated_luca: false, fire_escalated_roxy: false, fire_escalated_mira: false, over_appeased_lumi: false,
+      lumi_guest_room_offered: false,
+      lumi_house_rules_done: false, mira_visited: false, fire_escalated_luca: false, fire_escalated_roxy: false, fire_escalated_mira: false, over_appeased_lumi: false,
       mira_visiting: false,
       mira_voluntarily_left: false,
       roxy_returned: false,
@@ -33,13 +36,14 @@ export function createInitialState() {
       mira_luca_dating: false,
     },
     beliefs: {
+      milo: { knows_alien: false },
       mira: { lumi_relation: 'unknown', knows_alien: false, girlfriend_corrected: false },
       roxy: { lumi_relation: 'unknown', knows_alien: false, cousin_challenged: false },
       luca: { lumi_relation: 'unknown', knows_alien: false, disclosed_crush_to_milo: false },
     },
     relationships: {
       roxy: { affection: 65, trust: 60, suspicion: 15, jealousy: 30 },
-      lumi: { affection: 40, trust: 40, comfort: 45 },
+      lumi: { affection: 0, trust: 20, comfort: 20 },
       mira: { closeness: 80, trust: 75 },
       luca: { loyalty: 85, trust: 80, mira_courage: 30 },
       roxy_lumi: { rapport: 20 },
@@ -55,7 +59,7 @@ export function createInitialState() {
         mira: [{ id: 'm1', from: 'mira', en: 'Graduated!! Might crash at your place this week if your fridge has actual food!', ar: 'تخرجت!! قد أزورك هذا الأسبوع إن كانت ثلاجتك تحتوي طعامًا حقيقيًا!', replies: [{ id: 'm1_a', en: 'Congrats sis! Stocking the fridge for you!', ar: 'مبروك يا أختي! سأملأ الثلاجة لكِ!', eff: 'mira_pos' }, { id: 'm1_b', en: 'Only if you bring Mom’s lasagna!', ar: 'فقط لو أحضرتِ لازانيا أمي!', eff: 'mira_pos' }] }],
       },
     },
-    narrative: { completedEvents: [], backlog: [] },
+    narrative: { lumiArrivalDay: 0, houseRulesDay: 0, completedEvents: [], backlog: [] },
   };
 }
 
