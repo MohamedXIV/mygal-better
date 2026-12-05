@@ -28,4 +28,4 @@ python tools/build_babylon_experiment.py
 
 ## Feasibility result
 
-The compatibility host and one real-time Gemini living room now run offline in Chromium 145 on WebGL2. The [feasibility record](verification/babylon-feasibility.md) covers issues found during first render, the tested gameplay paths, visual evidence, and the software-rendered timing samples. The next decision is a connected floor slice with real Android measurements. The existing Phaser reference, canonical story, home and gameplay work remain available in the stack.
+The compatibility host and one real-time Gemini living room now run offline in Chromium 145 on WebGL2. The [feasibility record](verification/babylon-feasibility.md) covers issues found during first render, the tested gameplay paths, visual evidence, and the software-rendered timing samples. The [first playable home slice](BABYLON_HOME_FLOOR.md) now connects the living and kitchenette zones inside the actual game. Real Android measurements and owner review are the gates before expanding the live world. The existing Phaser reference, canonical story, home and gameplay work remain available in the stack.

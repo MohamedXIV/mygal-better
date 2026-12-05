@@ -56,7 +56,7 @@ Read [DIGITAL_LIFE_DESIGN.md](DIGITAL_LIFE_DESIGN.md) before the next OS/communi
 
 ## Renderer experiment (owner approved, 2026-12-05)
 
-The [Babylon B0/B1 trial](BABYLON_MIGRATION.md) runs the compatibility game and one live Gemini room in WebGL2. The [feasibility record](verification/babylon-feasibility.md) recommends validating one connected floor on Android while continuing to ship the Phaser reference. Original N2/N3, R3 and R4 acceptance gates remain open.
+The [Babylon B0/B1 trial](BABYLON_MIGRATION.md) verified the compatibility game and a Gemini room in WebGL2. The [first playable B2/B3 home slice](BABYLON_HOME_FLOOR.md) connects the living room and kitchenette to the actual game with physical navigation, canonical time-of-day lighting, and current-build saves. Real Android timing and owner review of the first floor are required before expanding the rebuild. Full two-floor geometry, the modular town pipeline and wider live-world adoption remain open. Keep the Phaser reference and the N2/N3, R3 and R4 acceptance gates.
 
 ## Deferred
 
