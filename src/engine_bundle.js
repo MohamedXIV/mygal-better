@@ -33,6 +33,7 @@ import { dispatchStorylet, finishStorylet, validStoryletCheckpoint } from './nar
 import { runAmbientExchange, readWitnessedAmbientExchange } from './narrative/ambient-conversation.js';
 import { ambientContinuationOptions, chooseAmbientContinuation, readAmbientContinuation, suspendAmbientContinuation, resumeAmbientContinuation, expireAmbientContinuations } from './narrative/ambient-continuation.js';
 import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiateLumiPhysical, leaveLumiPhysical, viewLumiPhysical, lumiPhysicalOptions, chooseLumiPhysical, expireLumiPhysical } from './narrative/lumi-conversation.js';
+import { HOME_LIVING, createHomeFloor } from './world/home-floor.js';
 
 // =========================================================================
 // MYGAL v2 (Phase 1) — Core Game Engine
@@ -43,6 +44,7 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
   'use strict';
 
   const ASSETS = window.MYGAL_ASSETS;
+  const homeFloor = ASSETS.homeFloor ? createHomeFloor(ASSETS.homeFloor) : null;
 
   // -----------------------------------------------------------------------
   // 1. LOCALIZATION (EN + AR)
@@ -273,6 +275,8 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
         sofa: 'Sofa',
         tv: 'TV',
         kitchen: 'Kitchen & Fridge',
+        lamp: 'Toggle Floor Lamp',
+        kitchen_light: 'Toggle Kitchen Light',
         window: 'Window',
         bookshelf: 'Bookshelf',
         bed: 'Bed (Sleep & Alarm)',
@@ -517,6 +521,8 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
         sofa: 'الأريكة',
         tv: 'التلفاز',
         kitchen: 'المطبخ والثلاجة',
+        lamp: 'تشغيل أو إطفاء الأباجورة',
+        kitchen_light: 'تشغيل أو إطفاء نور المطبخ',
         window: 'النافذة',
         bookshelf: 'مكتبة الكتب',
         bed: 'السرير (النوم والمنبه)',
@@ -1171,6 +1177,21 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
     },
   };
 
+  if (homeFloor) {
+    const objects = ROOM_DATA[HOME_LIVING].interactables;
+    objects.push({ id: 'lamp', light: 'lampOn' }, { id: 'kitchen_light', light: 'kitchenLightOn' });
+    for (const object of objects) Object.assign(object, homeFloor.anchors[object.id]);
+    const reverse = {
+      apartment_hall: 'door_hall', apartment_landing: 'stairs_up', apartment_bathroom: 'door_bath',
+    };
+    for (const [room, from] of Object.entries(reverse)) {
+      const link = ROOM_DATA[room].interactables.find(obj => obj.toRoom === HOME_LIVING);
+      const anchor = homeFloor.anchors[from];
+      link.destX = anchor.x;
+      link.destY = anchor.y;
+    }
+  }
+
   function getActiveNPCsForRoom(roomId) { return getRoomNPCs(state, getNextStoryBeat(), roomId); }
 
   // -----------------------------------------------------------------------
@@ -1208,6 +1229,13 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
     ],
   };
 
+  if (homeFloor) {
+    const anchors = { sofa_l: 'sofa', sofa_c: 'sofa', sofa_r: 'sofa', kitchen_tea: 'kitchen',
+      tv_watch: 'tv', window_gaze: 'window', bookshelf_browse: 'bookshelf' };
+    SMART_OBJECTS[HOME_LIVING] = SMART_OBJECTS[HOME_LIVING].filter(obj => !['sofa_c', 'sofa_r'].includes(obj.id));
+    for (const object of SMART_OBJECTS[HOME_LIVING]) Object.assign(object, homeFloor.anchors[anchors[object.id]]);
+  }
+
   const NavGrid = createNavigationGrid((roomId, x, y) => WorldManager.canStandAt(roomId, x, y));
 
   const NpcAI = {
@@ -1222,7 +1250,8 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
       this.reservations = {};
       const baseList = getActiveNPCsForRoom(roomId);
       this.agents = baseList.map((n) => ({
-        id: n.id, sprite: n.sprite, x: n.x, y: n.y, facing: 'down', animTick: 0,
+        id: n.id, sprite: n.sprite,
+        ...(homeFloor && roomId === HOME_LIVING ? homeFloor.safePoint(n.x, n.y) : { x: n.x, y: n.y }), facing: 'down', animTick: 0,
         casualKnot: n.casualKnot, mode: 'idle', path: [], slotId: null,
         timer: 2.0 + Math.random() * 2.5, bubble: '', initKnot: null, initCooldown: 18 + Math.random() * 14,
       }));
@@ -1367,6 +1396,7 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
     },
     getLightingKey() { const p = state.clock.period; return (p === 'morning' || p === 'afternoon') ? 'day' : (p === 'evening' ? 'dusk' : 'night'); },
     canStandAt(roomId, nx, ny) {
+      if (homeFloor && roomId === HOME_LIVING) return homeFloor.canStand(nx, ny);
       const r = ROOM_DATA[roomId]; if (!r) return true;
       const modRoom = !VENUE_HOURS[roomId]?.home && (window.MYGAL_MODULAR && window.MYGAL_MODULAR.rooms && window.MYGAL_MODULAR.rooms[roomId]);
       if (modRoom && modRoom.layout && modRoom.layout.walk_trapezoid) {
@@ -1405,6 +1435,7 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
             best = {
               kind: 'obj', id: obj.id, x: obj.x, y: obj.y, isStory,
               label: t('interactLabels')[obj.id] || obj.id,
+              light: obj.light,
               knot: isStory ? beat.id : obj.knot,
               openModal: isStory ? null : obj.openModal,
               needCat: obj.needCat || null,
@@ -1419,6 +1450,13 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
     triggerInteract() {
       if (this.paused || !this.nearestTarget) return;
       const tgt = this.nearestTarget;
+      if (tgt.light && !tgt.isStory) {
+        state.world[tgt.light] = state.world[tgt.light] === false;
+        state.world._userTouchedLights = true;
+        AudioEngine.playSfx('ui');
+        autoSave();
+        return;
+      }
       // Enforce Issue #1 Needs Guard on non-story, non-need interactions
       if (!tgt.isStory && !tgt.toRoom && !tgt.openTravel && !tgt.needCat) {
         if (!checkNeedGuard('social')) return;
@@ -2305,6 +2343,9 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
       canvas.style.cssText = 'width:100%;height:100%;object-fit:contain;image-rendering:pixelated;';
       container.appendChild(canvas);
       const surface = createSurface ? createSurface(canvas, ASSETS) : null;
+      this.surface = surface;
+      surface?.setQuality?.(meta.settings.floorQuality);
+      surface?.setCharacter?.(meta.settings.floorVRoid);
       const ctx = surface ? null : canvas.getContext('2d');
       if (ctx) ctx.imageSmoothingEnabled = false;
       const imgCache = {};
@@ -2315,12 +2356,27 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
         for (const [cid, uri] of Object.entries(ASSETS.sprites)) jobs.push(loadImg(`spr_${cid}`, uri));
       }
       const downKeys = {};
+      const clearKeys = () => Object.keys(downKeys).forEach(key => { downKeys[key] = false; });
+      window.addEventListener('blur', clearKeys);
+      document.addEventListener('visibilitychange', clearKeys);
       window.addEventListener('keydown', (e) => { downKeys[e.code] = true; });
       window.addEventListener('keyup', (e) => { downKeys[e.code] = false; });
       canvas.addEventListener('pointerdown', (e) => {
         if (this.paused) return; AudioEngine.init();
         const rect = canvas.getBoundingClientRect();
-        this.walkTarget = { x: ((e.clientX - rect.left) / rect.width) * 640, y: ((e.clientY - rect.top) / rect.height) * 360 };
+        const u = (e.clientX - rect.left) / rect.width, v = (e.clientY - rect.top) / rect.height;
+        const picked = surface?.pick ? surface.pick(u, v) : { x: u * 640, y: v * 360 };
+        if (!picked) return;
+        if (homeFloor && state.world.room === HOME_LIVING) {
+          const target = homeFloor.safePoint(picked.x, picked.y);
+          const { miloX: ax, miloY: ay } = state.world;
+          const direct = homeFloor.clearPath(ax, ay, target.x, target.y);
+          const route = direct ? [] : NavGrid.findPath(HOME_LIVING, ax, ay, target.x, target.y);
+          if (route === null) return;
+          const last = route.at(-1) ?? { x: ax, y: ay };
+          if (homeFloor.clearPath(last.x, last.y, target.x, target.y)) route.push(target);
+          this.walkTarget = route.length ? { ...route.shift(), route } : null;
+        } else this.walkTarget = picked;
       });
       let frameTick = 0, lastTs = performance.now();
       const loop = (ts) => {
@@ -2334,11 +2390,18 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
           if (vx !== 0 || vy !== 0) this.walkTarget = null;
           else if (this.walkTarget) {
             const dx = this.walkTarget.x - state.world.miloX, dy = this.walkTarget.y - state.world.miloY, d = Math.hypot(dx, dy);
-            if (d < 6) { this.walkTarget = null; if (this.nearestTarget && Math.hypot(this.nearestTarget.x - state.world.miloX, this.nearestTarget.y - state.world.miloY) < 62) this.triggerInteract(); }
-            else { vx = dx / d; vy = dy / d; }
+            const route = this.walkTarget.route;
+            if (d < (route ? 2 : 6)) {
+              this.walkTarget = route?.length ? { ...route.shift(), route } : null;
+              if (!route && this.nearestTarget && Math.hypot(this.nearestTarget.x - state.world.miloX, this.nearestTarget.y - state.world.miloY) < 62) this.triggerInteract();
+            } else { vx = dx / d; vy = dy / d; }
           }
           if (vx !== 0 || vy !== 0) {
-            const len = Math.hypot(vx, vy), nx = state.world.miloX + (vx / len) * 135 * dt, ny = state.world.miloY + (vy / len) * 135 * dt;
+            const len = Math.hypot(vx, vy);
+            const step = this.walkTarget?.route
+              ? Math.min(135 * dt, Math.hypot(this.walkTarget.x - state.world.miloX, this.walkTarget.y - state.world.miloY))
+              : 135 * dt;
+            const nx = state.world.miloX + vx / len * step, ny = state.world.miloY + vy / len * step;
             if (this.canStandAt(state.world.room, nx, state.world.miloY)) state.world.miloX = nx;
             if (this.canStandAt(state.world.room, state.world.miloX, ny)) state.world.miloY = ny;
             state.world.miloFacing = Math.abs(vx) > Math.abs(vy) ? (vx < 0 ? 'left' : 'right') : (vy < 0 ? 'up' : 'down');
@@ -2378,7 +2441,14 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
         }
         requestAnimationFrame(loop);
       };
-      this.refreshScene = () => { NpcAI.syncRoom(state.world.room); };
+      this.refreshScene = () => {
+        if (homeFloor && state.world.room === HOME_LIVING) {
+          const point = homeFloor.safePoint(state.world.miloX, state.world.miloY);
+          state.world.miloX = point.x;
+          state.world.miloY = point.y;
+        }
+        NpcAI.syncRoom(state.world.room);
+      };
       Promise.all(jobs).then(() => { UI.onEngineReady(); requestAnimationFrame(loop); });
     },
   };
@@ -3391,6 +3461,28 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
       } else if (modalId === 'settings-modal') {
         const sp = t('speeds');
         panel.innerHTML = `<div class="modal-hdr"><h3>⚙ ${t('settingsTitle')}</h3><button class="icon-btn" id="m-close">✕</button></div><div class="settings-form"><label>${t('language')}<button class="sm-btn primary" id="set-lang-btn">${t('langToggle')}</button></label><label>${t('musicVol')}<input type="range" id="set-music" min="0" max="1" step="0.05" value="${meta.settings.musicVol}"></label><label>${t('sfxVol')}<input type="range" id="set-sfx" min="0" max="1" step="0.05" value="${meta.settings.sfxVol}"></label><label>${t('voiceBlips')}<input type="checkbox" id="set-blips" ${meta.settings.voiceBlips ? 'checked' : ''}></label><label>${t('textSpeed')}<select id="set-speed">${['slow', 'normal', 'fast', 'instant'].map((s) => `<option value="${s}" ${meta.settings.textSpeed === s ? 'selected' : ''}>${sp[s]}</option>`).join('')}</select></label><div class="row-actions" style="margin-top:12px;"><button class="sm-btn" id="set-endings-btn">★ ${t('endings')}</button><button class="sm-btn" id="set-title-btn">${t('returnTitle')}</button></div></div>`;
+        if (WorldManager.surface?.setQuality) {
+          const ar = meta.settings.lang === 'ar';
+          const form = panel.querySelector('.settings-form');
+          form.insertBefore(document.createElement('label'), form.lastElementChild).innerHTML =
+            `${ar ? 'جودة المشهد ثلاثي الأبعاد' : '3D world quality'}<select id="set-floor-quality"><option value="low">${ar ? 'منخفضة' : 'Low'}</option><option value="balanced">${ar ? 'متوازنة' : 'Balanced'}</option><option value="high">${ar ? 'عالية' : 'High'}</option></select>`;
+          const quality = panel.querySelector('#set-floor-quality');
+          quality.value = WorldManager.surface.setQuality();
+          quality.addEventListener('change', () => {
+            meta.settings.floorQuality = WorldManager.surface.setQuality(quality.value);
+            saveMeta();
+          });
+          if (ASSETS.homeFloor?.model) {
+            form.insertBefore(document.createElement('label'), form.lastElementChild).innerHTML =
+              `${ar ? 'نموذج VRoid التجريبي' : 'VRoid test model'}<input id="set-floor-vroid" type="checkbox">`;
+            const model = panel.querySelector('#set-floor-vroid');
+            model.checked = WorldManager.surface.setCharacter();
+            model.addEventListener('change', () => {
+              meta.settings.floorVRoid = WorldManager.surface.setCharacter(model.checked);
+              saveMeta();
+            });
+          }
+        }
         panel.querySelector('#set-lang-btn').addEventListener('click', () => this.toggleLanguage());
         panel.querySelector('#set-music').addEventListener('input', (e) => { meta.settings.musicVol = parseFloat(e.target.value); saveMeta(); });
         panel.querySelector('#set-sfx').addEventListener('input', (e) => { meta.settings.sfxVol = parseFloat(e.target.value); saveMeta(); });

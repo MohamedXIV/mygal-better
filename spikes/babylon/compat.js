@@ -14,7 +14,7 @@ import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTextur
 
 // B0 compatibility stage: real Babylon meshes; existing baked room art and logical positions.
 // B1 live room lab deliberately does not write gameplay state.
-export function create(canvas,assets) {
+export function create(canvas,assets,createLive = null) {
   const W=640,H=360;
   canvas.style.cssText='width:min(100%,calc(100dvh * 16 / 9));height:auto;max-height:100%;aspect-ratio:16/9;image-rendering:pixelated;touch-action:none;';
   const engine=new Engine(canvas,false,{preserveDrawingBuffer:false,stencil:false,adaptToDeviceRatio:false});
@@ -47,8 +47,25 @@ export function create(canvas,assets) {
     return {p,mat,marker,markerMat,markerTexture,sprite:'',label:null};
   }
   function remove(a){a.p.dispose();a.marker.dispose();a.mat.dispose(false,true);a.markerMat.dispose(false,true);}
+  const live = createLive?.(engine, assets);
+  let inLiveRoom = false;
   return {
+    setQuality: live?.setQuality,
+    setCharacter: live?.setCharacter,
+    pick(x, y) {
+      if (inLiveRoom) return live.pick(x, y);
+      return { x: x * W, y: y * H };
+    },
     draw(frame){
+      const useLive = Boolean(live && frame.room === live.room);
+      if (useLive !== inLiveRoom) {
+        inLiveRoom = useLive;
+        if (!inLiveRoom) engine.setSize(W, H, true);
+      }
+      if (inLiveRoom) {
+        live.draw(frame);
+        return;
+      }
       const k=frame.room+':'+frame.lighting;
       if(k!==bgKey){
         let t=rooms.get(k);
@@ -74,7 +91,6 @@ export function create(canvas,assets) {
       for(const [id,obj] of actors)if(!seen.has(id)){remove(obj);actors.delete(id);}
       scene.render();
     },
-    dispose(){scene.dispose();engine.dispose();}
+    dispose(){live?.dispose();scene.dispose();engine.dispose();}
   };
 }
-window.MYGAL_BABYLON={create};

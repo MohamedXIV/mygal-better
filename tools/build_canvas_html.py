@@ -8,8 +8,10 @@ Builds the self-contained Canvas-playable MYGAL HTML game:
 import argparse
 import base64
 import json
+import struct
 import subprocess
 from pathlib import Path
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT_HTML = ROOT / "dist" / "mygal.html"
@@ -21,16 +23,40 @@ def to_data_uri(path: Path) -> str:
     return f"data:image/png;base64,{data}"
 
 
+def standalone_glb(path):
+    raw = path.read_bytes()
+    if len(raw) < 20 or raw[:4] != b'glTF':
+        raise ValueError('Expected a binary glTF fixture')
+    version, total, length, kind = struct.unpack_from('<IIII', raw, 4)
+    if version != 2 or total != len(raw) or kind != 0x4E4F534A or length > len(raw) - 20:
+        raise ValueError('Invalid binary glTF header')
+    gltf = json.loads(raw[20:20+length])
+    for group in ('buffers', 'images'):
+        for entry in gltf.get(group, []):
+            if 'uri' in entry and not entry['uri'].startswith('data:'):
+                raise ValueError('The VRoid fixture must embed its buffers and images')
+    return base64.b64encode(raw).decode('ascii')
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--illustration-fixtures", action="store_true",
                         help="build a separately named game with marked illustration fixtures")
     parser.add_argument('--babylon-experiment', action='store_true', help='separate opt-in Babylon world-host experiment')
+    parser.add_argument('--babylon-floor', type=Path, help='separate live-home build with this exported geometry')
+    parser.add_argument('--home-lightmaps', type=Path, help='directory containing the three baked indirect samples')
+    parser.add_argument('--home-vroid', type=Path, help='optional local and self-contained GLB fixture')
     args = parser.parse_args()
     fixture = args.illustration_fixtures
-    if fixture and args.babylon_experiment:
-        parser.error('Use separate illustration and Babylon experiment builds')
-    output = OUT_HTML.with_name('mygal-babylon.html') if args.babylon_experiment else (OUT_HTML.with_name('mygal-illustration-fixture.html') if fixture else OUT_HTML)
+    if sum(map(bool, (fixture, args.babylon_experiment, args.babylon_floor))) > 1:
+        parser.error('Use separate illustration, compatibility and live-floor builds')
+    if (args.home_lightmaps or args.home_vroid) and not args.babylon_floor:
+        parser.error('Home fixtures require --babylon-floor')
+    variant = 'floor' if args.babylon_floor else 'compat' if args.babylon_experiment else None
+    if variant:
+        output = OUT_HTML.with_name('mygal-babylon-home.html' if args.babylon_floor else 'mygal-babylon.html')
+    else:
+        output = OUT_HTML.with_name('mygal-illustration-fixture.html') if fixture else OUT_HTML
     manifest = json.loads((ROOT / "assets" / "generated" / "manifest.json").read_text(encoding="utf-8"))
 
     assets = {"rooms": {}, "sprites": {}, "portraits": {}}
@@ -46,10 +72,37 @@ def main():
     if ase_milo.exists():
         assets["sprites"]["milo"] = to_data_uri(ase_milo)
 
+    if args.babylon_floor:
+        floor = json.loads(args.babylon_floor.read_text(encoding='utf-8'))
+        if not floor.get('sky') or not floor.get('meshes', {}).get('room', {}).get('uvs2'):
+            parser.error('Export the live geometry with tools/export_babylon_room.py --home-floor')
+        assets['homeFloor'] = floor
+        floor['feet'] = {}
+        for cid, meta in manifest['sprites'].items():
+            source = ase_milo if cid == 'milo' and ase_milo.exists() else ROOT / meta['path']
+            with Image.open(source) as sheet:
+                w, h = sheet.width // 4, sheet.height // 4
+                alpha = sheet.convert('RGBA').getchannel('A').point(lambda value: 255 if value >= 128 else 0)
+                frames = [alpha.crop((x, y, x + w, y + h)).getbbox()
+                          for y in range(0, h * 4, h) for x in range(0, w * 4, w)]
+                floor['feet'][cid] = [box[3] / h if box else 1 for box in frames]
+        if args.home_lightmaps:
+            baked = []
+            sizes = set()
+            for minute in (0, 510, 1080):
+                path = args.home_lightmaps / f'indirect-{minute}.png'
+                with Image.open(path) as lightmap:
+                    sizes.add(lightmap.size)
+                baked.append({'minute': minute, 'uri': to_data_uri(path)})
+            if len(sizes) != 1 or next(iter(sizes))[0] != next(iter(sizes))[1]:
+                raise ValueError('Baked samples must have the same square dimensions')
+            floor['lightmaps'] = {'size': next(iter(sizes))[0], 'samples': baked}
+        if args.home_vroid:
+            floor['model'] = standalone_glb(args.home_vroid)
+
     # Load Modular Aseprite Room Shell + Standalone Props + Normal Maps + Layout JSON
     mod_root = ROOT / "assets" / "modular_3d"
     modular = {"rooms": {}, "props": {}}
-    from PIL import Image
     expected_rooms = {"apartment_living", "apartment_bedroom", "cafe", "fast_food_diner", "corner_mart"}
     seen_assets = set()
     for layout_path in sorted((mod_root / "rooms").glob("*_layout.json")):
@@ -130,8 +183,8 @@ def main():
         if not path.is_file():
             raise FileNotFoundError(f"Missing runtime {rel}; run npm install first")
         return path.read_text(encoding="utf-8").replace("</script", "<\\/script")
-    if args.babylon_experiment:
-        phaser_js = subprocess.run(["node", str(ROOT / "tools" / "bundle_babylon.mjs"), "compat"], cwd=ROOT, check=True, capture_output=True, encoding="utf-8").stdout.replace("</script", "<\\/script")
+    if variant:
+        phaser_js = subprocess.run(["node", str(ROOT / "tools" / "bundle_babylon.mjs"), variant], cwd=ROOT, check=True, capture_output=True, encoding="utf-8").stdout.replace("</script", "<\\/script")
     else:
         phaser_js = vendor_script("phaser/dist/phaser.min.js")
     ink_js = vendor_script("inkjs/dist/ink-full.js")
@@ -911,7 +964,7 @@ def main():
 </html>
 """
 
-    if args.babylon_experiment:
+    if variant:
         # The experiment must not contact an external font provider.
         html = "\n".join(line for line in html.split("\n") if "fonts.googleapis.com" not in line)
     output.write_text(html, encoding="utf-8")

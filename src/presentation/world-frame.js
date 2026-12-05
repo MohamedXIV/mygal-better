@@ -11,5 +11,12 @@ export function worldFrame(state, agents, lighting, playerTick, beat) {
   }));
   actors.push({id:'player',sprite:world.activePov==='mira'?'mira':'milo',x:world.miloX,y:world.miloY,frame:frame(world.miloFacing,playerTick),marker:''});
   actors.sort((a,b)=>a.y-b.y || a.id.localeCompare(b.id));
-  return {room:world.room,lighting,actors};
+  return {
+    room: world.room,
+    lighting,
+    minutes: state.clock?.minutes,
+    lampOn: world.lampOn !== false,
+    kitchenLightOn: world.kitchenLightOn !== false,
+    actors,
+  };
 }
