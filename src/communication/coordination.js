@@ -11,8 +11,9 @@ const physicalActive=(state,actor)=>state.conversations.some(s=>s.channel==='in_
 // Exclude that historical opener from the canonical digital commit budget.
 function alreadySent(state,actor) {
   const at=atMinute(state);
+  if (state.phone.threads[actor]?.some(m=>m.from===actor&&m.at===at)) return true;
   return state.conversations.some(s=>digital(s)&&forActor(s,actor)&&
-    s.history.some((t,i)=>t.actor===actor&&t.at===at&&(s.channel==='knock'||i>0)));
+    s.history.some((t,i)=>t.actor===actor&&t.at===at&&(s.channel==='knock'||i>0||t.id.startsWith(s.id+':'))));
 }
 function eligibleReply(state,s,actor) {
   return digital(s)&&s.owner===actor&&forActor(s,actor)&&
@@ -22,6 +23,7 @@ function eligibleReply(state,s,actor) {
 // Pure per-actor arbitration. An unavailable older message cannot block a
 // reachable younger one. Equal send times favor SMS, then stable session ID.
 export function readDigitalReplyPermission(state,session,actor) {
+  if (state.world.activePov!=='milo') return {allowed:false,reason:'pov'};
   if (physicalActive(state,actor)) return {allowed:false,reason:'physical'};
   if (alreadySent(state,actor)) return {allowed:false,reason:'recent-send'};
   const ready=state.conversations.filter(s=>eligibleReply(state,s,actor))
@@ -33,6 +35,6 @@ export function readDigitalReplyPermission(state,session,actor) {
 // Optional outreach does not interrupt an active contextual conversation;
 // authored story notifications retain their separate existing semantics.
 export function canInitiateDigitalContact(state,actor) {
-  return !physicalActive(state,actor)&&!alreadySent(state,actor)&&
+  return state.world.activePov==='milo'&&!physicalActive(state,actor)&&!alreadySent(state,actor)&&
     !state.conversations.some(s=>digital(s)&&s.owner!==null&&forActor(s,actor));
 }

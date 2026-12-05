@@ -1,8 +1,11 @@
+import { MIRA_MEAL_CLAIM } from './mira-sms-intents.js';
+
 // Sibling catch-up: short, expressive, and photography-oriented.
 // No claims about an event or a secret the speaker has not witnessed.
 export const MIRA_KNOCK_CHOICES={
   opening:[
     {id:'knock.mira.hello',en:'Hey, little photographer. Free?',ar:'هاي يا مصورتنا الصغيرة. فاضية؟',nextStage:'followup'},
+    {id:'knock.mira.meals',en:'Want to hear what I made for dinner?',ar:'تحبي تعرفي عملت إيه للعشا؟',knowledge:MIRA_MEAL_CLAIM,nextStage:'followup'},
     {id:'knock.mira.photos',en:'Any new photo ideas?',ar:'عندك أفكار صور جديدة؟',nextStage:'followup'},
   ],
   followup:[
@@ -19,6 +22,8 @@ const line=(id,after,act,en,ar)=>({...base,id,act,continuity:{topic:'catch-up',.
 export const MIRA_KNOCK_INTENTS=[
   line('knock.mira.hello.reply','knock.mira.hello','ask','MILOOO! Hi! Got a second?','ميلووو! هاي! عندك ثانية؟'),
   line('knock.mira.hello.alt','knock.mira.hello','ask','Look who finally appeared! What’s up?','بص مين ظهر أخيرًا! إيه الأخبار؟'),
+  {...line('knock.mira.meals.reply','knock.mira.meals','ask','You did say you were cooking real meals. Okay, tell me what’s on the menu, chef.', 'إنت قلت فعلًا إنك بقيت تطبخ أكل بجد. ماشي يا شيف، إيه على المنيو؟'),knowledge:MIRA_MEAL_CLAIM},
+  line('knock.mira.meals.generic','knock.mira.meals','ask','Dinner report? Go on, I’m listening!','تقرير عن العشا؟ كمّل، سامعاك!'),
   line('knock.mira.photos.reply','knock.mira.photos','ask','YES. Shadows! Reflections! Weird little corners. Want to hear my plan?','أيوه! الضلال والانعكاسات والأركان الغريبة. تسمع خطتي؟'),
   line('knock.mira.stay.reply','knock.mira.stay','answer','Okay okay! I want a whole afternoon just looking for tiny details everyone misses.','طيب طيب! نفسي في يوم كامل بعد الضهر أدور فيه على التفاصيل الصغيرة اللي الناس مش بتاخد بالها منها.'),
   line('knock.mira.stay.alt','knock.mira.stay','answer','You have officially subscribed to the Mira rambling channel. No refunds!','إنت اشتركت رسميًا في قناة رغي ميرا. مفيش استرجاع!'),

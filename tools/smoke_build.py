@@ -11,6 +11,84 @@ ROOT = Path(__file__).resolve().parents[1]
 ROOMS = {"apartment_living", "apartment_bedroom", "cafe", "fast_food_diner", "corner_mart"}
 
 
+def wait_world(page, minutes):
+    page.locator("#hud-wait-btn").click()
+    page.locator(f'[data-wait="{minutes}"]').click()
+
+
+def verify_ordinary_digital_day(browser, url):
+    page = browser.new_page()
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.route("https://**/*", lambda route: route.abort())
+    page.goto(url, wait_until="load")
+    page.locator("#btn-new-game").click()
+    page.evaluate("""() => {
+        for (let n=0; n<60 && !document.querySelector('.vn-choice-btn'); n++) window.MYGAL_TEST.advance();
+    }""")
+    page.locator(".vn-choice-btn").first.click()
+    page.evaluate("""() => {
+        for (let n=0; n<60 && !document.querySelector('#vn-overlay').classList.contains('hidden'); n++) window.MYGAL_TEST.advance();
+    }""")
+    expect(page.locator("#vn-overlay")).to_be_hidden()
+    wait_world(page, 180)
+    wait_world(page, 30)
+    page.locator("#hud-phone-btn").click()
+    expect(page.locator('[data-sms-presence="roxy"]')).to_contain_text("Busy")
+    page.locator('[data-sms-choice="sms.roxy.day"]').click()
+    expect(page.locator('[data-sms-phase="roxy"]')).to_have_attribute("data-phase", "waiting")
+    pending = page.evaluate("""() => window.MYGAL_TEST.getState().conversations
+        .find(c=>c.id==='sms:roxy:catch-up').pending.id""")
+    page.locator("#m-close").click()
+    page.reload(wait_until="load")
+    page.locator("#btn-continue").click()
+    assert page.evaluate("""id => window.MYGAL_TEST.getState().conversations
+        .some(c=>c.pending?.id===id)""", pending)
+    # Use the world Wait action with Phone closed.
+    wait_world(page, 180)
+    assert page.evaluate("""id => {
+        const s=window.MYGAL_TEST.getState();
+        return s.phone.unread===1 && s.phone.threads.roxy.filter(m=>m.id===id).length===1;
+    }""", pending)
+    page.locator("#hud-phone-btn").click()
+    page.locator('[data-sms-choice="sms.roxy.share"]').click()
+    expect(page.locator('[data-sms-phase="roxy"]')).to_have_attribute("data-phase", "queued")
+    wait = page.locator('[data-sms-action="wait"][data-sms-contact="roxy"]')
+    wait.click()
+    page.locator('[data-sms-choice="sms.roxy.later"]').click()
+    wait.click()
+    assert page.evaluate("""() => {
+        const s=window.MYGAL_TEST.getState();
+        return s.conversations.find(c=>c.id==='sms:roxy:catch-up').owner===null &&
+            s.relationships.roxy.affection===71 &&
+            s.socialMemory.events.filter(e=>e.assertion?.key==='milo.said_working_for_rent').length===1;
+    }""")
+    page.locator("#m-close").click()
+    wait_world(page, 60)
+    assert page.evaluate("""() => {
+        const s=window.MYGAL_TEST.getState();
+        return s.phone.unread===1 && s.phone.threads.luca.filter(m=>m.intentId==='sms.luca.outreach.plan').length===1;
+    }""")
+    page.locator("#hud-phone-btn").click()
+    expect(page.get_by_text("I’m at the café for a bit.", exact=False)).to_be_visible()
+    expect(page.locator('[data-sms-choice="sms.luca.share"]')).to_be_visible()
+    page.locator("#m-close").click()
+    wait_world(page, 60)
+    page.evaluate("window.MYGAL_TEST.openComputer()")
+    page.locator("#maxos-boot").click()
+    page.locator('[data-preply="knock.checkin"]').click()
+    page.locator("#knock-wait").click()
+    expect(page.locator(".os-knock-msg").filter(has_text="You said you were working for rent")).to_have_count(1)
+    assert page.evaluate("""() => {
+        const s=window.MYGAL_TEST.getState();
+        return !s.maxos.chats.roxy.msgs.some(m=>m.id?.startsWith('sms:')) &&
+            !s.socialMemory.beliefs.some(b=>b.observer==='mira' && b.key==='milo.said_working_for_rent') &&
+            !Object.hasOwn(s.phone.threads,'lumi');
+    }""")
+    assert not errors, errors
+    page.close()
+
+
 def verify_reset_opening(browser, url, lang, *, fixture=False):
     page = browser.new_page(**({"viewport": {"width": 430, "height": 860}, "has_touch": True} if fixture else {}))
     errors = []
@@ -56,6 +134,13 @@ def verify_reset_opening(browser, url, lang, *, fixture=False):
     choice.click()
     finish_scene()
     check_spoiler(True)
+    if fixture:
+        wait_world(page, 180)
+        wait_world(page, 30)
+        page.locator("#hud-phone-btn").click()
+        page.locator('[data-sms-choice="sms.roxy.day"]').tap()
+        expect(page.locator('[data-sms-phase="roxy"]')).to_have_attribute("data-phase", "waiting")
+        page.locator("#m-close").tap()
     page.evaluate("window.MYGAL_TEST.interactWithNpc('lumi')")
     expect(overlay).to_be_hidden()
     # Walk out through the existing garden door using the world controls.
@@ -72,6 +157,8 @@ def verify_reset_opening(browser, url, lang, *, fixture=False):
         assert page.locator("#game-hud").evaluate("(hud) => hud.inert")
         saved = page.evaluate(save_expression)
         assert saved["scene"]["illustration"] == {"seen": ["rainy-garden"], "active": "rainy-garden"}
+        pending = next(c["pending"] for c in saved["state"]["conversations"] if c["id"] == "sms:roxy:catch-up")
+        assert pending is not None
         page.evaluate("window.MYGAL_TEST.startBeat('inspect_tv')")
         assert page.evaluate(save_expression)["scene"]["ink"] == saved["scene"]["ink"]
         page.reload(wait_until="load")
@@ -80,7 +167,10 @@ def verify_reset_opening(browser, url, lang, *, fixture=False):
         page.locator("#story-illustration-next").tap()
         expect(illustration).to_be_hidden()
         expect(page.locator("#vn-text")).to_have_text(saved["scene"]["presenter"]["text"])
-        assert page.evaluate(save_expression)["scene"]["illustration"]["active"] is None
+        resumed = page.evaluate(save_expression)
+        assert resumed["scene"]["illustration"]["active"] is None
+        assert resumed["state"]["clock"] == saved["state"]["clock"]
+        assert next(c["pending"] for c in resumed["state"]["conversations"] if c["id"] == "sms:roxy:catch-up") == pending
     else:
         expect(illustration).to_be_hidden()
     advance_until("document.querySelector('.vn-choice-btn')")
@@ -178,6 +268,7 @@ def main():
         with sync_playwright() as p:
             browser = p.chromium.launch()
             url = f"http://127.0.0.1:{server.server_port}/mygal.html"
+            verify_ordinary_digital_day(browser, url)
             for lang in ("en", "ar"):
                 verify_reset_opening(browser, url, lang)
             fixture_url = f"http://127.0.0.1:{server.server_port}/mygal-illustration-fixture.html"
@@ -313,8 +404,7 @@ def main():
                 assert msg["intentId"].startswith(prefix)
                 expect(page.locator(".msg-bubble").filter(has_text=msg["en"])).to_have_count(1)
             page.locator("#m-close").click()
-            # Advance the existing initiative timer, then use the real phone UI.
-            page.evaluate("window.MYGAL_TEST.tickPhoneInitiative(30)")
+            # Roxy's first outreach is already due after the ordinary-day scene at breakfast.
             page.locator("#hud-phone-btn").click()
             work_reply = page.locator('[data-phc="roxy"][data-phm="r_init1"][data-phr="ri1_b"]')
             expect(work_reply).to_have_count(1)
@@ -783,7 +873,7 @@ def main():
             expect(lab.locator("#ink-preview")).to_contain_text("Blocked: prerequisite")
             lab.close()
             browser.close()
-        print("Browser smoke passed: fullscreen illustration and dialogue overlay, touch controls, illustration reload and corrupt-asset fallback, rainy garden encounter, first-day privacy, later revelation and reload, bundled runtimes, five modular rooms, EN/AR precompiled stories, title, RTL, new game, canvas, choice/line reload, effect non-replay, completed-scene save, MaxOS/Knock/PostDesk desktop, bilingual Roxy SMS sent after pending save/reload with Phone closed, SMS to two-turn Knock with a private claim, no Lumi phone contact, paused and resumed apartment group conversation, eligible dusk Ink storylet with saved effect, witnessed pair/trio ambient dialogue, Lumi physical answer/pause/reload/recall in EN/AR, standalone offline Dialogue Lab controls")
+        print("Browser smoke passed: ordinary-day background SMS, pending reload, autonomous café outreach and scoped Knock recall, fullscreen illustration and dialogue overlay, touch controls, illustration reload and corrupt-asset fallback, rainy garden encounter, first-day privacy, later revelation and reload, bundled runtimes, five modular rooms, EN/AR precompiled stories, title, RTL, new game, canvas, choice/line reload, effect non-replay, completed-scene save, MaxOS/Knock/PostDesk desktop, bilingual Roxy SMS sent after pending save/reload with Phone closed, SMS to two-turn Knock with a private claim, no Lumi phone contact, paused and resumed apartment group conversation, eligible dusk Ink storylet with saved effect, witnessed pair/trio ambient dialogue, Lumi physical answer/pause/reload/recall in EN/AR, standalone offline Dialogue Lab controls")
     finally:
         server.shutdown()
         server.server_close()

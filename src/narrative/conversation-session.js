@@ -58,10 +58,10 @@ export function resumeConversation(session) {
 }
 
 // End an unanswered turn without fabricating speech or changing the transcript.
-// Limited to a waiting participant (Knock or bounded Lumi physical sessions), not a queued reply.
+// Limited to a waiting participant (digital or bounded Lumi physical sessions), not a queued reply.
 export function closeWaitingConversation(session, {at,reason}={}) {
   const last=session.history.at(-1);
-  const allowed=session.channel==='knock'||(session.channel==='in_person'&&/^physical:lumi:[1-9][0-9]*$/.test(session.id)&&session.participants.length===2&&session.participants.includes('lumi')&&reason==='idle');
+  const allowed=['knock','sms'].includes(session.channel)||(session.channel==='in_person'&&/^physical:lumi:[1-9][0-9]*$/.test(session.id)&&session.participants.length===2&&session.participants.includes('lumi')&&reason==='idle');
   if (!allowed || session.owner!=='milo' || session.pending || session.paused ||
       !last || last.actor==='milo' || !time(at) || at<last.at ||
       !['idle','player-deferred'].includes(reason)) return false;

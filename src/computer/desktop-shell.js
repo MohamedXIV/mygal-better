@@ -4,7 +4,7 @@ import { createWindowManager } from './window-manager.js';
 // DOM orchestration only. Game services and app contents are provided by the runtime.
 export function createDesktopShell({
   document, window, setTimeout, getVM, setPaused, updateHUD, getClockLabel,
-  playSound, toast, renderAppBody,
+  playSound, toast, renderAppBody, canOpen = () => true,
 }) {
   const wm = createWindowManager();
   return {
@@ -16,6 +16,7 @@ export function createDesktopShell({
     getCpuPct() { return wm.getCpuPct(); },
 
     open() {
+      if (!canOpen()) return;
       const ov = document.getElementById('maxos-overlay');
       if (!ov) return;
       this.isOpen = true;

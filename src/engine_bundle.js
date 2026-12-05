@@ -17,7 +17,10 @@ import { createNavigationGrid } from './world/navigation-grid.js';
 import { SHOPKEEPERS, ensureClerkState as clerkState, getClerkTier as clerkTier } from './characters/clerk-social.js';
 import { getTodayWeather as townWeather, getTodayNewspaper as townNews, getFeaturedTvChannel as townTv } from './world/town-context.js';
 import { createDialogueEngine, lumiMainTopics } from './narrative/dialogue-engine.js';
-import { syncStoryPhoneMessages, sendPhoneInitiative, replyToPhoneMessage, deliverPendingPhoneReplies } from './communication/phone.js';
+import { syncStoryPhoneMessages, syncPhoneOutreach, replyToPhoneMessage, deliverPendingPhoneReplies } from './communication/phone.js';
+import { advanceSmsTiming, deliverRepeatableSms, expireRepeatableSms, getRepeatableSms } from './communication/repeatable-sms.js';
+import { advanceContextualSmsTiming } from './communication/contextual-sms.js';
+import { readPhoneReplyStatus, renderPhoneThread } from './communication/phone-panel.js';
 import { ensureVirtualMachine } from './computer/state.js';
 import { createAppRenderer } from './computer/app-renderer.js';
 import { createDesktopShell } from './computer/desktop-shell.js';
@@ -740,10 +743,18 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
     }
   }
 
+  function advanceDigitalTiming(snapshot, minutes) {
+    const held = VN.active || snapshot.world.activePov !== 'milo';
+    const knock = advanceKnockTiming(snapshot, minutes, held);
+    const sms = advanceSmsTiming(snapshot, minutes, held);
+    const contextual = advanceContextualSmsTiming(snapshot, minutes, held);
+    return knock || sms || contextual;
+  }
+
   function advanceMinutes(deltaMins, opts = {}) {
     const prevLight = getLightingPeriod();
     const prevRoster = getActiveNPCsForRoom(state.world.room).map(n=>n.id).join(',');
-    const timingChanged = advanceNpcNeeds(state, deltaMins, advanceKnockTiming);
+    const timingChanged = advanceNpcNeeds(state, deltaMins, advanceDigitalTiming);
     const daysAdded = advanceClock(state, deltaMins);
     if (daysAdded > 0) handleDayRolloverMessages();
     state.clock.period = periodFromMinutes(state.clock.minutes);
@@ -957,6 +968,7 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
   function ensureMaxOSVM() { return ensureVirtualMachine(state); }
 
   const MaxOS = createDesktopShell({
+    canOpen: () => state.world.activePov === 'milo' && !VN.active,
     document: window.document,
     window,
     setTimeout: (...args) => setTimeout(...args),
@@ -993,18 +1005,17 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
   }
 
   function syncDynamicMessages() {
-    const expired = expireKnockSessions(state);
-    const knocked = syncKnockContacts(state);
-    const delivered = deliverPendingPhoneReplies(state);
-    const added = syncStoryPhoneMessages(state) + delivered;
-    for (let i = 0; i < added; i++) AudioEngine.playSfx('phone');
-    if (delivered && UI.activeModal === 'phone-modal') UI.renderModalContent('phone-modal');
-    if (knocked) {
-      AudioEngine.playSfx('ui');
-      if (MaxOS.isOpen) MaxOS.renderDesktop();
-    }
-    if (expired && !knocked && MaxOS.isOpen) MaxOS.renderDesktop();
-    if (delivered || knocked || expired) autoSave();
+    const story = syncStoryPhoneMessages(state);
+    const held = VN.active || state.world.activePov !== 'milo';
+    const knockExpired = !held && expireKnockSessions(state);
+    const smsExpired = !held && expireRepeatableSms(state);
+    const knocked = held ? 0 : syncKnockContacts(state);
+    const texts = held ? 0 : deliverPendingPhoneReplies(state) + deliverRepeatableSms(state) + syncPhoneOutreach(state);
+    if (story || texts) AudioEngine.playSfx('phone');
+    if ((story || texts || smsExpired) && UI.activeModal === 'phone-modal') UI.renderModalContent('phone-modal');
+    if (knocked) AudioEngine.playSfx('ui');
+    if ((knocked || knockExpired) && MaxOS.isOpen) MaxOS.renderDesktop();
+    if (story || texts || knocked || knockExpired || smsExpired) autoSave();
   }
 
   // -----------------------------------------------------------------------
@@ -1183,7 +1194,7 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
     agents: [],
     reservations: {},
     globalInitCooldown: 16,
-    phoneTimer: 0, storyletTimer: 0,
+    storyletTimer: 0,
 
     syncRoom(roomId) {
       this.roomId = roomId;
@@ -1260,15 +1271,6 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
       }
     },
 
-    tickPhoneInitiative(dt) {
-      this.phoneTimer += dt;
-      if (this.phoneTimer < 26) return;
-      this.phoneTimer = 0;
-      if (sendPhoneInitiative(state, new Set(this.agents.map(a => a.id)))) {
-        AudioEngine.playSfx('phone'); UI.updateHUD();
-      }
-    },
-
     tick(dt) {
       if (WorldManager.paused) return;
       this.storyletTimer += dt;
@@ -1277,7 +1279,6 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
         if (StoryDirector.poll()) return;
       }
       this.globalInitCooldown = Math.max(0, this.globalInitCooldown - dt);
-      this.tickPhoneInitiative(dt);
 
       for (const ag of this.agents) {
         if (WorldManager.paused) break;
@@ -2388,12 +2389,14 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
       this.renderLine(presenter.text, { record: false, instant: true });
       if (this.pendingChoices.length) this.renderChoices(this.pendingChoices);
     },
-    close() {
+    close({ sync = true } = {}) {
       illustrations.reset();
       setStoryInput(false);
       this.active = false; this.pendingChoices = []; InkBridge.close(); clearInterval(this.typeTimer); clearTimeout(this.autoTimer);
       document.getElementById('vn-overlay').classList.add('hidden');
-      WorldManager.paused = false; if (WorldManager.refreshScene) WorldManager.refreshScene(); UI.updateHUD();
+      WorldManager.paused = false; if (WorldManager.refreshScene) WorldManager.refreshScene();
+      if (sync) syncDynamicMessages();
+      UI.updateHUD();
     },
     applyTags(tags) {
       // Validate the whole batch before applying any effects.
@@ -2550,7 +2553,7 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
       document.getElementById('game-hud').classList.remove('hidden');
       document.getElementById('mobile-controls').classList.remove('hidden');
       this.closeModal();
-      if (!presenter && VN.active) VN.close();
+      if (!presenter && VN.active) VN.close({ sync: false });
       if (isNew) { state = createInitialState(); autoSave(); }
       WorldManager.paused = false;
       const r = ROOM_DATA[state.world.room]; if (r && r.music) AudioEngine.setMusic(r.music);
@@ -2596,7 +2599,7 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
       const el = document.getElementById('toast'); el.textContent = msg; el.classList.remove('hidden');
       clearTimeout(this._toastTimer); this._toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
     },
-    openModal(modalId) { if (VN.active && (modalId !== 'backlog-modal' || illustrations.busy)) return; if (modalId === 'pc-modal') { AudioEngine.playSfx('ui'); MaxOS.open(); return; } AudioEngine.playSfx('ui'); this.activeModal = modalId; WorldManager.paused = true; this.renderModalContent(modalId); document.getElementById('modal-backdrop').classList.remove('hidden'); },
+    openModal(modalId) { if (state.world.activePov !== 'milo' && ['phone-modal', 'pc-modal'].includes(modalId)) return; if (VN.active && (modalId !== 'backlog-modal' || illustrations.busy)) return; if (modalId === 'pc-modal') { AudioEngine.playSfx('ui'); MaxOS.open(); return; } AudioEngine.playSfx('ui'); this.activeModal = modalId; WorldManager.paused = true; this.renderModalContent(modalId); document.getElementById('modal-backdrop').classList.remove('hidden'); },
     closeModal() { if (this.activeModal === 'backlog-modal' && VN.active) VN.scheduleAuto(); if (this.activeModal === 'group-chat-modal' && leaveApartmentConversation(state)) autoSave(); if(this.activeModal==='lumi-physical-modal'&&leaveLumiPhysical(state))autoSave(); if (this._mgTimer) { clearInterval(this._mgTimer); this._mgTimer = null; } if (this._mgRaf) { cancelAnimationFrame(this._mgRaf); this._mgRaf = null; } this.activeModal = null; document.getElementById('modal-backdrop').classList.add('hidden'); document.getElementById('modal-panel')?.classList.remove('map-wide'); if (!VN.active && document.getElementById('title-screen').classList.contains('hidden')) WorldManager.paused = false; },
 
     renderModalContent(modalId) {
@@ -2853,7 +2856,7 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
           const overslept = state.needs.mood < 35 || (state.needs.mood < 55 && Math.random() < 0.35);
           const wakeMinute = overslept ? 750 : 480;
           const elapsed = 1440 - state.clock.minutes + wakeMinute;
-          advanceNpcNeeds(state, elapsed, advanceKnockTiming);
+          advanceNpcNeeds(state, elapsed, advanceDigitalTiming);
           state.clock.day += 1;
           state.clock.minutes = wakeMinute; state.clock.period = periodFromMinutes(state.clock.minutes);
           addNeed('rest', overslept ? 60 : 78);
@@ -3291,11 +3294,24 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
         }
       } else if (modalId === 'phone-modal') {
         state.phone.unread = 0; this.updateHUD();
-        panel.innerHTML = `<div class="modal-hdr"><h3>📱 ${t('phoneTitle')}</h3><button class="icon-btn" id="m-close">✕</button></div><div class="phone-section"><h4>${t('phoneMessages')}</h4>${['roxy', 'mira', 'luca'].map((c) => { const msgs = state.phone.threads[c] || []; if (!msgs.length) return ''; return `<div class="msg-group"><div class="msg-sender">${t('chars')[c]}</div>${msgs.map((m) => `<div class="msg-bubble">${m.from === 'milo' ? '<b>' + t('chars').milo + ':</b> ' : ''}${lang === 'ar' ? m.ar : m.en}${m.replies && !state.phone.replied[m.id] ? `<div style="display:flex;flex-direction:column;gap:5px;margin-top:7px;">${m.replies.map((rp) => `<button class="sm-btn primary" style="text-align:start;" data-phc="${c}" data-phm="${m.id}" data-phr="${rp.id}">↩ ${lang === 'ar' ? rp.ar : rp.en}</button>`).join('')}</div>` : ''}</div>`).join('')}</div>`; }).join('')}<h4>${t('phonePromises')}</h4>${state.promises.length ? state.promises.map((p) => `<div class="msg-bubble"><strong>${p.status === 'kept' ? '✓ ' + t('promiseKept') : '• ' + t('promiseActive')}:</strong> ${lang === 'ar' ? p.ar : p.en}</div>`).join('') : `<p class="muted">${t('noPromises')}</p>`}</div>`;
+        panel.innerHTML = `<div class="modal-hdr"><h3>📱 ${t('phoneTitle')}</h3><button class="icon-btn" id="m-close">✕</button></div><div class="phone-section"><h4>${t('phoneMessages')}</h4>${['roxy', 'mira', 'luca'].map(c => renderPhoneThread(state, c, t('chars'), lang)).join('')}<h4>${t('phonePromises')}</h4>${state.promises.length ? state.promises.map((p) => `<div class="msg-bubble"><strong>${p.status === 'kept' ? '✓ ' + t('promiseKept') : '• ' + t('promiseActive')}:</strong> ${lang === 'ar' ? p.ar : p.en}</div>`).join('') : `<p class="muted">${t('noPromises')}</p>`}</div>`;
         panel.querySelectorAll('[data-phr]').forEach((b) => b.addEventListener('click', () => {
           const c = b.dataset.phc, mid = b.dataset.phm, rid = b.dataset.phr;
           if (!replyToPhoneMessage(state, c, mid, rid)) return;
           AudioEngine.playSfx('phone'); autoSave(); this.updateHUD(); this.renderModalContent('phone-modal');
+        }));
+        panel.querySelectorAll('[data-sms-contact]').forEach(button => button.addEventListener('click', () => {
+          const { smsContact, smsChoice, smsAction } = button.dataset;
+          const contact = getRepeatableSms(smsContact);
+          if (smsAction === 'wait') {
+            const { waitMinutes } = readPhoneReplyStatus(state, smsContact);
+            if (waitMinutes) advanceMinutes(waitMinutes);
+          }
+          else if (smsChoice) contact.sendChoice(state, smsChoice);
+          else if (smsAction === 'defer') contact.deferSession(state);
+          else contact.setPaused(state, smsAction === 'pause');
+          autoSave();
+          this.renderModalContent('phone-modal');
         }));
       } else if (modalId === 'journal-modal') {
         const beat = getNextStoryBeat(), bl = t('beliefLabels'), inv = state.inventory, ec = state.economy;
@@ -3482,7 +3498,7 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
     }
     UI.init();
   });
-  window.MYGAL_TEST = { getState: () => state, getMeta: () => meta, startBeat: (id) => VN.start(id), advance: () => VN.advance(), toggleLang: () => UI.toggleLanguage(), openComputer: () => MaxOS.open(), tickPhoneInitiative: (dt) => NpcAI.tickPhoneInitiative(dt), advanceMinutes: (dt) => advanceMinutes(dt),
+  window.MYGAL_TEST = { getState: () => state, getMeta: () => meta, startBeat: (id) => VN.start(id), advance: () => VN.advance(), toggleLang: () => UI.toggleLanguage(), openComputer: () => MaxOS.open(), advanceMinutes: (dt) => advanceMinutes(dt),
     interactWithNpc: (id) => {
       const room = state.world.room;
       const npc = (NpcAI.roomId === room && NpcAI.agents.length ? NpcAI.agents : getActiveNPCsForRoom(room)).find(n => n.id === id);

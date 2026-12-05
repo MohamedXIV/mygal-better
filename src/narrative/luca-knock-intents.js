@@ -1,8 +1,11 @@
+import { LUCA_COFFEE_CLAIM } from './sms-conversation-intents.js';
+
 // Deliberate, grounded friend-to-friend conversation. No claims about secret
 // crushes, rent status, or events outside the recorded audience.
 export const LUCA_KNOCK_CHOICES={
   opening:[
     {id:'knock.luca.hello',en:'Hey, man. Got some time?',ar:'إيه الأخبار يا صاحبي؟ عندك وقت؟',nextStage:'followup'},
+    {id:'knock.luca.quiet-coffee',en:'Still up for somewhere quiet for coffee?',ar:'لسه تحب نشرب قهوة في مكان هادي؟',knowledge:LUCA_COFFEE_CLAIM,nextStage:'followup'},
     {id:'knock.luca.study',en:'How’s the studying going?',ar:'المذاكرة ماشية إزاي؟',nextStage:'followup'},
   ],
   followup:[
@@ -19,6 +22,8 @@ const line=(id,after,act,en,ar)=>({...base,id,act,continuity:{topic:'catch-up',.
 export const LUCA_KNOCK_INTENTS=[
   line('knock.luca.hello.reply','knock.luca.hello','ask','Hey. Sure. How are you holding up?','أهلاً. أكيد. إنت عامل إيه؟'),
   line('knock.luca.hello.alt','knock.luca.hello','ask','I can spare a bit of time. Everything alright with you?','عندي شوية وقت. كل حاجة تمام معاك؟'),
+  {...line('knock.luca.quiet-coffee.reply','knock.luca.quiet-coffee','ask','You said you’d rather go somewhere quiet. Good call. We can pick a place when we both have time.','كنت قلت إنك تفضّل مكان هادي. اختيار كويس. نبقى نختار مكان لما نفضى إحنا الاتنين.'),knowledge:LUCA_COFFEE_CLAIM},
+  line('knock.luca.quiet-coffee.generic','knock.luca.quiet-coffee','answer','Could be nice. Is there somewhere you have in mind?','ممكن تبقى قعدة حلوة. فيه مكان في بالك؟'),
   line('knock.luca.study.reply','knock.luca.study','ask','One thing at a time. That’s the plan, anyway. Got a minute to talk?','حاجة واحدة في كل مرة. دي الخطة على الأقل. عندك دقيقة نتكلم؟'),
   line('knock.luca.stay.reply','knock.luca.stay','answer','Sometimes the best part of the day is a conversation where nothing needs fixing.','أوقات أحلى حاجة في اليوم إنك تتكلم مع حد من غير ما تحتاج تصلح أي حاجة.'),
   line('knock.luca.stay.alt','knock.luca.stay','answer','I’m trying to get better at leaving some time for myself. Easier said than done.','بحاول أتعلم أسيب وقت لنفسي. الكلام أسهل من الفعل.'),
