@@ -28,7 +28,7 @@ const effects = steps => steps.flatMap(s => s.tags || []).filter(t => t.startsWi
 
 test('build compiler produces equivalent bilingual Ink JSON and deterministic content revisions', () => {
   assert.deepEqual(knots('en'), knots('ar'));
-  assert.equal(knots('en').length, 47);
+  assert.equal(knots('en').length, 48);
   for (const lang of langs) {
     assert.match(payload.stories[lang].revision, /^[a-f0-9]{64}$/);
     assert.deepEqual(payload.stories[lang].story, JSON.parse(new Compiler(sources[lang]).Compile().ToJson()));
@@ -162,8 +162,8 @@ test('morning sounds branches are bilingual, finite and free of stat or story ef
 });
 
 
-test('both human everyday scenes have two equivalent effect-free branches in both languages',()=>{
-  for(const knot of ['storylet_luca_coffee_break','storylet_mira_photo_walk']) for(const lang of langs) for(const choice of [0,1]) {
+test('everyday café, park and kettle scenes have two equivalent effect-free branches in both languages',()=>{
+  for(const knot of ['storylet_luca_coffee_break','storylet_mira_photo_walk','storylet_shared_kettle']) for(const lang of langs) for(const choice of [0,1]) {
     const adapter=make();adapter.start(lang,knot,createInitialState());
     const steps=traverse(adapter,()=>choice);
     assert.equal(steps.filter(row=>row.choices?.length).length,1);

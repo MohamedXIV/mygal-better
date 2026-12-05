@@ -210,3 +210,34 @@ test('human activity commitment persists across fractional recovery and reload',
   s.npcActivityPlans.luca={hour:99999,schedule:'luca',baseActivity:'coffee',activity:'rest'};
   assert.equal(migrateState(s).npcActivityPlans.luca,undefined);
 });
+
+test('Mira postpones photography to rest in her own room or on the couch if Lumi is using it',()=>{
+  const s=createInitialState();
+  s.clock.minutes=13*60;
+  Object.assign(s.facts,{mira_visiting:true,lumi_sheltered:true});
+  s.npcNeeds.mira.energy=8;
+  const activity=()=>readCharacterActivity(s,'mira',null);
+  assert.equal(activity().location,'apartment_mira');
+  assert.equal(activity().activity,'rest');
+  s.facts.lumi_guest_room_offered=true;
+  assert.equal(activity().location,'apartment_living');
+  assert.equal(activity().sms,'offline');
+  assert.equal(readCharacterActivity(s,'mira',{id:'a2_2_mira_lumi_friendship'}).activity,'story-appointment');
+});
+
+test('Luca rests or reviews notes according to needs only after the mandatory café introduction',()=>{
+  const s=createInitialState();
+  s.clock.minutes=17*60;
+  s.world.room='apartment_living';
+  s.npcNeeds.luca.curiosity=12;
+  assert.equal(readCharacterActivity(s,'luca',null).activity,'coffee');
+  s.narrative.completedEvents.push('a2_3_luca_visit');
+  assert.equal(readCharacterActivity(s,'luca',{id:'a2_3_luca_visit'}).activity,'story-appointment');
+  const activity=readCharacterActivity(s,'luca',null);
+  assert.equal(activity.location,'cafe');
+  assert.equal(activity.activity,'review-notes');
+  assert.equal(activity.sms,'busy');
+  assert.equal(activity.knock,'away');
+  s.npcNeeds.luca.energy=7;
+  assert.equal(readCharacterActivity(s,'luca',null).activity,'rest');
+});

@@ -11,7 +11,7 @@ import { makeSceneCheckpoint, restoreSceneCheckpoint } from './narrative/scene-c
 import { createIllustrationPlayer } from './presentation/illustration-player.js';
 import { createIllustrationView } from './presentation/illustration-view.js';
 import { getCharacterDefinition, getCharacterScale } from './characters/definitions.js';
-import { getRoomNPCs } from './characters/presence.js';
+import { getRoomNPCs, readCharacterActivity } from './characters/presence.js';
 import { wantsInitiative, selectSmartObject, initiativeResponse, advanceNpcNeeds, rewardNpcSocial } from './characters/npc-policy.js';
 import { createNavigationGrid } from './world/navigation-grid.js';
 import { SHOPKEEPERS, ensureClerkState as clerkState, getClerkTier as clerkTier } from './characters/clerk-social.js';
@@ -25,11 +25,12 @@ import { ensureVirtualMachine } from './computer/state.js';
 import { createAppRenderer } from './computer/app-renderer.js';
 import { createDesktopShell } from './computer/desktop-shell.js';
 import { handleMessengerRollover } from './communication/legacy-messenger.js';
-import { syncKnockContacts, advanceKnockTiming, expireKnockSessions } from './communication/contextual-knock.js';
+import { syncKnockContacts, advanceKnockTiming, expireKnockSessions, deliverKnockContacts } from './communication/contextual-knock.js';
+import { minutesToDigitalBoundary } from './communication/digital-timing.js';
 import { canOpenApartmentConversation, openApartmentConversation, leaveApartmentConversation, apartmentConversationOptions, viewApartmentConversation, chooseApartmentTurn } from './narrative/apartment-conversation.js';
 import { dispatchStorylet, finishStorylet, validStoryletCheckpoint } from './narrative/storylet-director.js';
 import { runAmbientExchange, readWitnessedAmbientExchange } from './narrative/ambient-conversation.js';
-import { ambientContinuationOptions, chooseAmbientContinuation, readAmbientContinuation } from './narrative/ambient-continuation.js';
+import { ambientContinuationOptions, chooseAmbientContinuation, readAmbientContinuation, suspendAmbientContinuation, resumeAmbientContinuation, expireAmbientContinuations } from './narrative/ambient-continuation.js';
 import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiateLumiPhysical, leaveLumiPhysical, viewLumiPhysical, lumiPhysicalOptions, chooseLumiPhysical, expireLumiPhysical } from './narrative/lumi-conversation.js';
 
 // =========================================================================
@@ -751,24 +752,41 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
     return knock || sms || contextual;
   }
 
+  function integrateNpcTime(minutes) {
+    const crossed = { texts: 0, knocked: 0 };
+    const digital = VN.active || state.world.activePov !== 'milo' ? null : {
+      untilNext: minutesToDigitalBoundary,
+      deliver(snapshot) {
+        const texts = deliverPendingPhoneReplies(snapshot) + deliverRepeatableSms(snapshot);
+        const knocked = deliverKnockContacts(snapshot);
+        crossed.texts += texts;
+        crossed.knocked += knocked;
+        return texts + knocked;
+      },
+    };
+    const changed = advanceNpcNeeds(state, minutes, advanceDigitalTiming, digital);
+    return { crossed, changed };
+  }
+
   function advanceMinutes(deltaMins, opts = {}) {
     const prevLight = getLightingPeriod();
     const prevRoster = getActiveNPCsForRoom(state.world.room).map(n=>n.id).join(',');
-    const timingChanged = advanceNpcNeeds(state, deltaMins, advanceDigitalTiming);
+    const { crossed, changed } = integrateNpcTime(deltaMins);
     const daysAdded = advanceClock(state, deltaMins);
     if (daysAdded > 0) handleDayRolloverMessages();
     state.clock.period = periodFromMinutes(state.clock.minutes);
     decayNeeds(state, deltaMins, opts);
     const ambient = deltaMins>0 && !VN.active && runAmbientExchange(state,getNextStoryBeat(),{attentive:!UI.activeModal&&!MaxOS.isOpen});
     const physicalExpired=expireLumiPhysical(state,getNextStoryBeat());
-    syncDynamicMessages();
+    const ambientExpired=expireAmbientContinuations(state,getNextStoryBeat());
+    syncDynamicMessages(crossed);
     const nextLight = getLightingPeriod();
     const nextRoster = getActiveNPCsForRoom(state.world.room).map(n=>n.id).join(',');
     if (WorldManager.refreshScene && (prevLight !== nextLight || prevRoster !== nextRoster || opts.forceRefresh)) WorldManager.refreshScene();
     UI.updateHUD();
     if (!opts.skipClosingCheck) checkVenueClosingKickout();
     // Persist a postponed deadline together with the clock that caused it.
-    if (timingChanged || ambient || physicalExpired) autoSave();
+    if (changed || ambient || physicalExpired || ambientExpired) autoSave();
   }
 
   function getLightingPeriod() { return lightingPeriod(state); }
@@ -1004,13 +1022,13 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
     }
   }
 
-  function syncDynamicMessages() {
+  function syncDynamicMessages(crossed = { texts: 0, knocked: 0 }) {
     const story = syncStoryPhoneMessages(state);
     const held = VN.active || state.world.activePov !== 'milo';
     const knockExpired = !held && expireKnockSessions(state);
     const smsExpired = !held && expireRepeatableSms(state);
-    const knocked = held ? 0 : syncKnockContacts(state);
-    const texts = held ? 0 : deliverPendingPhoneReplies(state) + deliverRepeatableSms(state) + syncPhoneOutreach(state);
+    const knocked = crossed.knocked + (held ? 0 : syncKnockContacts(state));
+    const texts = crossed.texts + (held ? 0 : deliverPendingPhoneReplies(state) + deliverRepeatableSms(state) + syncPhoneOutreach(state));
     if (story || texts) AudioEngine.playSfx('phone');
     if ((story || texts || smsExpired) && UI.activeModal === 'phone-modal') UI.renderModalContent('phone-modal');
     if (knocked) AudioEngine.playSfx('ui');
@@ -2600,7 +2618,7 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
       clearTimeout(this._toastTimer); this._toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
     },
     openModal(modalId) { if (state.world.activePov !== 'milo' && ['phone-modal', 'pc-modal'].includes(modalId)) return; if (VN.active && (modalId !== 'backlog-modal' || illustrations.busy)) return; if (modalId === 'pc-modal') { AudioEngine.playSfx('ui'); MaxOS.open(); return; } AudioEngine.playSfx('ui'); this.activeModal = modalId; WorldManager.paused = true; this.renderModalContent(modalId); document.getElementById('modal-backdrop').classList.remove('hidden'); },
-    closeModal() { if (this.activeModal === 'backlog-modal' && VN.active) VN.scheduleAuto(); if (this.activeModal === 'group-chat-modal' && leaveApartmentConversation(state)) autoSave(); if(this.activeModal==='lumi-physical-modal'&&leaveLumiPhysical(state))autoSave(); if (this._mgTimer) { clearInterval(this._mgTimer); this._mgTimer = null; } if (this._mgRaf) { cancelAnimationFrame(this._mgRaf); this._mgRaf = null; } this.activeModal = null; document.getElementById('modal-backdrop').classList.add('hidden'); document.getElementById('modal-panel')?.classList.remove('map-wide'); if (!VN.active && document.getElementById('title-screen').classList.contains('hidden')) WorldManager.paused = false; },
+    closeModal() { if (this.activeModal === 'backlog-modal' && VN.active) VN.scheduleAuto(); if (this.activeModal === 'group-chat-modal' && leaveApartmentConversation(state)) autoSave(); if(this.activeModal==='lumi-physical-modal'&&leaveLumiPhysical(state))autoSave(); if(this.activeModal==='ambient-chat-modal'&&suspendAmbientContinuation(state))autoSave(); if (this._mgTimer) { clearInterval(this._mgTimer); this._mgTimer = null; } if (this._mgRaf) { cancelAnimationFrame(this._mgRaf); this._mgRaf = null; } this.activeModal = null; document.getElementById('modal-backdrop').classList.add('hidden'); document.getElementById('modal-panel')?.classList.remove('map-wide'); if (!VN.active && document.getElementById('title-screen').classList.contains('hidden')) WorldManager.paused = false; },
 
     renderModalContent(modalId) {
       const panel = document.getElementById('modal-panel'), lang = meta.settings.lang;
@@ -2778,8 +2796,11 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
           panel.querySelectorAll('[data-homeroom]').forEach((btn) => btn.addEventListener('click', () => {
             const hr = btn.dataset.homeroom;
             if (hr === curRoom) return;
+            if (!WorldManager.transitionRoom(hr, 320, 290, false)) return;
             advanceMinutes(1, { skipDecay: true, skipClosingCheck: true });
-            if (WorldManager.transitionRoom(hr, 320, 290, false)) { AudioEngine.playSfx('door'); this.closeModal(); }
+            AudioEngine.playSfx('door');
+            this.closeModal();
+            autoSave();
           }));
           const goBtn = panel.querySelector('#town-go-btn');
           if (goBtn) {
@@ -2836,8 +2857,9 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
           if (b.disabled) return;
           const dm = parseInt(b.dataset.wait, 10) || 30;
           AudioEngine.playSfx('ui');
-          advanceMinutes(dm, { forceRefresh: true });
           this.closeModal();
+          advanceMinutes(dm, { forceRefresh: true });
+          autoSave();
         }));
       } else if (modalId === 'sleep-modal') {
         // Issue #2: Mood-Driven Sleep & Alarm Precision
@@ -2856,9 +2878,9 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
           const overslept = state.needs.mood < 35 || (state.needs.mood < 55 && Math.random() < 0.35);
           const wakeMinute = overslept ? 750 : 480;
           const elapsed = 1440 - state.clock.minutes + wakeMinute;
-          advanceNpcNeeds(state, elapsed, advanceDigitalTiming);
+          const { crossed } = integrateNpcTime(elapsed);
           state.clock.day += 1;
-          state.clock.minutes = wakeMinute; state.clock.period = periodFromMinutes(state.clock.minutes);
+          state.clock.minutes = wakeMinute; handleDayRolloverMessages(); state.clock.period = periodFromMinutes(state.clock.minutes);
           addNeed('rest', overslept ? 60 : 78);
           addNeed('hunger', -18); addNeed('hydration', -18);
           addNeed('mood', overslept ? -6 : 12);
@@ -2867,7 +2889,8 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
             if (state.promises.some((p) => p.status === 'active')) addMemory('mem_overslept_roxy_date');
             if (state.facts.lumi_sheltered) state.lumi.stability = clampStat(state.lumi.stability - 12);
           }
-          syncDynamicMessages(); if (WorldManager.refreshScene) WorldManager.refreshScene(); UI.updateHUD(); autoSave(); this.closeModal();
+          expireAmbientContinuations(state,getNextStoryBeat());
+          syncDynamicMessages(crossed); if (WorldManager.refreshScene) WorldManager.refreshScene(); UI.updateHUD(); autoSave(); this.closeModal();
           this.toast(overslept ? sl.overslept : sl.wokeOnTime);
         });
       } else if (modalId === 'kitchen-modal') {
@@ -3109,7 +3132,11 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
             autoSave(); this.openModal('group-chat-modal');
           });
           panel.querySelector('#mc-physical')?.addEventListener('click',()=>{if(openLumiPhysical(state,getNextStoryBeat())){autoSave();this.openModal('lumi-physical-modal');}});
-          panel.querySelector('#mc-ambient')?.addEventListener('click',()=>this.openModal('ambient-chat-modal'));
+          panel.querySelector('#mc-ambient')?.addEventListener('click',()=>{
+            const exchange=readWitnessedAmbientExchange(state,cid);
+            if(resumeAmbientContinuation(state,getNextStoryBeat(),exchange?.id,cid))autoSave();
+            this.openModal('ambient-chat-modal');
+          });
           const bSc = panel.querySelector('#mc-scene');
           if (bSc) bSc.addEventListener('click', () => { const k = this._activeMainKnot; this.closeModal(); if (k) VN.start(k); });
           panel.querySelectorAll('[data-mtopic]').forEach((b) => b.addEventListener('click', () => {
@@ -3499,6 +3526,16 @@ import { canOpenLumiPhysical, canInitiateLumiPhysical, openLumiPhysical, initiat
     UI.init();
   });
   window.MYGAL_TEST = { getState: () => state, getMeta: () => meta, startBeat: (id) => VN.start(id), advance: () => VN.advance(), toggleLang: () => UI.toggleLanguage(), openComputer: () => MaxOS.open(), advanceMinutes: (dt) => advanceMinutes(dt),
+    readActivity: (id) => readCharacterActivity(state,id),
+    interactWithObject: (id) => {
+      const room = state.world.room;
+      const object = ROOM_DATA[room]?.interactables.find(item => item.id === id);
+      if (!object) return;
+      const target = WorldManager.findNearestInteraction(room, object.x, object.y);
+      if (target?.id !== id) return;
+      WorldManager.nearestTarget = target;
+      WorldManager.triggerInteract();
+    },
     interactWithNpc: (id) => {
       const room = state.world.room;
       const npc = (NpcAI.roomId === room && NpcAI.agents.length ? NpcAI.agents : getActiveNPCsForRoom(room)).find(n => n.id === id);

@@ -19,6 +19,7 @@ const RATES = Object.freeze({
   photography:{energy:-4,curiosity:7},
   coffee:{energy:1,curiosity:1},
   study:{energy:-5,curiosity:4},
+  'review-notes':{energy:-4,curiosity:8},
   explore:{energy:-3,curiosity:3},
 });
 const MINUTES_PER_HOUR=60, MINUTES_PER_DAY=1440;
@@ -89,17 +90,17 @@ export function initiativeResponse(state, id, rng = Math.random) {
 // Call before advancing the canonical clock. All current schedule boundaries
 // are whole hours. Integrate each interval, including sleep and skipped days,
 // rather than applying the destination activity to the whole elapsed period.
-export function advanceNpcNeeds(state, deltaMinutes, advanceCommunication) {
+export function advanceNpcNeeds(state, deltaMinutes, advanceCommunication, digital=null) {
   if (!Number.isFinite(deltaMinutes) || deltaMinutes<=0) return;
   let remaining=Math.round(deltaMinutes), minute=state.clock.minutes;
   if (!Number.isSafeInteger(remaining) || !Number.isInteger(minute) || minute<0 || minute>=MINUTES_PER_DAY) return;
-  const beat=nextStoryBeat(state);
   state.npcActivityPlans??={};
   const snapshot={...state,clock:{...state.clock}};
   let timingChanged=false;
   while (remaining>0) {
-    const span=Math.min(remaining,MINUTES_PER_HOUR-minute%MINUTES_PER_HOUR);
     snapshot.clock.minutes=minute;
+    const beat=nextStoryBeat(snapshot);
+    const spanToHour=MINUTES_PER_HOUR-minute%MINUTES_PER_HOUR;
     const hour=Math.floor(minute/MINUTES_PER_HOUR);
     // Commit all interval decisions before advancing either communication or needs.
     const projectedByActor=new Map();
@@ -113,6 +114,8 @@ export function advanceNpcNeeds(state, deltaMinutes, advanceCommunication) {
         snapshot.lumiActivityPlan=plan;
       } else if (projected.activityPlan) state.npcActivityPlans[actor]=projected.activityPlan;
     }
+    if (digital?.deliver(snapshot)) timingChanged=true;
+    const span=Math.min(remaining,spanToHour,digital?.untilNext(snapshot)??Infinity);
     if (advanceCommunication?.(snapshot,span)) timingChanged=true;
     for (const [actor,needs] of Object.entries(state.npcNeeds)) {
       const projected=projectedByActor.get(actor);

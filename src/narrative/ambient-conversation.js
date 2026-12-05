@@ -1,4 +1,4 @@
-import { readCharacterActivity,getRoomNPCs } from '../characters/presence.js';
+import { canSocializeInRoom,getRoomNPCs } from '../characters/presence.js';
 import { readCharacterMind } from '../characters/mind.js';
 import { createConversation,appendTurn,readConversation } from './conversation-session.js';
 import { buildDialogueContext,resolveIntent } from './intent-resolver.js';
@@ -41,9 +41,10 @@ export function runAmbientExchange(state,beat,{attentive=false}={}) {
   const route=ROUTES.find(r=>r.eligible(state)&&present.length===r.pair.length&&r.pair.every(a=>present.includes(a)));
   if(!route) return false;
   const pair=route.pair;
-  if(pair.some(a=>['sleep','rest','meal','story-appointment'].includes(readCharacterActivity(state,a,beat)?.activity))) return false;
-  if(state.conversations.some(c=>c.owner!==null&&!c.paused&&c.participants.some(a=>pair.includes(a)))) return false;
-  if(!pair.some(a=>readCharacterMind(state,a).goals.some(g=>g.id==='seek-company'))) return false;
+  if (pair.some(actor=>!canSocializeInRoom(state,actor,ROOM,beat))) return false;
+  if(state.conversations.some(c=>c.channel==='in_person'&&c.owner!==null&&!c.paused&&c.participants.some(a=>pair.includes(a)))) return false;
+  const sharedOuting=route.id==='mira-lumi'&&beat?.id==='a2_3_luca_visit'&&state.clock.minutes>=8*60&&state.clock.minutes<12*60;
+  if(!sharedOuting&&!pair.some(a=>readCharacterMind(state,a).goals.some(g=>g.id==='seek-company'))) return false;
   const id=prefix(route)+state.clock.day,prior=sessions(state);
   if(prior.some(c=>c.id===id)||prior.some(c=>pair.some(a=>c.participants.includes(a))&&atMinute(state)-c.history.at(-1)?.at<POLICY.gap)) return false;
   const inRoom=state.world.room===ROOM;
@@ -55,7 +56,8 @@ export function runAmbientExchange(state,beat,{attentive=false}={}) {
   const reaction=route.id==='roxy-lumi'?planRelationshipExchange(state,participants):null;
   if(reaction?.blocked||(route.id==='mira-roxy-lumi'&&holdsRelationshipPair(state)))return false;
   const special=route.topics.find(t=>t.special&&canShareBreakfast(state,participants));
-  const topic=reaction?.topic??special??ordinary[count%ordinary.length];
+  const firstWitnessedMorning=sharedOuting&&inRoom&&!prior.some(c=>c.topic==='small-sounds'&&c.participants.includes('milo'));
+  const topic=reaction?.topic??special??(firstWitnessedMorning?ordinary[0]:ordinary[count%ordinary.length]);
   const speakingOrder=topic.openingActor==='lumi'?['lumi','roxy']:pair;
   const first=speakingOrder[0];
   const s=createConversation({id,channel:'in_person',topic:topic.id,participants,owner:first});

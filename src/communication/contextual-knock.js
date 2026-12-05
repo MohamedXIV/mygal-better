@@ -44,4 +44,5 @@ export const isRoxyAtKnock=roxy.isAvailable,advanceRoxyKnockTiming=roxy.advanceT
 // Visit every contact even when one of them changes.
 export const advanceKnockTiming=(state,minutes,held)=>Object.values(contacts).map(c=>c.advanceTiming(state,minutes,held)).some(Boolean);
 export const expireKnockSessions=state=>Object.values(contacts).map(c=>c.expireSession(state)).some(Boolean);
+export const deliverKnockContacts=state=>Object.values(contacts).reduce((count,c)=>count+c.deliver(state),0);
 export const syncKnockContacts=state=>Object.values(contacts).reduce((count,c)=>count+c.deliver(state)+c.initiate(state),0);
