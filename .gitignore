@@ -34,3 +34,8 @@ yarn-error.log*
 
 # Reproducible procedural output (source modular assets remain tracked)
 /assets/generated/
+# Blender autosave backups and Cycles temporary render/preview outputs
+*.blend1
+*.blend2
+tools/cycles_pipeline/**/_tmp/
+tools/cycles_pipeline/previews/*.html

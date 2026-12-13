@@ -280,6 +280,8 @@ def setup_compositor(scene, tmp_dir):
     rl = nt.nodes.new("CompositorNodeRLayers")
     out_img = nt.nodes.new("CompositorNodeOutputFile")
     out_img.directory = tmp_dir
+    if hasattr(out_img, "file_name"):
+        out_img.file_name = ""
     out_img.format.media_type = 'IMAGE'
     out_img.format.file_format = 'PNG'
     out_img.format.color_mode = 'RGBA'
@@ -396,7 +398,7 @@ def main():
         bpy.ops.render.render(write_still=False)
 
         def read_s(slot):
-            for cand in (f"Unsaved{slot}.png", f"Unsaved{slot}0001.png", f"{slot}0001.png", f"{slot}.png"):
+            for cand in (f"{slot}.png", f"{slot}0001.png", f"file_name{slot}.png", f"file_name{slot}0001.png", f"Unsaved{slot}.png", f"Unsaved{slot}0001.png"):
                 fp = os.path.join(tmp_dir, cand)
                 if os.path.exists(fp):
                     return load_png(fp)

@@ -131,7 +131,7 @@ def main():
         bpy.ops.render.render(write_still=False)
 
         def read_s(slot):
-            for cand in (f"Unsaved{slot}.png", f"Unsaved{slot}0001.png", f"{slot}0001.png", f"{slot}.png"):
+            for cand in (f"{slot}.png", f"{slot}0001.png", f"file_name{slot}.png", f"file_name{slot}0001.png", f"Unsaved{slot}.png", f"Unsaved{slot}0001.png"):
                 fp = os.path.join(tmp_dir, cand)
                 if os.path.exists(fp):
                     return base.load_png(fp)
