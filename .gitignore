@@ -39,3 +39,7 @@ yarn-error.log*
 *.blend2
 tools/cycles_pipeline/**/_tmp/
 tools/cycles_pipeline/previews/*.html
+# Large binary character rigs & Mixamo FBX packs (generated pixel-art spritesheets remain tracked)
+tools/cycles_pipeline/assets/animations/
+tools/cycles_pipeline/assets/vroid_chars/*.vrm
+tools/cycles_pipeline/assets/vroid_chars/*.vroid
